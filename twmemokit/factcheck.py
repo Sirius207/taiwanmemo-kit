@@ -28,9 +28,6 @@ log = logging.getLogger(__name__)
 FACTCHECK_DIR = TIMELINE_DIR / "factchecks"
 POLICIES_FILE = "policies.json"
 COSTS_FILE = "costs.jsonl"                   # one line per check run, failed ones included
-# the site's own principles (paths.principles, default docs/factcheck-principles.md) when it has them,
-# else the profile's (twmemokit/profiles/<profile>/principles.md)
-PRINCIPLES = paths.PRINCIPLES if paths.PRINCIPLES.exists() else profile.folder() / "principles.md"
 MODEL = "claude-sonnet-5"                    # was claude-opus-5 (≈2.5x the token price)
 EFFORT = "medium"                            # low | medium | high | xhigh | max
 FALLBACKS = {"claude-opus-5": "claude-opus-4-8"}   # model -> re-run on this if it declines
@@ -242,7 +239,7 @@ _SKIP = re.compile(r"<!-- ai:skip -->.*?<!-- /ai:skip -->\n?|<!--.*?-->\n?", re.
 
 def principles_for_model() -> str:
     """The principles minus the parts only people need (page layout, storage formats)."""
-    return re.sub(r"\n{3,}", "\n\n", _SKIP.sub("", PRINCIPLES.read_text(encoding="utf-8")))
+    return re.sub(r"\n{3,}", "\n\n", _SKIP.sub("", profile.principles()))
 
 
 def system_prompt() -> str:

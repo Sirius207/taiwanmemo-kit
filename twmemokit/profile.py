@@ -2,7 +2,8 @@
 election date, outlet names). v0.1 ships one, taiwan_politics (twmemokit/profiles/taiwan_politics/).
 
 config.yaml `profile:` names a built-in profile or a folder with the same files (copy one and edit it).
-`profile_overrides:` names a folder whose files add to the profile's, key by key (台灣備忘錄: its 政治樹 aliases).
+`profile_overrides:` names a folder whose files add to the profile's: YAML files key by key (a site's own aliases), and a
+principles.md there is appended to the profile's principles as the site's own rules.
 """
 from __future__ import annotations
 from functools import lru_cache
@@ -40,3 +41,15 @@ def data(name: str) -> dict:
     if over and (over / f"{name}.yaml").is_file():
         out = _merge(out, _load(over / f"{name}.yaml"))
     return out
+
+
+def principles() -> str:
+    """The fact-check and writing principles: a site's own complete file (config.yaml paths.principles) when it has
+    one, else the profile's principles.md followed by the site's additions (principles.md in profile_overrides)."""
+    if paths.PRINCIPLES.exists():
+        return paths.PRINCIPLES.read_text(encoding="utf-8")
+    text = (folder() / "principles.md").read_text(encoding="utf-8")
+    over = settings.profile_overrides()
+    if over and (over / "principles.md").is_file():
+        text = text.rstrip() + "\n\n" + (over / "principles.md").read_text(encoding="utf-8")
+    return text
