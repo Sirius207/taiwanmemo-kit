@@ -1,0 +1,418 @@
+import pytest
+
+from twmemokit import facts_export
+from twmemokit.facts_lint import lint, lint_payload, lint_report, placeholder, warnings
+
+
+@pytest.mark.parametrize("text,rule", [
+    ("林宅血案見國民黨分類已查報告。", "其他報告"),
+    ("所舉案例另見各自報告。", "其他報告"),
+    ("見先前", "其他報告"),
+    ("與本系列已查的方淑貞案相符", "其他報告"),
+    ("（本系列國民黨分類已查）", "其他報告"),
+    ("同上，以提案表暗示消防預算已被刪", "其他貼文"),
+    ("同前兩則的三項系統清單", "其他貼文"),
+    ("同一份名單", "其他貼文"),
+    ("詳見親中-0018", "內部編號"),
+    ("與 0081 事件相同", "內部編號"),
+    ("報告 g-0a1b2c3d4e5f#s2 已改", "內部編號"),
+    ("持居留許可的陸配可領普發", "陸配"),
+    ("第二則說飛天科技禁航區是和政府合作", "其他貼文"),
+    ("與貼文 2 同一提案", "其他貼文"),
+    ("影片未下載，無法核對", "影片用語"),
+    ("部分 OCR 模糊", "內部用語"),
+    ("搜尋次數用盡，未完成", "內部用語"),
+    ("故列大致屬實、信心為中。", "內部用語"),
+    ("2026-10-27 WebSearch 找來源（屬實類判定沒有附任何來源）：找到中央社", "內部用語"),
+    ("（屬實類判定沒有附任何來源）", "內部用語"),
+    ("延遲交貨三個月（中時）。", "D級當判定依據"),
+    ("預算遭中央刪減逾 3,000 萬元（工商時報）；", "D級當判定依據"),
+    ("數發部要求復權（大紀元）。", "D級當判定依據"),
+    ("趙子豪妻子趙子豪妻子原任", "重複字句"),
+    ("起訴以 主嫌為首的集團", "殘留空格"),
+    ('原話為<cite index="20-1">「國共攜手抗戰」</cite>', "標記殘留"),
+])
+def test_rules_catch_references_readers_cannot_follow(text, rule):
+    assert rule in lint(text)
+
+
+@pytest.mark.parametrize("text", [
+    "急診醫師也說都是急件（見本報告前述主張與三立）。",     # same report: shown as one unit
+    "未另行搜尋；同一報告中有貼文含影片，本站未檢視",
+    "大陸配偶繼承台灣遺產不受 200 萬元上限限制",                  # the statute's term
+    "貼文引述「陸配也是台灣人」",                                   # the post's own words, quoted
+    "1977 年中壢事件，2026-07 起訴",
+    "同年事件對比",
+    "如同前述，市府已回應",
+    "貼文 2026-04 重提；貼文 10 人與名單不同",                     # 貼文 + a number, not an ordinal
+    "貼文 1~2 公里偏高",                                              # a range, not 「貼文 1」
+    "原貼文含影片，本站未檢視",
+    "2026-10-27 網路搜尋「示範公園 樹木 生長不佳」：沒有找到",            # a reader-facing search trail
+    "東森、聯合報、TVBS、中時、中天等媒體都有轉載",                 # a list of outlets, not a citation
+    "衛廣法（中天條款）三讀",
+    "唯一報導來自中時新聞網（D 級參考報導，不作為判定依據）。",
+    "延遲交貨三個月（中時、自由時報）。",                            # corroborated by a non-D outlet
+])
+def test_rules_leave_self_contained_text_alone(text):
+    assert lint(text) == []
+
+
+def test_placeholder_notes():
+    assert placeholder("見先前報告") and placeholder("同上") and placeholder("原貼文")
+    assert placeholder("同上，入帳質疑屬提問")
+    assert not placeholder("評論") and not placeholder("諷刺")
+    assert not placeholder("2 人送醫、罰鍰 50 萬元均有報導")
+    assert not placeholder("")
+
+
+def test_lint_report_names_the_field():
+    r = {"summary": "屬於意見：相關法規另見其他報告。",
+         "claims": [{"text": "x", "verdict": "正確", "explanation": "林宅血案見國民黨分類已查報告"}],
+         "statements": [{"id": "s1", "text": "陸配人數", "points": []}, {"id": "s2", "key": "canon", "text": "陸配"}],
+         "post_verdicts": {"P1": {"note": "見先前報告"}, "P2": {"note": "評論"}}}
+    got = {(f, rule) for f, rule, _ in lint_report(r)}
+    assert got == {("summary", "其他報告"), ("claims[0].explanation", "其他報告"),
+                   ("s1.text", "陸配"), ("post P1.note", "空的查核總結")}
+
+
+def test_lint_payload_skips_headlines_and_urls():
+    payload = {"facts": [{"key": "f1", "text": "ok", "sources": [{"title": "陸配新制上路", "url": "https://x/陸配"}],
+                          "mentions": [{"posts": [{"note": "同上"}], "report": {"summary": "見其他報告"}}]}]}
+    assert {(w, r) for w, r, _ in lint_payload(payload)} == {("f1.mentions.posts.note", "其他貼文"),
+                                                            ("f1.mentions.report.summary", "其他報告")}
+
+
+def test_export_stops_before_touching_the_old_copy(tmp_path, monkeypatch):
+    out = tmp_path / "site"; out.mkdir(); (out / "keep.txt").write_text("old")
+    monkeypatch.setattr(facts_export, "facts_payload",
+                        lambda *a, **k: {"facts": [{"key": "f1", "text": "見先前報告", "mentions": []}]})
+    with pytest.raises(facts_export.TextLintError, match="1 reader-facing"):
+        facts_export.export(out)
+    assert (out / "keep.txt").read_text() == "old"
+
+
+def test_warnings_flag_privacy_patterns_for_a_person_to_judge():
+    assert "隱私：姓氏加職級" in warnings("某分局林姓小隊長涉賭")
+    assert "隱私：幼兒園名稱" in warnings("示範市小星星國際幼兒園爆出不當對待")
+    assert "隱私：死亡細節" in warnings("遭人砍 30 刀致死")
+    assert "該名無前文" in warnings("該名工程師二審認罪")
+    assert "隱私：被害人關係" in warnings("某主管涉性騷擾女科長案")
+    assert "隱私：被害人關係" in warnings("主管的外甥遭猥褻")
+    assert warnings("某區一家私立幼兒園一名教師涉不當對待；家長對幼兒園提告") == []
+    assert warnings("一名男子被捕，該名男子否認") == []
+
+
+def test_report_checks_verdict_labels_explanations_and_ct_evidence():
+    r = {"summary": "大致屬實但缺脈絡：某議員確曾說", "verdict_tag": "缺乏脈絡",
+         "claims": [{"text": "x", "verdict": "誇大", "explanation": "y"},
+                    {"text": "y", "verdict": "部分錯誤", "explanation": ""},
+                    {"text": "z", "verdict": "正確", "explanation": "ok", "evidence": [{"url": "https://www.chinatimes.com/a", "title": "t"}]},
+                    {"text": "w", "verdict": "正確", "explanation": "ok",
+                     "evidence": [{"url": "https://www.chinatimes.com/a", "title": "t"}, {"url": "https://www.cna.com.tw/x", "title": "t"}]},
+                    {"text": "v", "verdict": "無法確認", "explanation": "只有中時報導", "evidence": [{"url": "https://www.ctee.com.tw/a", "title": "t"}]},
+                    {"text": "u", "verdict": "大致屬實", "explanation": "ok", "evidence": [{"url": "https://zh.wikipedia.org/x", "title": "t", "tier": "D"}]},
+                    {"text": "t", "verdict": "正確", "explanation": "ok",
+                     "evidence": [{"url": "https://deathmapbook.com/", "title": "t", "tier": "A", "role": "被查核對象"}]},
+                    {"text": "中時把吳俊賢東區夜市寫成西區", "verdict": "正確", "explanation": "ok",
+                     "evidence": [{"url": "https://www.chinatimes.com/b", "title": "t"}]},
+                    {"text": "s", "verdict": "錯誤", "explanation": "多家媒體報導"},
+                    {"text": "r", "verdict": "正確", "explanation": "抽查 4 項相符",
+                     "evidence": [{"url": "https://www.cna.com.tw/y", "title": "t"}]}]}
+    got = {(f, rule) for f, rule, _ in lint_report(r)}
+    assert got == {("summary", "判定不一致"), ("claims[0].verdict", "判定不一致"),
+                   ("claims[1].explanation", "說明空白"), ("claims[2].evidence", "D級當判定依據"),
+                   ("claims[5].evidence", "D級當判定依據"), ("claims[8].evidence", "錯誤沒有來源"),
+                   ("claims[9].verdict", "抽查判正確")}
+
+
+def test_privacy_rules_are_shared_with_the_deploy_gate():
+    from twmemokit.facts_lint import PRIVACY_RULES
+    from twmemokit.tools import privacy_lint as pl
+    assert pl.RULES is PRIVACY_RULES
+    hits = {r for _, r, _ in pl.scan({"facts": [{"key": "f1", "text": "王姓學生在台 30 天"},
+                                               {"key": "f2", "points": ["列舉墜樓案、公車火燒車"]},
+                                               {"key": "f3", "text": "遭人砍 30 刀致死"},
+                                               {"key": "f4", "text": "盤問店長姓名與職稱"}]})}
+    assert hits == {"姓氏加未成年", "自殺方式", "死亡細節"}
+
+
+def test_poll_window_and_pattern_follow_election_law_53():
+    import datetime as dt
+    from twmemokit.facts_lint import POLL, poll_window
+    assert poll_window(dt.date(2026, 10, 26)) == "off"
+    assert poll_window(dt.date(2026, 11, 10)) == "warn"
+    assert poll_window(dt.date(2026, 11, 18)) == poll_window(dt.date(2026, 11, 28)) == "block"
+    assert poll_window(dt.date(2026, 11, 29)) == "off"
+    assert POLL.search("TVBS 民調高志遠支持度 45%") and POLL.search("民調吳俊賢領先")
+    assert not POLL.search("疫苗到貨率僅 4.43%、進度落後")
+
+
+def test_disputed_figures_need_the_label_but_small_date_gaps_do_not():
+    from twmemokit.facts_lint import lint_fact
+    rules = lambda f: {r for _, r, _ in lint_fact(f)}
+    assert "說法不一未標示" in rules({"text": "造成 7 或 8 人受傷（報導不一）"})
+    assert "說法不一未標示" in rules({"text": "排名第 74 名（另有報導寫第 71 名）"})
+    assert "說法不一未標示" not in rules({"text": "造成 7 或 8 人受傷", "disputed": "受傷人數報導寫 7 人或 8 人。"})
+    assert "說法不一未標示" not in rules({"text": "檢警 2026-10-14 或 15 日（報導不一）搜索"})
+    assert "說法不一未標示" not in rules({"text": "得年 28 或 29 歲（記載不一）"})
+
+
+def test_style_notes_flag_long_sentences_stacked_semicolons_and_vague_words():
+    from twmemokit.facts_lint import style_notes
+    assert "文字：長句" in style_notes("甲" * 95 + "。")
+    assert "文字：多重分號" in style_notes("一；二；三。")
+    assert "文字：模糊用詞" in style_notes("每則事實都盡量附上來源。")
+    assert style_notes("短句。另一句。") == []
+    assert style_notes("「" + "引" * 120 + "」。") == []          # quoted wording is not ours to split
+
+
+def test_one_side_figure_is_flagged_for_review():
+    from twmemokit.facts_lint import one_side_claim
+    c = {"verdict": "正確", "text": "高志遠某委員會出席率 20%", "explanation": "議員賴建國質詢指出只出席 4 次",
+         "evidence": [{"url": "https://news.ltn.com.tw/a", "tier": "C"}]}
+    assert one_side_claim(c)
+    assert not one_side_claim({**c, "verdict": "無法確認"})
+    assert not one_side_claim({**c, "text": "賴建國指高志遠出席率 20%"})                      # the post says who said it
+    assert not one_side_claim({**c, "evidence": c["evidence"] + [{"url": "https://www.ey.gov.tw/x", "tier": "A"}]})
+
+
+def test_own_text_loaded_words_and_verdict_contradictions():
+    from twmemokit.facts_lint import lint_report, loaded_sentence
+    assert loaded_sentence("卸責人力不足屬實")
+    assert not loaded_sentence("民進黨團批卸責。")                     # attributed
+    assert not loaded_sentence("她提告的對象是她認為抹黑的言論")
+    r = {"summary": "大致屬實：x", "verdict_tag": "大致屬實", "claims": [{"text": "x", "verdict": "證據不足", "explanation": "y"}]}
+    assert ("verdict_tag", "判定不一致") in {(f, rule) for f, rule, _ in lint_report(r)}
+
+
+def test_sources_need_a_headline():
+    from twmemokit.facts_lint import lint_report, lint_payload
+    r = {"summary": "事件屬實：x", "verdict_tag": "事件屬實",
+         "claims": [{"text": "x", "verdict": "事件屬實", "explanation": "y", "evidence": [{"url": "https://www.cna.com.tw/a", "title": ""}]}]}
+    assert ("claims[0].evidence", "來源沒有標題") in {(f, rule) for f, rule, _ in lint_report(r)}
+    payload = {"facts": [{"key": "f1", "text": "ok", "sources": [{"url": "https://x/a", "title": "https://x/a"}], "mentions": []}]}
+    assert ("f1", "來源沒有標題") in {(w, rule) for w, rule, _ in lint_payload(payload)}
+
+
+def test_accusation_in_the_line_beside_a_true_verdict():
+    from twmemokit.facts_lint import attack_beside_true
+    m = {"posts": [{"post_id": "a", "verdict": "大致屬實", "claims": ["市府知情半年未處理，責任推給中央"]},
+                   {"post_id": "b", "verdict": "事件屬實", "claims": ["某立委嘆「這樣下去有什麼意義」", "民視報導吳俊賢遭抹黑"]},
+                   {"post_id": "c", "verdict": "部分錯誤", "claims": ["甲黨刻意缺席"]}]}
+    assert [(p["post_id"], t) for p, t in attack_beside_true(m)] == [("a", "市府知情半年未處理，責任推給中央")]
+    payload = {"facts": [{"key": "f1", "text": "ok", "mentions": [m]}]}
+    assert ("f1", "網傳列攻擊用語") in {(w, rule) for w, rule, _ in lint_payload(payload)}
+
+
+def test_accusation_exemptions_and_wider_checks():
+    from twmemokit.facts_lint import attack_beside_true, title_issue, warn_report
+    m = {"report": {"claims": [{"text": "甲黨刻意缺席，讓臨時會流會", "attack_checked": "甲黨團自己說不支持開臨時會", "evidence": [{"url": "https://news.ltn.com.tw/x", "tier": "C"}]}]},
+         "posts": [{"post_id": "a", "verdict": "大致屬實", "claims": ["甲黨刻意缺席，讓臨時會流會"]},
+                   {"post_id": "b", "verdict": "事件屬實", "claims": ["一名黨代表偽造罷免連署，法院判刑"]},
+                   {"post_id": "c", "verdict": "事件屬實", "claims": ["用總統聲紋偽造影片"]}]}
+    assert [p["post_id"] for p, _ in attack_beside_true(m)] == ["c"]          # checked claim and staged crime word pass
+    assert title_issue("某車站啟用日廁所遭惡意堵塞") and not title_issue("吳俊賢聲明指《示範週刊》引述斷章取義")
+    r = {"summary": "大致屬實：某基金會遭詐 3 億屬實", "claims": [{"text": "x", "explanation": "某地檢署起訴 5 人，尚未判決"}]}
+    got = {(f, w) for f, w, _ in warn_report(r)}
+    assert ("summary", "用語：罪名沒寫案件階段") in got and ("claims[0].explanation", "用語：罪名沒寫案件階段") not in got
+
+
+def test_title_crime_words_and_page_warnings():
+    from twmemokit.facts_lint import title_issue, warn_payload
+    assert title_issue("某局職員當共諜3年") and not title_issue("網傳某局職員當共諜 3 年")
+    assert not title_issue("某里長參選人涉餐券賄選，檢方約談") and not title_issue("貪污治罪條例 5 萬元以下可免刑修正案初審通過")
+    assert title_issue("某公司澄清煽動長輩的AI假影片") and not title_issue("澄清湖步道整修爭議與市府說明")
+    m1 = {"report_id": "r1", "report": {"claims": [{"text": "x", "verdict": "正確", "evidence": [{"tier": "C"}]}]},
+          "posts": [{"post_id": "p", "verdict": "大致屬實", "claims": ["x"]}, {"post_id": "q", "verdict": "事件屬實", "claims": []}]}
+    m2 = {"report_id": "r2", "report": {"claims": []}, "posts": [{"post_id": "p", "verdict": "無法確認", "claims": ["y"]}]}
+    got = {w for _, w, _ in warn_payload({"facts": [{"key": "k", "mentions": [m1, m2]}]})}
+    assert got == {"判定：正確沒有 A／B 級來源", "貼文稱列空白", "同一則貼文判定不一致"}
+
+
+def test_several_posts_keep_the_core_verdict():
+    from twmemokit.facts_lint import lint_report
+    claims = [{"text": "a", "verdict": "事件屬實", "explanation": "e"}, {"text": "b", "verdict": "部分錯誤", "explanation": "e"}]
+    one = {"summary": "事件屬實：x", "verdict_tag": "事件屬實", "claims": claims, "post_verdicts": {"p": {}}}
+    two = {**one, "post_verdicts": {"p": {}, "q": {}}}
+    assert ("verdict_tag", "判定不一致") in {(f, w) for f, w, _ in lint_report(one)}
+    assert ("verdict_tag", "判定不一致") not in {(f, w) for f, w, _ in lint_report(two)}
+
+
+def test_same_substance_judged_alike_and_suicide_titles():
+    from twmemokit.facts_lint import warn_payload
+    m1 = {"report_id": "r1", "report": {"claims": [{"text": "修法刪掉中低收入長者醫療補助", "verdict": "事件屬實",
+                                                    "evidence": [{"tier": "B", "title": "某學生輕生案"}]}]}, "posts": []}
+    m2 = {"report_id": "r2", "report": {"claims": [{"text": "修法刪掉中低收入長者的醫療補助", "verdict": "缺乏脈絡", "evidence": []}]}, "posts": []}
+    got = {w for _, w, _ in warn_payload({"facts": [{"key": "k", "mentions": [m1, m2]}]})}
+    assert {"同一件事判定不一致", "隱私：來源標題有自殺字眼"} <= got
+
+
+def test_tone_verbs_beside_a_true_verdict():
+    from twmemokit.facts_lint import attack_beside_true
+    m = {"posts": [{"post_id": "a", "verdict": "確實說過", "claims": ["羅正雄逼問部長，酸法務部，正告選前辦案要適可而止"]},
+                   {"post_id": "b", "verdict": "事件屬實", "claims": ["午餐水梨變酸發黑"]},
+                   {"post_id": "c", "verdict": "大致屬實", "claims": ["一堆國民黨人護航宋志明選議員"]}]}
+    assert [p["post_id"] for p, _ in attack_beside_true(m)] == ["a", "c"]
+
+
+def test_judicial_firm_verdict_needs_an_a_tier_record():
+    from twmemokit.facts_lint import judicial_without_a, warn_report
+    news = {"url": "https://news.ltn.com.tw/news/politics/breakingnews/1", "tier": "C"}
+    court = {"url": "https://judgment.judicial.gov.tw/FJUD/data.aspx?id=1", "tier": "A"}
+    c = {"text": "某縣長貪污案一審判刑 8 年", "verdict": "正確", "evidence": [news]}
+    assert judicial_without_a(c)
+    assert not judicial_without_a({**c, "evidence": [news, court]})
+    assert not judicial_without_a({**c, "verdict": "證據不足"})                 # not a firm verdict
+    assert not judicial_without_a({**c, "text": "衛福部不排除提告"})               # a threat to sue is not a case step
+    assert ("claims[0].verdict", "判定：司法沒有 A 級來源", c["text"]) in warn_report({"claims": [c]})
+
+
+def test_media_only_fact_says_whose_report():
+    from twmemokit.facts_lint import media_only_unattributed
+    f = {"text": "某市長 2026-10 出席活動", "needs_sources": "c_only"}
+    assert media_only_unattributed(f)
+    assert not media_only_unattributed({**f, "text": "據聯合報報導，某市長 2026-10 出席活動"})
+    assert not media_only_unattributed({**f, "needs_sources": ""})
+
+
+def test_steps_without_public_documents_need_b_or_two_outlets():
+    from twmemokit.facts_lint import judicial_detail_thin, judicial_without_a, tazi_without_stage
+    udn = {"url": "https://udn.com/news/story/1", "publisher": "聯合報", "tier": "C"}
+    ltn = {"url": "https://news.ltn.com.tw/news/1", "publisher": "自由時報", "tier": "C"}
+    bail = {"text": "立委 200 萬元交保", "verdict": "正確", "evidence": [udn]}
+    assert not judicial_without_a(bail)                         # no official document to find
+    assert judicial_detail_thin(bail)                           # but one outlet is not enough
+    assert not judicial_detail_thin({**bail, "evidence": [udn, ltn]})
+    court = {"text": "被告當庭認罪", "verdict": "事件屬實", "evidence": [udn], "no_official_record": "開庭紀錄不公開"}
+    assert judicial_detail_thin(court) and not judicial_without_a(court)
+    assert tazi_without_stage({"text": "北檢以他字案調查某部長"})
+    assert not tazi_without_stage({"text": "北檢以他字案調查某部長，屬調查階段"})
+
+
+def test_explanation_names_its_source():
+    from twmemokit.facts_lint import unsourced_explanation
+    cna = {"url": "https://www.cna.com.tw/news/1", "publisher": "中央社", "tier": "B"}
+    c = {"verdict": "事件屬實", "explanation": "報導指 R9 為中線以東的限航區。", "evidence": [cna]}
+    assert unsourced_explanation(c)
+    assert not unsourced_explanation({**c, "explanation": "據中央社報導，R9 為中線以東的限航區。"})
+    assert not unsourced_explanation({**c, "verdict": "屬於意見"})
+
+
+def test_many_outlets_needs_two():
+    from twmemokit.facts_lint import many_outlets_thin
+    ltn = {"url": "https://news.ltn.com.tw/1", "publisher": "自由時報", "tier": "C"}
+    wiki = {"url": "https://zh.wikipedia.org/wiki/x", "publisher": "維基百科", "tier": "D"}
+    udn = {"url": "https://udn.com/news/1", "publisher": "聯合報", "tier": "C"}
+    c = {"verdict": "事件屬實", "explanation": "據自由時報等多方報導，他是山東人。", "evidence": [ltn, wiki]}
+    assert many_outlets_thin(c)
+    assert not many_outlets_thin({**c, "evidence": [ltn, udn]})
+    assert not many_outlets_thin({**c, "explanation": "40多家店未完成防火區劃。"})
+
+
+def test_style_punctuation_and_restated_verdict():
+    from twmemokit.facts_lint import lint, style_notes
+    assert "文字：半形標點" in style_notes("立法院三讀,行政院不副署。")
+    assert "文字：半形標點" not in style_notes("累計逾 1,800 億元，17:58 撲滅。")
+    assert "文字：『』當外層引號" in style_notes("貼文稱『無上限』。")
+    assert "文字：『』當外層引號" not in style_notes("他說「我說過『不會』」。")
+    assert "文字：重述判定" in style_notes("無法證實人數，故判定為證據不足。")
+    assert "其他報告" in lint("與本次台北查核已證實的報導一致。")
+    assert "其他報告" not in lint("本次未查核其提案內容。")
+
+
+def test_post_judging_words_quoted():
+    from twmemokit.facts_lint import unquoted_judging
+    assert unquoted_judging("工業用油冒充食用油，黑心業者遭求重刑") == "黑心"
+    assert unquoted_judging("工業用油冒充食用油，「黑心」業者遭求重刑") == ""
+    assert unquoted_judging("何建國反駁是造謠") == ""            # a named speaker says it
+    assert unquoted_judging("後山垃圾山") == ""
+
+
+def test_claim_from_someone_elses_comment():
+    from twmemokit.facts_lint import from_others_comment
+    ocr = ("示範環保聯盟的貼文中對 Alex Lin 留言的回覆\nAlex Lin\n這週末的活動還有名額嗎\n4小時\n讚\n回覆\n11\n作者\n"
+           "示範環保聯盟\nAlex Lim：\n真可惜，某議員改建公園沒有先辦公聽會欸，\n你知道嗎？\n4小時\n讚\n回覆")
+    assert from_others_comment("某議員改建公園沒有先辦公聽會", "居民還在等通知", ocr, "example_poster")
+    assert not from_others_comment("截圖中示範環保聯盟的留言稱「某議員改建公園沒有先辦公聽會」", "居民還在等通知", ocr, "example_poster")
+    assert not from_others_comment("某議員改建公園沒有先辦公聽會", "某議員改建公園沒有先辦公聽會", ocr, "example_poster")   # the poster says it
+
+
+def test_media_only_fact_names_its_source():
+    from twmemokit.facts_lint import media_only_unattributed
+    f = {"needs_sources": "single", "text": "示範市 2025 年廢床墊 2 萬張。"}
+    assert media_only_unattributed(f)
+    assert not media_only_unattributed({**f, "text": "據自由時報報導，示範市 2025 年廢床墊 2 萬張。"})
+    assert not media_only_unattributed({**f, "text": "依示範基金會資料，示範市 2025 年廢床墊 2 萬張。"})
+
+
+def test_fact_opening_with_the_outlet_counts():
+    from twmemokit.facts_lint import media_only_unattributed
+    assert not media_only_unattributed({"needs_sources": "single", "text": "聯合報 2026-09-17 報導，北京舉行座談會。"})
+    assert media_only_unattributed({"needs_sources": "single", "text": "北京 2026-09-17 舉行座談會。"})
+
+
+def test_explanation_names_only_attached_outlets():
+    from twmemokit.facts_lint import unattached_outlets
+    ltn = {"url": "https://news.ltn.com.tw/1", "publisher": "自由時報", "tier": "C"}
+    udn = {"url": "https://udn.com/news/1", "publisher": "聯合新聞網", "tier": "C"}
+    c = {"explanation": "起訴 17 人（ETtoday、自由時報、民視）。", "evidence": [ltn]}
+    assert unattached_outlets(c) == ["ETtoday", "民視"]
+    assert unattached_outlets({"explanation": "據聯合報報導屬實。", "evidence": [udn]}) == []      # same paper's site
+    assert unattached_outlets({"explanation": "路透報導，新頭殼轉載。", "evidence": [ltn]}) == ["新頭殼"]
+    assert unattached_outlets({"explanation": "搜尋中央社、公視均找不到。", "evidence": [ltn]}) == []
+
+
+def test_restated_verdict_and_outlet_as_topic():
+    from twmemokit.facts_lint import style_notes, unattached_outlets
+    assert "文字：重述判定" in style_notes("方向屬實，故列大致屬實。")
+    assert unattached_outlets({"explanation": "刪公視預算屬實。", "evidence": []}) == []
+
+
+def test_multi_post_report_needs_a_verdict_per_post():
+    from twmemokit.facts_lint import warn_report
+    r = {"summary": "大致屬實：x", "claims": [], "post_ids": ["A", "B"], "post_verdicts": {"A": {"verdict_tag": "大致屬實"}}}
+    assert [w for _, w, _ in warn_report(r) if w.startswith("貼文沒有判定")] == ["貼文沒有判定（多則貼文要各自判）"]
+    assert not [w for _, w, _ in warn_report({**r, "summary": "大致屬實（彙整，抽查 3 項）：x"}) if w.startswith("貼文沒有判定")]
+
+
+def test_opinion_label_before_report_is_not_a_cross_reference():
+    from twmemokit.facts_lint import RULES as INTERNAL_REFS
+    note = "改判：貼文 （無） → 屬於意見（多則貼文的報告，每則貼文各自判）"
+    assert not any(rx.search(note) for _, rx in INTERNAL_REFS)
+    assert any(rx.search("見上一則報告") for _, rx in INTERNAL_REFS)
+
+
+def test_high_school_is_not_china_times():
+    from twmemokit.facts_lint import unattached_outlets
+    c = {"explanation": "據自由時報報導，他說高中時就開始參與社團。", "evidence": [{"publisher": "自由時報", "url": "https://news.ltn.com.tw/x"}]}
+    assert unattached_outlets(c) == []
+    assert unattached_outlets({"explanation": "據中時報導，屬實。", "evidence": []}) == ["中時"]
+
+
+def test_true_verdict_needs_a_source_and_not_found_needs_a_search():
+    from twmemokit.facts_lint import true_without_source, not_found_unsearched
+    assert true_without_source({"verdict": "事件屬實", "explanation": "依截圖公告。", "evidence": []})
+    assert not true_without_source({"verdict": "大致屬實", "explanation": "彙整型貼文，本站抽查 3 項。", "evidence": []})
+    assert not true_without_source({"verdict": "無法確認", "explanation": "依截圖。", "evidence": []})
+    assert not_found_unsearched({"explanation": "未找到報導。", "search_summary": "未另行搜尋"})
+    assert not not_found_unsearched({"explanation": "未找到報導。", "search_summary": "2026-10-27 WebSearch：x"})
+
+
+def test_round5_reminders():
+    from twmemokit.facts_lint import template_explanation, empty_explanation, WIKI_AS_SOURCE, warnings
+    assert template_explanation({"explanation": "貼文所說的事件與中央社、ETtoday的報導或資料一致。"})
+    assert template_explanation({"explanation": "依截圖。"})
+    assert not template_explanation({"explanation": "據中央社報導，市府 2026-07-03 罰 40 萬元。"})
+    assert empty_explanation({"verdict": "無法確認", "explanation": ""})
+    assert not empty_explanation({"verdict": "屬於意見", "explanation": ""})
+    assert WIKI_AS_SOURCE.search("1970 年病逝（維基百科、國家人權記憶庫）。")
+    assert not WIKI_AS_SOURCE.search("維基百科是 D 級，不當證據")
+    assert "隱私：性犯罪被害人身分" in warnings("杜明遠 2010 年性侵外籍員工")
+    assert "隱私：性犯罪被害人身分" not in warnings("杜明遠 2010 年犯強制性交罪")
+
+
+def test_cofacts_is_never_a_source():
+    from twmemokit.facts_lint import lint_report
+    r = {"claims": [{"text": "x", "verdict": "正確", "explanation": "y",
+                     "evidence": [{"url": "https://cofacts.tw/article/abc", "title": "t"}]}]}
+    assert any(w == "Cofacts 不當來源" for _f, w, _t in lint_report(r))

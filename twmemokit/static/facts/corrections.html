@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>更正紀錄｜{{title}}</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121317" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="facts.css">
+<script>let t = "light"; try { t = localStorage.getItem("tl-theme") || "light"; } catch {} document.documentElement.dataset.theme = t; for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = t === "dark" ? "#121317" : "#f6f5f2";</script>
+<body class="docpage">
+<header class="top"><a class="brand" href="./"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M11 8h6M11 12h6M11 16h4"/></svg><b>{{title}}</b></a><span class="spacer"></span><a class="linkbtn" href="./">‹ 回到首頁</a></header>
+<main class="doc">
+<h1>更正紀錄</h1>
+<p>這裡列出這份備忘錄改過判定、更正事實內容、補上或調整來源的紀錄，新的在前。每則事實與查核報告的「修改紀錄」也有同樣的內容。文字潤飾、格式調整不列入；涉及一般人隱私的修改（例如拿掉名字）也不列出內容，以免說明本身透露被拿掉的資訊。</p>
+<div id="chg" aria-busy="true"><p class="muted">載入中…</p></div>
+<p class="docfoot"><a href="./">首頁</a> · <a href="about.html">關於這份備忘錄</a> · 以 <a href="https://github.com/Sirius207/taiwanmemo-kit" target="_blank" rel="noopener">Taiwan Memo Kit</a> 製作</p>
+</main>
+<script src="data/facts.js" onerror="this.remove()"></script>
+<script src="corrections.js"></script>
+</body>
+</html>

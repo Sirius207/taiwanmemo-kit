@@ -1,0 +1,2 @@
+# 只有網址、還沒有內文的貼文：匯入後記為「待補內文」，不會進查核
+https://www.threads.com/@example_citizen2/post/EX13LINKONLY

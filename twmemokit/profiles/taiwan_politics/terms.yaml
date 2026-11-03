@@ -1,0 +1,7 @@
+# Wording rules for every AI-written text (twmemokit/terminology.py). Original post text is never rewritten.
+prompt: "用語規定:中國籍配偶一律稱「中配」,不要使用「陸配」。"    # appended to prompts that generate Chinese text
+# a search for one form also finds posts that use the other
+synonyms: {中配: [陸配], 陸配: [中配]}
+# words reader-facing text must not use (facts_lint blocks them under the rule name `word`)
+banned:
+  - {word: 陸配, pattern: "(?<!大)陸配", instead: 中配}     # 大陸配偶 is the statute's term

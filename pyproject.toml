@@ -1,0 +1,30 @@
+[project]
+name = "taiwanmemo-kit"
+version = "0.1.0"
+description = "Taiwan Memo Kit：把收藏的社群貼文整理成事件時間軸、查核報告與事實帳本的個人工具"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "docs/LICENSE"]
+requires-python = ">=3.13"
+dependencies = [
+    "anthropic>=0.116.0",
+    "beautifulsoup4>=4.15.0",
+    "pillow>=11.0",
+    "python-dotenv>=1.2.2",
+    "pyyaml>=6.0.3",
+]
+
+[project.optional-dependencies]
+web = ["flask>=3.1.3"]                                                    # local pages: python -m twmemokit.web
+ocr-mac = ["pyobjc-framework-vision>=12.2.1; sys_platform == 'darwin'"]   # text in images with macOS Vision
+crosscheck = ["httpx>=0.27", "trafilatura>=2.0", "pypdf>=5.0", "playwright>=1.61.0"]   # Gemini / GPT cross-checks
+
+[dependency-groups]
+dev = ["pytest>=9.1.1", "taiwanmemo-kit[web,crosscheck]"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["twmemokit"]

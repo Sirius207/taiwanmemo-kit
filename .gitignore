@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[codz]
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Your data: never commit it (README「資料放哪裡」)
+.env
+config.yaml
+*.db
+posts.jsonl
+classes.jsonl
+people.yaml
+timeline/
+exports/
+llm_tasks/
+logs/
+attachments/
+my-memo/
+# …but not the kit's own page assets
+!twmemokit/static/timeline/
+
+.DS_Store
+.claude/settings.local.json

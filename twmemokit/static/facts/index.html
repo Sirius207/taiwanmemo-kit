@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{title}}：依時間排列、附上來源的公共事務備忘錄。">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121317" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="facts.css">
+<script>/* same saved theme as the timeline and board */
+let t = "light"; try { t = localStorage.getItem("tl-theme") || "light"; } catch {} document.documentElement.dataset.theme = t; for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = t === "dark" ? "#121317" : "#f6f5f2";</script>
+<body>
+<!--personal--><div class="modebar" role="note">個人使用・含貼文作者帳號・請勿公開</div><!--/personal-->
+<header class="top">
+  <div class="brand"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M11 8h6M11 12h6M11 16h4"/></svg><b>{{title}}</b><span class="ai" id="ai" title="事實由 AI 對照來源撰寫，可能有錯誤或遺漏。">AI 初稿</span></div>
+  <label class="search"><span class="muted" aria-hidden="true">⌕</span><input id="q" type="search" placeholder="搜尋人名、機關、關鍵字" aria-label="搜尋"></label>
+  <div class="filters">
+  <details class="dd" data-f="type"><summary>類型</summary><div class="pop"></div></details>
+  <details class="dd" data-f="party"><summary>政黨</summary><div class="pop"></div></details>
+  <details class="dd" data-f="region"><summary>地區</summary><div class="pop wide"></div></details>
+  <details class="dd" data-f="posts"><summary>貼文</summary><div class="pop"></div></details>
+  </div>
+  <span class="spacer"></span>
+  <nav class="links"><a href="../timeline/">時間軸</a></nav>
+  <details class="hmenu"><summary class="icon" title="選單" aria-label="選單"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary><div class="hpop">
+    <button type="button" id="open-intro">網站說明</button>
+    <button type="button" id="open-stats">統計</button>
+    <button type="button" id="open-rules">查核原則</button>
+    <hr>
+    <a href="about.html">關於這份備忘錄</a><a href="corrections.html">更正紀錄</a><a id="report-menu" target="_blank" rel="noopener" hidden>回報錯誤</a>
+    <hr>
+    <button type="button" id="theme">切換深色／淺色 <span aria-hidden="true">◐</span></button></div></details>
+</header>
+<div class="active" id="active"></div>
+<div class="grid">
+  <nav class="col time" id="time" aria-label="依月份跳轉"><div class="sk-time" aria-hidden="true"><i class="yr-sk"></i><i></i><i></i><i></i><i></i><i class="yr-sk"></i><i></i><i></i><i></i></div></nav>
+  <section class="col list" aria-label="事實清單">
+    <p class="about">誰說了什麼、做了什麼、發生了什麼：個人整理的公共事務備忘錄，由 AI 對照來源撰寫。</p>
+    <div class="lhead"><span class="count" id="count"></span>
+      <label class="sort">排序：<select id="sort" aria-label="排序">
+        <option value="time">依時間（新→舊）</option><option value="worst">有誤的貼文優先</option></select></label></div>
+    <div id="list" aria-busy="true"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+  </section>
+  <section class="col detail" id="detail" aria-label="事實詳情" aria-live="polite"><div class="dwrap sk-detail" aria-hidden="true">
+    <i class="w30"></i><i class="h1"></i><i class="h1 w70"></i><i class="gap"></i><i></i><i class="w90"></i><i class="w60"></i>
+    <i class="box"></i><i class="box"></i></div></section>
+</div>
+<!--personal--><p class="modenote" role="note">這份含有貼文作者帳號與連結，只給自己看；要給別人看，請改用公開版輸出（--mode public）。</p><!--/personal-->
+<!--public--><p class="modenote" role="note">這是個人整理的備忘錄，事實由 AI 對照來源撰寫，未經第三方審核，可能有錯誤或遺漏。引用或轉傳前，請點開卡片上的原始來源確認。</p><!--/public-->
+<footer class="sfoot">{{title}} · <a href="about.html">關於這份備忘錄</a> · <a href="corrections.html">更正紀錄</a> · 以 <a href="https://github.com/Sirius207/taiwanmemo-kit" target="_blank" rel="noopener">Taiwan Memo Kit</a> 製作</footer>
+<dialog id="rep" class="rep"><div id="rep-body"></div>
+  <form method="dialog"><button class="more" aria-label="關閉">關閉</button></form></dialog>
+<template id="intro-tpl"><h2 id="intro-h" tabindex="-1">{{title}}</h2><p class="lead">個人整理的公共事務備忘錄：誰說了什麼、做了什麼、發生了什麼，依時間排好，附上出處。</p><ul><li><b>AI 初稿，可能有錯。</b>事實由 AI 對照來源撰寫，未經第三方審核。</li><li><b>請點進來源自行核對。</b>與原始資料不一致時，以原始資料為準。</li><li><b>判定針對貼文。</b>判定的是貼文說法有沒有公開資料支持，不評價發文者。</li></ul><p class="note">判斷標準見<button type="button" class="linkbtn inl" id="intro-rules">查核原則</button>；這份備忘錄怎麼做，見<a href="about.html">關於這份備忘錄</a>。</p></template>
+<dialog id="intro" class="rep rules intro" aria-labelledby="intro-h"><div id="intro-body"></div>
+  <form method="dialog" class="introfoot"><button class="more primary">我知道了</button>
+    <label class="chk nomore"><input type="checkbox" id="intro-nomore"><span>下次不再顯示</span></label></form></dialog>
+<dialog id="stats" class="rep rules stats" aria-label="統計"><div id="stats-body"></div>
+  <form method="dialog"><button class="more" aria-label="關閉">關閉</button></form></dialog>
+<dialog id="rules" class="rep rules" aria-label="查核原則"><div id="rules-body" tabindex="-1"><p class="muted">載入中…</p></div>
+  <form method="dialog"><button class="more" aria-label="關閉">關閉</button></form></dialog>
+<script src="data/site.js"></script>
+<script src="facts.js"></script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+# Source tiers by outlet (principles §2.2): the tier follows the outlet, not the story, and one outlet has one
+# tier in every report. Read by twmemokit/evidence_tiers.py. A: government domains (gov_pattern) and the list
+# below; B: high-verification media; C: general media; D: reference only, never the basis of a verdict.
+gov_pattern: '(\.gov\.tw|\.gov\.taipei|\.gov|\.go\.jp|\.gov\.uk|\.gov\.cn|\.mil)$|^(ly|laws\.moj|law\.moj|judicial|president)\.'
+a:
+  # beyond government domains: the statutory 二二八事件紀念基金會 and its research reports,
+  # 文化部's own sites, and state-owned enterprises' own records
+  - 228.org.tw
+  - culture.tw   # 文化部 sites (國家文化記憶庫, 典藏網) on a non-.gov.tw domain
+  # state-owned enterprises' own records: 台灣港務公司, 台灣中油, 台電
+  - twport.com.tw
+  - cpc.com.tw
+  - taipower.com.tw
+b:
+  - cna.com.tw
+  - focustaiwan.tw
+  - pts.org.tw
+  - ptsnews.tw
+  - twreporter.org
+  - reuters.com
+  - apnews.com
+  - afp.com
+  - tfc-taiwan.org.tw
+  - mygopen.com
+  - tstm.tw   # the three IFCN signatories in Taiwan (全民查假會社 since 2025-08)
+  # CNA Singapore (Mediacorp) international desk
+  - channelnewsasia.com
+  # major international outlets with comparable editorial standards
+  - cnn.com
+  - bloomberg.com
+  - nhk.or.jp
+  - web.nhk
+  - aljazeera.com
+  - nbcnews.com
+  - cbsnews.com
+  - abcnews.go.com
+  - npr.org
+  - nytimes.com
+  - washingtonpost.com
+  - wsj.com
+  - ft.com
+  - economist.com
+  - theguardian.com
+  - dw.com
+  - abc.net.au
+  - nikkei.com
+  - asahi.com
+  - kyodonews.net
+  - axios.com
+  - politico.com
+  - yna.co.kr
+  # 公督盟's own records of legislators' attendance and votes
+  - ccw.org.tw
+  # academic research: 中研院 and peer-reviewed journals; 國史館 is .gov.tw → A
+  - sinica.edu.tw
+  - airitilibrary.com
+  # 端傳媒: in-depth reporting with its own fact-checking
+  - theinitium.com
+c:
+  # general mainstream media (commercial TV, newspapers, online media) — §2.2 「自由時報、聯合報等一般媒體一律是 C」
+  - ltn.com.tw
+  - udn.com
+  - ettoday.net
+  - newtalk.tw
+  - setn.com
+  - mirrormedia.mg
+  - mnews.tw
+  - mirrordaily.news
+  - tvbs.com.tw
+  - storm.mg
+  - yahoo.com
+  - businesstoday.com.tw
+  - thenewslens.com
+  - ftvnews.com.tw
+  - nextapple.com
+  - ebc.net.tw
+  - ftnn.com.tw
+  - taipeitimes.com
+  - cw.com.tw
+  - nownews.com
+  - rti.org.tw
+  - cts.com.tw
+  - taisounds.com
+  - knews.com.tw
+  - gvm.com.tw
+  - eracom.com.tw
+  - pchome.com.tw
+  - cmmedia.com.tw
+  - newsmarket.com.tw
+  - watchout.tw
+  - rfa.org
+  - theweek.in
+  # BBC: general media unless a story shows its own verification
+  - bbc.com
+  - bbc.co.uk
+  - upi.com
+  - thestandard.com.hk
+  - mingpao.com
+  - on.cc
+  - hk01.com
+  - scmp.com
+  - taiwannews.com.tw
+  - usnews.com
+  - defensenews.com
+  - businessweekly.com.tw
+  - wealth.com.tw
+  - tsna.com
+  - bccnews.com.tw
+  - videoland.com.tw
+  - ipcf.org.tw   # 原視 (原住民族文化事業基金會), like 央廣
+  - news.nate.com
+  - nate.com
+  - imbc.com
+  - thecollectivehk.com
+  - bjnews.com.cn
+  - caixin.com
+d:
+  # outlets with an explicit political editorial line, or found by a regulator to have failed basic fact-checking,
+  # and their sister outlets (§2.2) — on any side. Shown as 參考 (reference)
+  # 旺旺中時 group: 中天 (licence not renewed by NCC 2020), 中國時報／中時新聞網, 旺得富, 旺報, 工商時報, CTWANT
+  - ctitv.com.tw
+  - ctinews.com
+  - chinatimes.com
+  - want-daily.com
+  - ctee.com.tw
+  - ctwant.com
+  # outlets with an explicit editorial line already treated as D by checkers
+  - epochtimes.com
+  - ntdtv.com
+  - kzg.io
+  - renminbao.com
+  - taronews.tw
+  - telltaiwan.org
+  # open-edit and crowd sources (principles §2.2): a lead to the original source, never the basis
+  - wikipedia.org
+  - wikiquote.org
+  - cofacts.tw
+china_official:
+  - news.cn
+  - xinhuanet.com
+  - people.com.cn
+  - taiwan.cn
+  - gwytb.gov.cn
+  - crntt.com
+  - chinadaily.com.cn
+  - dswxyjy.org.cn

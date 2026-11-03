@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>問題分類複查</title>
+<link rel="stylesheet" href="review.css">
+<script>/* apply the saved theme before first paint (no flash) */
+try { const t = localStorage.getItem("rv-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
+<body>
+<div class="app">
+  <main class="center">
+    <header class="toolbar">
+      <h1>問題分類複查</h1>
+      <div class="seg" role="group" aria-label="篩選">
+        <button type="button" data-bucket="" class="on">全部 <small id="n-all"></small></button>
+        <button type="button" data-bucket="非政治">非政治 <small id="n-非政治"></small></button>
+        <button type="button" data-bucket="內容不足">內容不足 <small id="n-內容不足"></small></button>
+        <button type="button" data-bucket="skipped">已跳過 <small id="n-skipped"></small></button>
+      </div>
+      <div class="spacer"></div>
+      <button type="button" id="theme" aria-label="切換深色/淺色"></button>
+      <span id="sync" class="muted"></span>
+      <a class="muted" href="/timeline/">時間軸</a>
+    </header>
+    <div class="scroller"><article id="post" aria-busy="true">
+      <div class="sk sk-line" style="width:40%"></div><div class="sk sk-line" style="width:70%"></div>
+      <div class="sk sk-block"></div><div class="sk sk-shot"></div>
+    </article></div>
+  </main>
+  <aside class="side" aria-label="分類">
+    <input type="search" id="q" placeholder="搜尋分類(名稱或說明)" aria-label="搜尋分類">
+    <div id="tree" aria-busy="true">
+      <div class="sk sk-line"></div><div class="sk sk-line" style="width:60%"></div>
+      <div class="sk sk-line" style="width:70%"></div><div class="sk sk-line" style="width:50%"></div>
+    </div>
+    <footer class="actions">
+      <div id="chosen" class="muted">尚未選擇分類</div>
+      <label class="roundup" title="單一貼文彙整多個事件或整體數據(懶人包、盤點)→ 時間軸放在右側彙整欄">
+        <input type="checkbox" id="is-roundup"> 彙整文</label>
+      <div class="buttons">
+        <button type="button" id="back" title="回復上一個送出或跳過(⌘⌫)" disabled>← 上一則</button>
+        <button type="button" id="skip">跳過</button>
+        <button type="button" id="submit" class="primary" disabled>送出</button>
+      </div>
+      <div id="msg" class="muted" role="status"></div>
+    </footer>
+  </aside>
+</div>
+<script src="review.js"></script>
+</body>
+</html>

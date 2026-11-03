@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>關於這份備忘錄｜{{title}}</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121317" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="facts.css">
+<script>let t = "light"; try { t = localStorage.getItem("tl-theme") || "light"; } catch {} document.documentElement.dataset.theme = t; for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = t === "dark" ? "#121317" : "#f6f5f2";</script>
+<body class="docpage">
+<header class="top"><a class="brand" href="./"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M11 8h6M11 12h6M11 16h4"/></svg><b>{{title}}</b></a><span class="spacer"></span><a class="linkbtn" href="./">‹ 回到首頁</a></header>
+<main class="doc">
+<h1>關於這份備忘錄</h1>
+<p>這是個人整理的公共事務備忘錄：把收藏的貼文依事件排好，用 AI 拆出貼文的說法、對照公開來源查核，再寫成一句一則、附上來源的事實。</p>
+<h2>請這樣讀</h2>
+<ul>
+<li><b>AI 初稿，未經第三方審核。</b>事實由 AI 對照來源撰寫，可能有錯誤或遺漏。引用或轉傳前，請點開卡片上的原始來源確認。</li>
+<li><b>來源分級。</b>A 級是政府紀錄、判決等原始資料；B 級是查證嚴謹的媒體與查核組織；C 級是一般媒體；D 級只當參考，不當證據。只有 C 級來源的事實，卡片上會標示。</li>
+<li><b>判定針對貼文。</b>判定的是貼文說法有沒有公開資料支持，不評價發文者，也不評價事實裡的人。</li>
+<li><b>收錄有選擇性。</b>資料來自整理者收藏的貼文，不是全面蒐集；某類事件比較多，不代表它比較重要。</li>
+</ul>
+<p>判斷標準見首頁選單的「查核原則」；改過的判定與事實見<a href="corrections.html">更正紀錄</a>。</p>
+<p class="docfoot"><a href="./">首頁</a> · <a href="about.html">關於這份備忘錄</a> · 以 <a href="https://github.com/Sirius207/taiwanmemo-kit" target="_blank" rel="noopener">Taiwan Memo Kit</a> 製作</p>
+</main>
+</body>
+</html>

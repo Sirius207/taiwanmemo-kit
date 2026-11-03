@@ -1,0 +1,11 @@
+# Taiwan Memo Kit 設定範例：複製到資料資料夾，改名為 config.yaml。
+# 資料（posts.jsonl、timeline/、classes.jsonl …）都放在 config.yaml 所在的資料夾。
+paths:
+  state_db: state.db
+  logs_dir: logs
+profile: taiwan_politics      # 來源分級、用字、地區與子分類（twmemokit/profiles/）
+site:
+  title: 我的備忘錄
+  url: ""                     # 公開版的網址（結尾加 /）；空白就用相對連結
+  contact: ""                 # 頁面上的聯絡信箱；空白就不顯示
+  report_form_url: ""         # 回報錯誤表單；空白就不顯示「回報錯誤」

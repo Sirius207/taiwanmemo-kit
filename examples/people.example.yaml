@@ -1,0 +1,17 @@
+# 名冊範例（虛構人物）。真實名冊由 `python -m twmemokit.people roster` 從查核報告產生草稿，再由你確認。
+# kind: 人物 | 機構；affiliations 依時間排列，查核時用事件日期找當時的政黨與職稱。
+- name: 林文昊
+  kind: 人物
+  affiliations:
+    - {party: 甲黨, role: 立委, from: 2024-02-01, to: null}
+  needs_review: false
+- name: 許佳穎
+  kind: 人物
+  affiliations:
+    - {party: 丙黨, role: 市議員, from: 2022-12-25, to: null}
+  needs_review: false
+- name: 周明哲
+  kind: 人物
+  affiliations:
+    - {party: null, role: 區長, from: 2018-12-25, to: 2022-12-24}
+  needs_review: false
