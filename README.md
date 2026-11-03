@@ -117,6 +117,15 @@ uv run python -m twmemokit.facts_export --mode public   # 公開版：exports/my
 
 這些都是你的資料，`.gitignore` 已經排除，不要 commit 到公開的 repo。
 
+## 文件
+
+- `docs/pipeline.md`：完整流程（每一步的指令、輸入輸出、哪步用模型、哪步要人判斷）
+- `docs/input-format.md`：貼文的標準格式與匯入器
+- `docs/data-layout.md`：資料檔案在哪、誰寫、能不能手改
+- `docs/modes.md`：個人版與公開版
+- `docs/report-form.md`：錯誤回報表單
+- `.claude/skills/`：給 Claude Code 的 skills（`memo-setup`、`memo-import`、`memo-factcheck`、`memo-export`…），在 Claude Code 裡直接說「開始」「匯入」「查核」「輸出」就會用到
+
 ## 改成適合你的設定
 
 - **網站名稱、聯絡方式**：`config.yaml` 的 `site:`。

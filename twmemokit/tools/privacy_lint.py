@@ -16,7 +16,7 @@ from twmemokit.facts_lint import PRIVACY as COMPILED, PRIVACY_RULES as RULES  # 
 from twmemokit.facts_lint import ELECTION_DAY, POLL, POLL_BLACKOUT_DAYS, poll_window
 
 ROOT = paths.ROOT
-DEFAULT = paths.EXPORTS / "facts_public" / "data" / "facts.json"
+DEFAULT = paths.EXPORTS / "my-memo-public" / "data" / "facts.json"   # facts_export --mode public writes here
 ALLOW = paths.PRIVACY_OK
 SKIP_KEYS = {"url", "archive_url", "source_url", "key", "title", "publisher", "date", "tags",
              "color", "verdict", "tier", "checked_at", "updated_at"}

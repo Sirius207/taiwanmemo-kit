@@ -27,7 +27,7 @@ NAME_END = r"(?=[，。；、與和及「」（）()\s]|說|表示|指|稱|在|�
 
 def facts():
     """(key, date, text) for every canonical fact and every report statement."""
-    C = json.loads((paths.FACTS).read_text(encoding="utf-8"))
+    C = json.loads((paths.FACTS).read_text(encoding="utf-8")) if paths.FACTS.exists() else {}
     for k, v in C.items():
         yield k, v.get("date", ""), " ".join([v.get("text", "")] + list(v.get("points") or []))
     for p in sorted((paths.FACTCHECKS).glob("*.json")):

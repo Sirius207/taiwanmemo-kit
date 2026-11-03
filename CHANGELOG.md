@@ -14,3 +14,6 @@
 - Profile `taiwan_politics`：來源分級、用字、地區與子分類、查核原則。
 - 範例：12 則虛構貼文，可以跑完整個流程。
 - API key 全部選填；整個流程可以只在 Claude Code 裡完成。
+- 文件：`docs/pipeline.md`、`input-format.md`、`data-layout.md`、`modes.md`、`report-form.md`。
+- Claude Code skills：`memo-setup`、`memo-import`、`memo-llm-tasks`、`memo-next-batch`、`memo-factcheck`、`memo-facts`、`memo-check`、`memo-export`、`memo-crosscheck`、`memo-review-panel`、`memo-archive`、`memo-hide`、`memo-roster`。
+- 網站可以在 `profile_overrides` 放自己的 `principles.md`，接在 profile 原則後面。

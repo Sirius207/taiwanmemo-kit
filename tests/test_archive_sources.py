@@ -74,3 +74,12 @@ def test_without_submit_missing_sources_are_only_reported(tmp_path, monkeypatch,
     looked, saved, res, pend = run(tmp_path, monkeypatch, ["a", "b"], {"a": "https://web.archive.org/web/1/a"}, {}, submit=False)
     assert looked == ["a", "b"] and saved == [] and [r["url"] for r in res] == ["a"]
     assert "archive.submit is off: 1 source(s)" in capsys.readouterr().out
+
+
+def test_social_posts_are_never_sent_to_archive_org():
+    from twmemokit.tools.archive_sources import SOCIAL
+    for u in ("https://www.threads.com/@example_user/post/EX01", "https://www.instagram.com/p/EX", "https://www.facebook.com/x/posts/1",
+              "https://x.com/example/status/1", "https://twitter.com/example/status/1"):
+        assert SOCIAL.search(u), u
+    for u in ("https://www.cna.com.tw/news/1", "https://www.example.gov.tw/x", "https://www.netflix.com/title/1"):
+        assert not SOCIAL.search(u), u

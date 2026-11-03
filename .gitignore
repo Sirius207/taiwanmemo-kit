@@ -20,6 +20,11 @@ llm_tasks/
 logs/
 attachments/
 my-memo/
+# …and the files a data folder at the repo root would hold (docs/data-layout.md)
+/tools/
+/reviews/
+/profile/
+/timeline_sources.yaml
 # …but not the kit's own page assets
 !twmemokit/static/timeline/
 

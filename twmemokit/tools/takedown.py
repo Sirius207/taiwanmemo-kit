@@ -18,7 +18,6 @@ ROOT = paths.ROOT
 HIDE = paths.HIDE
 LOG = paths.TAKEDOWN_LOG
 FACTS = paths.FACTS
-PUBLIC = paths.EXPORTS / "facts_public" / "data" / "facts.json"
 TPE = timezone(timedelta(hours=8))
 
 CATEGORIES = {   # form option → (short label, principle section)
@@ -38,8 +37,8 @@ def known_keys():
     keys = set()
     if FACTS.exists():
         keys |= set(json.loads(FACTS.read_text()))
-    if PUBLIC.exists():
-        d = json.loads(PUBLIC.read_text())
+    for exported in paths.EXPORTS.glob("*/data/facts.json"):          # keys on any exported site (public, review …)
+        d = json.loads(exported.read_text())
         keys |= {f.get("key") for f in (d.get("facts") or []) + (d.get("unverified") or [])}
     return keys
 

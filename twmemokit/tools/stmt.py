@@ -34,14 +34,15 @@ def P(who, stance, says, ev=""):
 def canon(key, **fields):
     """Add or replace the canonical wording of a shared fact in timeline/facts.json."""
     p = str(paths.FACTS)
-    d = json.load(open(p))
+    d = json.load(open(p)) if paths.FACTS.exists() else {}
+    paths.FACTS.parent.mkdir(parents=True, exist_ok=True)
     d[key] = fields
     json.dump(d, open(p, "w"), ensure_ascii=False, indent=2)
 
 
 def write(spec):
     now = datetime.datetime.now().isoformat(timespec="seconds")
-    _canon = json.load(open(paths.FACTS))
+    _canon = json.load(open(paths.FACTS)) if paths.FACTS.exists() else {}     # no shared facts yet
     for rid, (stmts, _) in spec.items():
         for s in stmts:
             assert s["text"] or s["key"] in _canon, (rid, "keyed statement without text needs a canon entry", s["key"])

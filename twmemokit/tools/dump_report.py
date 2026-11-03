@@ -1,4 +1,4 @@
-"""One report as plain text for a review agent (docs/pipeline.md ⑨「新 session 審核」): summary, claims with
+"""One report as plain text for a review agent (skill memo-review-panel): summary, claims with
 explanations and sources (tier), post verdicts, facts, and with --posts the full caption and image text of every post.
 Agents don't read timeline/ themselves; they get these files.
 
@@ -51,7 +51,7 @@ def main(argv: list[str]) -> None:
         out_dir, args = Path(args[1]), args[2:]
         out_dir.mkdir(parents=True, exist_ok=True)
     store = open_store(load_config())
-    canon = json.load(open(paths.FACTS, encoding="utf-8"))
+    canon = json.load(open(paths.FACTS, encoding="utf-8")) if paths.FACTS.exists() else {}
     for rid in args:
         text = dump(rid, posts, store, canon)
         if out_dir:

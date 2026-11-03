@@ -9,7 +9,7 @@ into the reports as archive_url, shown beside each source as 「存檔」.
 Lookups and captures are rate-limited and resumable (<results>.pending.json); 429s back off.
 """
 from __future__ import annotations
-import argparse, json, random, sys, time
+import argparse, json, random, re, sys, time
 import urllib.error, urllib.parse, urllib.request
 from collections import defaultdict
 from pathlib import Path
@@ -18,6 +18,7 @@ from twmemokit import paths, settings
 
 ROOT = paths.ROOT
 ARCH = paths.TIMELINE / "archive"
+SOCIAL = re.compile(r"threads\.(com|net)/|instagram\.com/|facebook\.com/|//(www\.)?(x|twitter)\.com/")   # posts are what gets checked, not sources: never sent to archive.org
 FRAGILE = ("yahoo.com", "today.line.me", "mirrormedia.mg", "udn.com", "storm.mg", "nextapple.com", "setn.com")
 
 
@@ -47,7 +48,7 @@ def report_urls(skip_archived: bool = True) -> list[str]:
         for st in r.get("statements") or []:                 # sources cited by a fact statement only
             urls.update(u for u in st.get("evidence") or [] if isinstance(u, str) and u.startswith("http"))
     try:                                                     # and by the fact ledger (timeline/facts.json)
-        ledger = json.loads((paths.FACTS).read_text(encoding="utf-8"))
+        ledger = json.loads((paths.FACTS).read_text(encoding="utf-8")) if paths.FACTS.exists() else {}
         urls.update(u for f in (ledger.values() if isinstance(ledger, dict) else ledger) if isinstance(f, dict)
                     for u in f.get("evidence") or [] if isinstance(u, str) and u.startswith("http"))
     except (OSError, ValueError):
@@ -429,7 +430,7 @@ def main() -> None:
     out = Path(a.out)
     results = json.loads(out.read_text(encoding="utf-8")) if out.exists() else []
     seen = {r["url"] for r in results}
-    urls = [u for u in urls if u not in seen]                # resumable
+    urls = [u for u in urls if u not in seen and not SOCIAL.search(u)]   # resumable; social posts are skipped
     print(f"{len(urls)} urls to do ({len(seen)} already in {out.name})", flush=True)
     try:
         global SAVE_TIMEOUT

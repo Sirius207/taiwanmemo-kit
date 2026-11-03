@@ -5,7 +5,7 @@ see it, and writing their verdicts into the reports. Either check runs with only
 
 Facts go out in public (privacy-cleaned) wording, read from the running local server (crosscheck.server in
 config.yaml, default http://127.0.0.1:5001). Results go to each report's `reviews`; verdicts are never changed:
-a flagged fact goes back to Claude Code, which checks it against the source text (docs/pipeline.md ⑨).
+a flagged fact goes back to Claude Code, which checks it against the source text (skill memo-crosscheck).
 """
 from __future__ import annotations
 import hashlib

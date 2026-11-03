@@ -31,7 +31,7 @@ def need(name: str, *aliases: str, what: str = "") -> str:
     """The key, or exit 0 with 「<what>：<name> 未設定，跳過」."""
     key = get(name, *aliases)
     if not key:
-        print(f"{what or '這個步驟'}：{name} 未設定，跳過（填在 .env；見 .env.example）")
+        print(f"{what or '這個步驟'}：{name} 未設定，跳過（填在 .env；見 examples/env.example）")
         sys.exit(0)
     return key
 

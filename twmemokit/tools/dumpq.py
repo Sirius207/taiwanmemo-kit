@@ -3,7 +3,7 @@ import json, glob, sys
 from twmemokit import paths
 FC = str(paths.FACTCHECKS) + "/"
 V = sys.argv[3].split(",") if len(sys.argv) > 3 else ["錯誤", "部分錯誤", "缺乏脈絡"]
-SKIP = {l.split()[0] for l in open(paths.SKIP) if l.strip()}
+SKIP = {l.split()[0] for l in open(paths.SKIP) if l.strip()} if paths.SKIP.exists() else set()   # reports not to write up
 q = []
 for f in sorted(glob.glob(FC + "*.json")):
     try: r = json.load(open(f))

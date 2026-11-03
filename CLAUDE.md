@@ -6,8 +6,9 @@
 
 ## 先讀
 
+- `docs/pipeline.md`：每一步的指令、輸入輸出、哪步用模型、哪步要人判斷。其他文件：`docs/input-format.md`（貼文格式）、`docs/data-layout.md`（資料檔案）、`docs/modes.md`（個人版與公開版）、`docs/report-form.md`（錯誤回報）。
 - `twmemokit/profiles/<profile>/principles.md`：查核與寫作的規則（`config.yaml` 的 `profile:`，預設 `taiwan_politics`）。你寫給讀者的文字都照這份原則。`uv run python -m twmemokit.factcheck_cli rules` 會印出原則與報告格式。
-- 沒有 `config.yaml`：照 `README.md`「用範例跑一次」第 1 步，從 `examples/config.example.yaml` 複製一份，問使用者網站名稱再填。
+- 沒有 `config.yaml`：跑 skill `memo-setup`。
 
 ## 資料在哪
 
@@ -78,3 +79,25 @@ uv run pytest -q
 - 程式在 `twmemokit/`，測試在 `tests/`；改了就跑 `uv run pytest -q`。
 - 測試與 `examples/` 只用虛構的人名、帳號與事件。
 - 網站自己的頁面與功能用擴充點（`twmemokit/ext.py`、`site.static_overrides`），不要寫死在 kit 裡。
+
+## Skills
+
+每個 skill 的步驟與護欄在 `.claude/skills/<名稱>/SKILL.md`。
+
+| skill | 使用者會這樣說 | 做什麼 |
+|---|---|---|
+| `memo-setup` | 開始、設定、第一次用 | 建資料資料夾與 `config.yaml`，說明模型模式，選用：自己的主題 |
+| `memo-import` | 匯入、加這些貼文、這是我的 CSV | 選匯入器、匯入、回報新增與缺內文 |
+| `memo-llm-tasks` | 跑分類、更新時間軸、回答任務 | 回答 `llm_tasks/` 的題目並重跑指令 |
+| `memo-next-batch` | 跑下一批、處理新貼文 | 分類 → 時間軸 → 列出待查核事件（不自動查核） |
+| `memo-factcheck` | 查核、查這幾個事件 | 照原則查核並存報告 |
+| `memo-facts` | 寫成事實、整理事實卡 | 從報告寫事實與各方說法 |
+| `memo-check` | 檢查、lint、看有沒有問題 | 跑檢查，分「會擋」與「提醒」回報 |
+| `memo-export` | 輸出、產生網頁、我要公開 | 個人版；公開版先轉述確認提示、等同意 |
+| `memo-crosscheck` | 交叉檢查、用 Gemini／GPT 再看一次 | 選用、付費的第二模型比對，被標記的回原文核對 |
+| `memo-review-panel` | AI 模擬審查、用律師角度看 | 三種角色審查到都接受（不是法律意見） |
+| `memo-archive` | 存檔來源、archive | 查 archive.org 存檔並寫回報告 |
+| `memo-hide` | 這則不要放、下架、有人回報個資 | 從公開版隱藏、改寫、記錄 |
+| `memo-roster` | 建名冊、更新人物 | `people.yaml` 草稿與黨籍職稱檢查 |
+
+每個 skill 都遵守：不 commit 使用者資料、不替使用者部署、輸出公開版前一定先問、改報告用工具不直接改 JSON。
