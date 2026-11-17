@@ -22,6 +22,7 @@ def region_timelines(timelines, corrections) -> list[tuple[View, CityTimeline]]:
     on disk keep their own views; nothing is rewritten."""
     by_region: dict[str, list[Event]] = {}
     built: dict[str, str] = {}
+    shown: set[tuple] = set()                   # (region, sub-topic, posts): overlapping views group the same posts
     counties = set(taxonomy.taiwan_regions())
     for view, tl in timelines:
         events, _ = apply_corrections(tl.events, corrections, lanes=None)   # lanes set on the page are sub-topics
@@ -35,7 +36,12 @@ def region_timelines(timelines, corrections) -> list[tuple[View, CityTimeline]]:
             else:
                 region, topic = taxonomy.place(f"{view.lane_base or view.id}/{e.lane}")
                 topic = topic or normalize(region, e.lane)[1] or (v_topic if region == v_region else None)
-            by_region.setdefault(region, []).append(replace(e, lane=topic or taxonomy.OTHER_LANE))
+            lane = topic or taxonomy.OTHER_LANE
+            key = (region, lane, frozenset(e.post_ids))
+            if key in shown:                            # same posts, same column: show the first only
+                continue
+            shown.add(key)
+            by_region.setdefault(region, []).append(replace(e, lane=lane))
             built[region] = max(built.get(region, ""), tl.built_at or "")
     out = []
     for region in taxonomy.regions():
