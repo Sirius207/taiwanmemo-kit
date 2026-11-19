@@ -1,6 +1,6 @@
 ---
 name: memo-factcheck
-description: Fact-check timeline events in this Claude Code session (own web search, no API bill) and save the reports. Use when the user says "查核", "查這幾個事件", "幫我查 <貼文>", "fact-check", or picks events after memo-next-batch.
+description: Fact-check timeline events in this Claude Code session (own web search, on the user's Claude subscription instead of per-use API billing) and save the reports. Use when the user says "查核", "查這幾個事件", "幫我查 <貼文>", "fact-check", or picks events after memo-next-batch.
 ---
 
 # 查核事件
@@ -15,6 +15,7 @@ description: Fact-check timeline events in this Claude Code session (own web sea
 2. 拆主張：**只從貼文本身拆**（內文、圖片），不拿時間軸的 AI 標題或摘要當主張；修辭與意見不判對錯（原則 §1）。
 3. 查：WebSearch 約 3–8 次（繁體中文；國外的事加英文），WebFetch 讀最重要的 1–3 頁。先找一手資料（議事紀錄、法規、政府新聞稿、判決），再找中央社、公視等 B 級媒體。
    - 抓官方網站要有禮貌（原則 §2.4）：用 `twmemokit/polite.py`（`get`、`download`）；要用 WebFetch 讀官方網站的單一頁面前，先用 `polite._allowed(url)` 確認 robots.txt 允許（例如立法院議事系統 ppg.ly.gov.tw 不允許，只附連結）。同一個網站一次一個請求、間隔 3 秒；被擋就停，換別的出處，不換工具或身分再試。
+   - 不要用 WebFetch 或瀏覽器打開 Threads、Facebook、Instagram、X 等社群平台的頁面；貼文內容以 `prepare` 給的為準。
    - D 級來源不當證據；查不到不等於是假的，寫「無法確認」並記下查過哪裡。
 4. 照報告格式寫 JSON（另加 `post_ids`、`event_title`、`searches`、`fetches`、`images_checked`），存在暫存資料夾，再：
    `uv run python -m twmemokit.factcheck_cli save <檔案>`

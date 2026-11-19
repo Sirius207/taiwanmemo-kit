@@ -1,4 +1,4 @@
-"""Fact-check from a Claude Code session instead of the API (no per-token cost): Claude Code does
+"""Fact-check from a Claude Code session instead of the API (runs on the user's Claude subscription, no per-token API bill): Claude Code does
 the searching and reading with its own tools; this CLI hands it the material and saves the result
 through the same code as the API check (twmemokit/factcheck.finalize).
 

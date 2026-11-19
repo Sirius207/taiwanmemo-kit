@@ -17,3 +17,4 @@
 - 文件：`docs/pipeline.md`、`input-format.md`、`data-layout.md`、`modes.md`、`report-form.md`。
 - Claude Code skills：`memo-setup`、`memo-import`、`memo-llm-tasks`、`memo-next-batch`、`memo-factcheck`、`memo-facts`、`memo-check`、`memo-export`、`memo-crosscheck`、`memo-review-panel`、`memo-archive`、`memo-hide`、`memo-roster`。
 - 網站可以在 `profile_overrides` 放自己的 `principles.md`，接在 profile 原則後面。
+- 英文 README（`README.en.md`）、`docs/how-it-works.md`、README 的版面示意圖（`docs/images/`，用 `docs/images/render.py` 重新產生）。

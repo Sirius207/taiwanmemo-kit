@@ -38,7 +38,7 @@ uv run python -m twmemokit.importers links urls.txt
 
 ## 只有網址、沒有內文時
 
-kit 不提供抓取社群平台的工具，Claude Code 也不會替你去抓（平台的使用條款禁止自動抓取）。兩條路：
+kit 不提供抓取社群平台的工具。兩條路：
 
 1. 自己把內文貼給 Claude Code，請它寫成 jsonl 的一行再匯入；`source` 照實填。
 2. 用平台或收藏工具的匯出功能，取得含內文的檔案，再用 `jsonl` 或 `csv` 匯入。

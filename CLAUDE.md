@@ -6,6 +6,7 @@
 
 ## 先讀
 
+- `docs/how-it-works.md`：一則虛構貼文走過每一步，以及拆主張、下判定的順序。
 - `docs/pipeline.md`：每一步的指令、輸入輸出、哪步用模型、哪步要人判斷。其他文件：`docs/input-format.md`（貼文格式）、`docs/data-layout.md`（資料檔案）、`docs/modes.md`（個人版與公開版）、`docs/report-form.md`（錯誤回報）。
 - `twmemokit/profiles/<profile>/principles.md`：查核與寫作的規則（`config.yaml` 的 `profile:`，預設 `taiwan_politics`）。你寫給讀者的文字都照這份原則。`uv run python -m twmemokit.factcheck_cli rules` 會印出原則與報告格式。
 - 沒有 `config.yaml`：跑 skill `memo-setup`。
@@ -24,7 +25,7 @@
 
 ## 模型模式
 
-- 預設用 `--llm claude-code`：指令把題目寫成 `llm_tasks/<id>.prompt.md`，你把答案寫在 `<id>.response.md`，再跑一次同一個指令。
+- 預設用 `--llm claude-code`：用使用者自己的 Claude 訂閱方案的額度，不另外按用量計費。指令把題目寫成 `llm_tasks/<id>.prompt.md`，你把答案寫在 `<id>.response.md`，再跑一次同一個指令。
 - 照題目要的格式回答；不確定就照實寫不確定，不要編。
 - 不加 `--llm claude-code` 是 API 模式，要 `ANTHROPIC_API_KEY` 而且會花錢；沒有 key 時指令會印「未設定，跳過」。不要替使用者決定花錢：先說預估費用、等同意。
 
