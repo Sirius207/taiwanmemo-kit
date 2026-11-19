@@ -145,6 +145,7 @@ uv run python -m twmemokit.facts_export --mode public   # 公開版：exports/my
 
 ## 文件
 
+- `docs/architecture.md`：架構圖——資料怎麼流、程式分成哪幾塊、網站怎麼加上自己的部分
 - `docs/how-it-works.md`：一則貼文怎麼變成一則事實——跟著一則虛構貼文走過每一步，以及拆主張、下判定、來源分級、公開前的關卡
 - `docs/pipeline.md`：完整流程（每一步的指令、輸入輸出、哪步用模型、哪步要人判斷）
 - `docs/input-format.md`：貼文的標準格式與匯入器
