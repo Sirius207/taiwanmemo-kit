@@ -105,7 +105,6 @@ flowchart LR
 | `models`、`locks`、`logs` | 共用的資料型別、一次只讓一個工具寫報告、執行紀錄 |
 | `ext` | 擴充點（見下） |
 
-另有幾個給網站自己的輸入用的輔助模組（`notes_reader`、`csv_source`、`enrich`）；kit 的主流程只用到 `enrich` 裡解析模型回答的一個小函式。
 
 ## 網站怎麼加上自己的部分
 

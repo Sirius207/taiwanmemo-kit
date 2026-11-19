@@ -38,8 +38,8 @@ def test_load_config_no_groups_defaults_empty(tmp_path):
 
 def test_load_config_reads_csv_sources(tmp_path):
     p = tmp_path / "config.yaml"
-    p.write_text(_YAML + "sources: {csv: ['~/x/threadpocket_*.csv']}\n", encoding="utf-8")
+    p.write_text(_YAML + "sources: {csv: ['~/x/saved_*.csv']}\n", encoding="utf-8")
     cfg = load_config(str(p))
-    assert cfg.csv_sources and cfg.csv_sources[0].endswith("/x/threadpocket_*.csv")
+    assert cfg.csv_sources and cfg.csv_sources[0].endswith("/x/saved_*.csv")
     p.write_text(_YAML, encoding="utf-8")
     assert load_config(str(p)).csv_sources == []

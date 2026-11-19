@@ -7,7 +7,7 @@ import anthropic
 from twmemokit import llm_tasks
 from twmemokit.llm_tasks import Pending
 from twmemokit.terminology import TERMS
-from twmemokit.enrich import _strip_fence
+from twmemokit.llm_tasks import strip_fence
 from twmemokit.timeline_model import LANES, Event
 from twmemokit.timeline_select import PostInput
 
@@ -50,7 +50,7 @@ def _post_line(p: PostInput) -> str:
 
 def _parse(text: str) -> dict | None:
     """The JSON object in the reply (also when wrapped in prose), or None."""
-    text = _strip_fence(text)
+    text = strip_fence(text)
     candidates = [text]
     start, end = text.find("{"), text.rfind("}")
     if 0 <= start < end:

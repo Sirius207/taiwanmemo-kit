@@ -24,7 +24,7 @@ class Config:
     logs_dir: Path
     index_db: Path = Path("index.db")
     category_groups: dict[str, str] = field(default_factory=dict)  # category -> parent folder
-    csv_sources: list[str] = field(default_factory=list)  # glob patterns of saved-post CSV exports
+    csv_sources: list[str] = field(default_factory=list)  # glob patterns of saved-post CSV exports; read by a site's extension, not the kit
 
     @property
     def raw_dir(self) -> Path:
@@ -50,7 +50,7 @@ def load_config(path: str | Path | None = None) -> Config:
     missing_default = path == paths.CONFIG and not path.exists()
     data = {} if missing_default else yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     here = path.resolve().parent
-    # only paths are needed; the Obsidian vault, Apple Notes and scraper sections are 台灣備忘錄's (Threads adapter)
+    # the kit only needs paths; the vault, notes, scraper and csv sections are read by a site's own extension
     vault, notes, cat = data.get("vault") or {}, data.get("notes") or {}, data.get("category") or {}
     scraper, ai, ps = data.get("scraper") or {}, data.get("ai") or {}, data.get("paths") or {}
     groups_raw = cat.get("groups") or {}   # parent -> [categories]
