@@ -1,7 +1,7 @@
 """Regions and sub-topics (D27): one list for the timelines and the facts page, from the profile's taxonomy.yaml.
 
 A timeline is a region (view id 台灣/中央, 台灣/全國, 台灣/地方/<縣市>, 兩岸, 中國, 國際); its lanes are the
-region group's sub-topics. place() puts an older category path (台灣備忘錄's 政治樹 node, or a timeline
+region group's sub-topics. place() puts an older category path (a site's own older category tree, or a timeline
 file's view) into a region and sub-topic, so existing data shows on the new timelines without being rewritten.
 """
 from __future__ import annotations

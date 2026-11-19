@@ -49,7 +49,7 @@ uv sync
 
 | 額外功能 | 安裝 | 用途 |
 |---|---|---|
-| `web` | `uv sync --extra web` | 本機頁面（時間軸、事實帳本、分類整理）。`uv sync` 預設已裝 |
+| `web` | `uv sync --extra web` | 本機頁面（時間軸、事實帳本）。`uv sync` 預設已裝 |
 | `ocr-mac` | `uv sync --extra ocr-mac` | 用 macOS Vision 讀出貼文圖片裡的文字（只在 macOS） |
 | `crosscheck` | `uv sync --extra crosscheck` | 用 Gemini／GPT 再核對一次事實與來源（要 key、要付費）。`uv sync` 預設已裝 |
 

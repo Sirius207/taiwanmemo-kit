@@ -1,4 +1,4 @@
-from twmemokit.politics_index import PostEntry
+from twmemokit.models import PostEntry
 from twmemokit.timeline_data import PostMeta, build_payload, post_meta
 from twmemokit.timeline_model import CityTimeline, Event
 from twmemokit.timeline_views import View, city_view

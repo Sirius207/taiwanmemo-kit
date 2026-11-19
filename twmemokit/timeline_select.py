@@ -2,7 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass
 
-from twmemokit.politics_index import PostEntry
+from twmemokit.models import PostEntry
 from twmemokit.timeline_model import LANES
 from twmemokit.timeline_views import View, city_view, in_view, tree_lane
 

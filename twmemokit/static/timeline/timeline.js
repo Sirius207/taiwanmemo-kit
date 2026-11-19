@@ -294,7 +294,7 @@ function openEvent(id) {
   }).join("");
   const depts = (e.departments || []).map((d) => `<span class="dept">${esc(d)}</span>`).join("");
   const unsure = e.uncertain ? `<p class="muted">待確認:${esc(e.uncertain_reason)}</p>` : "";
-  // 不是彙整 / 設為彙整 (single-post events only; only when served by Vault QA, not the export)
+  // 不是彙整 / 設為彙整 (single-post events only; only on the local server, not the export)
   const pid = e.posts.length === 1 ? e.posts[0].post_id : null;
   const toggle = DATA.editable && pid
     ? `<button type="button" class="roundup-toggle" data-roundup="${e.is_roundup ? "0" : "1"}" data-pid="${esc(pid)}">`

@@ -49,7 +49,7 @@ Optional parts:
 
 | Extra | Install | For |
 |---|---|---|
-| `web` | `uv sync --extra web` | Local pages (timeline, facts ledger, sorting). Installed by `uv sync` |
+| `web` | `uv sync --extra web` | Local pages (timeline, facts ledger). Installed by `uv sync` |
 | `ocr-mac` | `uv sync --extra ocr-mac` | Read text in post images with macOS Vision (macOS only) |
 | `crosscheck` | `uv sync --extra crosscheck` | Have Gemini / GPT re-check facts against their sources (needs a key, costs money). Installed by `uv sync` |
 

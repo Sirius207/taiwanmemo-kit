@@ -47,3 +47,16 @@ class AiSummary:
     tags: list[str]       # ["#政治/選舉", ...]
     why_revisit: str
     matches_category: bool = True   # False only if content clearly does not fit assigned category
+
+
+@dataclass
+class PostEntry:
+    """One post as the timelines see it: id, short title, author, date, link, summary."""
+    post_id: str
+    title: str
+    author: str
+    posted_at: str
+    url: str
+    summary: str = ""
+    tags: list[str] = field(default_factory=list)
+
