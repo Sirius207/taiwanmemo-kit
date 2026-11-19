@@ -145,6 +145,7 @@ This is your data: `.gitignore` already excludes it — never commit it to a pub
 
 ## Documentation (in Chinese)
 
+- `docs/architecture.md`: architecture diagrams — how data flows, how the code is split up, how a site adds its own parts
 - `docs/how-it-works.md`: how a post becomes a fact — one invented post through every step, plus how claims are split and rated, source tiers and the checks before publishing
 - `docs/pipeline.md`: the full flow (commands, inputs and outputs, which steps use a model, which need a person)
 - `docs/input-format.md`: the standard post format and importers
