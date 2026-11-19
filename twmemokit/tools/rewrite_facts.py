@@ -76,7 +76,7 @@ def apply(path: str) -> None:
     now = datetime.datetime.now().isoformat(timespec="seconds")
     done = refused = 0
     with save_lock(), LOG.open("a", encoding="utf-8") as log:
-        canon = json.load(open(CANON, encoding="utf-8"))
+        canon = json.load(open(CANON, encoding="utf-8")) if CANON.exists() else {}
         canon_changed = False
         by_report: dict[str, list[tuple[str, dict]]] = {}
         for key, e in edits.items():

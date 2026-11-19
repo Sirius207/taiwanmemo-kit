@@ -1,0 +1,146 @@
+<!doctype html>
+<!-- Source of docs/images/facts-preview.png and timeline-preview.png (render with docs/images/render.py).
+     Layout only: every name, statement and source is drawn as a grey bar; region and sub-topic names come from the
+     taiwan_politics taxonomy, the counts are illustrative. -->
+<html lang="zh-Hant"><meta charset="utf-8"><title>預覽圖</title>
+<style>
+:root{--bg:#f6f5f2;--surface:#fff;--sunk:#efede8;--fg:#1c1d20;--fg2:#4b4e55;--muted:#8a8d94;--line:#e6e3dc;--line2:#d9d5cc;
+  --accent:#2f5bea;--accent-bg:#e9eefe;--ok:#2f855a;--warn:#9a6a00;--warn-bg:#fdf3d7;--v-true:#2f855a;--v-mostly:#7cc49a;--v-ctx:#e0a106;--v-part:#e06a1b;--v-false:#c53030;--v-sample:#dcd8cf;--post-bg:#fbf1ea;--fact-bg:#e8f5ec;--kmt:#2350b8;--dpp:#1a9550;--tpp:#14a5a5}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:#fff;color:var(--fg2);font:15px/1.75 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;padding:24px;width:1040px}
+.preview{margin:26px 0 28px}
+.win{border:1px solid var(--line2);border-radius:14px;overflow:hidden;background:var(--bg);font-size:10.5px;line-height:1.5;color:var(--fg2);
+  box-shadow:0 1px 2px rgba(20,20,30,.06),0 8px 28px rgba(20,20,30,.08)}
+.chrome{display:flex;align-items:center;gap:6px;padding:7px 12px;background:var(--sunk);border-bottom:1px solid var(--line)}
+.chrome i{width:9px;height:9px;border-radius:50%;background:var(--line2)}
+.chrome .url{margin-left:10px;flex:1;max-width:240px;border-radius:999px;background:var(--surface);font-size:10px;padding:0 10px;color:var(--muted)}
+.mbar{display:flex;align-items:center;gap:7px;padding:7px 12px;background:var(--surface);border-bottom:1px solid var(--line);white-space:nowrap}
+.mbar .mlogo{width:14px;height:14px;color:var(--fg);flex:none}
+.mbar b{font-size:11.5px;color:var(--fg)}
+.mbar .tag{font-size:9px;color:var(--warn);background:var(--warn-bg);border-radius:999px;padding:0 7px}
+.mbar .search{flex:1;max-width:200px;border-radius:999px;background:var(--sunk);padding:2px 10px;color:var(--muted);overflow:hidden}
+.mbar .pill{border:1px solid var(--line2);border-radius:999px;padding:1px 9px;color:var(--fg)}
+.mbar .menu{margin-left:auto;flex:none;width:14px;height:10px;border-top:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);position:relative}
+.mbar .menu::after{content:"";position:absolute;left:0;right:0;top:3.5px;border-top:1.5px solid var(--muted)}
+.mbody{display:grid;grid-template-columns:66px minmax(0,1fr) minmax(0,1.25fr);height:470px;position:relative}
+.mbody::after{content:"";position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+.months{padding:10px 8px;border-right:1px solid var(--line);color:var(--muted);font-size:9.5px}
+.months b{display:block;color:var(--fg2);margin:2px 0 4px}
+.months span{display:flex;align-items:center;gap:4px;margin:3px 0;white-space:nowrap}
+.months span.on{color:var(--fg);font-weight:700}
+.months span::after{content:"";height:3px;border-radius:2px;background:var(--muted);opacity:.45;width:calc(var(--w,40%) * .45)}
+.months span.on::after{background:var(--accent);opacity:1}
+.mlist{padding:8px 10px;border-right:1px solid var(--line);overflow:hidden}
+.lhead{display:flex;justify-content:space-between;color:var(--muted);font-size:9.5px;margin:2px 4px 6px}
+.mh{color:var(--muted);font-size:9.5px;font-weight:700;margin:8px 4px 4px}
+.item{padding:7px 9px;border-radius:10px;margin-bottom:4px}
+.item.sel{background:var(--surface);border:1px solid var(--line2);box-shadow:0 1px 2px rgba(20,20,30,.06)}
+.eb{display:flex;align-items:center;gap:5px;margin-bottom:4px;font-size:9.5px;color:var(--muted);white-space:nowrap}
+.eb b{color:var(--fg2)}
+.eb .d{margin-left:auto}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--pc,var(--muted));flex:none}
+.sk{display:block;height:7px;border-radius:4px;background:var(--line2);margin:5px 0}
+.sk.s{height:5px;background:var(--line)}
+.sk.i{display:inline-block;vertical-align:middle;margin:0}
+.foot{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:9.5px;margin-top:5px}
+.foot svg{width:10px;height:10px}
+.mdetail{padding:10px 12px;overflow:hidden}
+.fcard{background:var(--sunk);border-radius:12px;padding:10px 12px}
+.fcard .sk.t{height:10px;background:var(--fg2);opacity:.5;margin:7px 0}
+.meta{display:flex;align-items:center;gap:5px;margin-top:8px;white-space:nowrap;overflow:hidden}
+.lbl{color:var(--muted);font-size:9.5px;width:46px;flex:none}
+.src{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:1px 8px 1px 3px}
+.src i{font-style:normal;font-size:8px;font-weight:700;color:var(--fg2);background:var(--sunk);border-radius:50%;width:13px;height:13px;display:grid;place-items:center}
+.ppl{display:inline-flex;align-items:center;gap:4px}
+.ppl i{width:15px;height:15px;border-radius:50%;background:var(--pc,var(--muted));opacity:.75}
+.pz{margin-top:12px;border-top:1px solid var(--line);padding-top:9px}
+.pz h3{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--fg);margin:0}
+.pz h3 svg{width:12px;height:12px}
+.pz h3 .n{font-weight:400;color:var(--muted);font-size:10px}
+.pz .note{color:var(--muted);margin:2px 0 6px;font-size:9.5px}
+.sub{font-size:9.5px;font-weight:700;color:var(--muted);margin:9px 0 4px;letter-spacing:.04em}
+.mix{display:flex;height:7px;border-radius:4px;overflow:hidden}
+.mix i{flex:var(--f)}
+.legend{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:4px;font-size:9.5px}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend span::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--c)}
+.diff{display:grid;grid-template-columns:auto 1fr;border-radius:8px;overflow:hidden;font-size:9.5px}
+.diff>*{padding:5px 8px}
+.diff .pw{background:var(--post-bg)}.diff .fw{background:var(--fact-bg)}
+.diff b{color:var(--fg2);font-weight:600;white-space:nowrap}
+.prow{display:grid;grid-template-columns:54px 1fr;gap:8px;margin:7px 0}
+.v{align-self:start;font-size:9px;font-weight:600;color:#fff;border-radius:4px;padding:1px 0;text-align:center}
+.v.light{color:#1c1d20}
+.v.dash{background:none;border:1px dashed var(--line2);color:var(--muted);font-weight:400}
+
+.tbody{display:grid;grid-template-columns:150px minmax(0,1fr) 150px;height:400px;position:relative}
+.tbody::after{content:"";position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+.tree{background:var(--surface);border-right:1px solid var(--line);padding:10px 10px;font-size:10.5px;color:var(--fg2);overflow:hidden}
+.tree .brand b{display:block;font-size:12.5px;color:var(--fg)}.tree .brand small{color:var(--muted);font-size:9.5px}
+.tree .q{margin:8px 0;border:1px solid var(--line2);border-radius:6px;padding:2px 7px;color:var(--muted);font-size:9.5px}
+.tn{padding:2px 6px;border-radius:6px;margin:1px 0}.tn i{font-style:normal;color:var(--muted);font-size:9px}
+.tn.open::before{content:"▾ ";color:var(--muted)}.tn.l1{margin-left:12px}.tn.l2{margin-left:24px}
+.tn.cur{background:var(--fg);color:var(--bg);font-weight:700}.tn.cur i{color:var(--bg);opacity:.7}
+.center{padding:9px 12px;overflow:hidden}
+.thead{display:flex;align-items:center;gap:8px;white-space:nowrap}.thead b{font-size:13px;color:var(--fg)}.thead span{color:var(--muted);font-size:9.5px}
+.thead .sp{flex:1}.pill{border:1px solid var(--line2);border-radius:5px;padding:1px 8px;color:var(--fg2)!important}.pill.on{background:var(--fg);color:var(--bg)!important;border-color:var(--fg)}
+.chips{margin:8px 0 6px;color:var(--muted);font-size:9.5px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.chip{border:1px solid var(--line2);border-radius:999px;padding:0 7px;color:var(--fg2);background:var(--surface)}.chip i{font-style:normal;color:var(--muted);font-size:8.5px}
+.month{color:var(--muted);font-size:9.5px;margin:4px 0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ch{font-size:11px;font-weight:700;color:var(--fg);text-align:center;border-bottom:1px solid var(--line2);padding-bottom:4px;margin-bottom:6px}
+.ev{background:var(--surface);border:1px solid var(--line2);border-left:3px solid var(--line2);border-radius:7px;padding:5px 7px;margin-bottom:6px}
+.ev.v-green{border-left-color:var(--v-true)}.ev.v-lightgreen{border-left-color:var(--v-mostly)}.ev.v-orange{border-left-color:var(--v-part)}
+.ev.v-gray{border-left-color:var(--muted)}.ev.v-blue{border-left-color:var(--accent)}
+.eh{display:flex;justify-content:space-between;font-size:9.5px}.eh b{color:var(--accent)}.eh .n{color:var(--muted)}
+.tg{display:inline-block;background:var(--sunk);border-radius:4px;padding:2px 5px;margin-top:2px}
+.rounds{border-left:1px solid var(--line);padding:9px 10px;overflow:hidden}
+.rh{font-size:11.5px;font-weight:700;color:var(--fg);margin-bottom:6px}.rh i{font-style:normal;font-weight:400;color:var(--muted)}
+.rd{background:var(--surface);border:1px solid var(--line2);border-left:3px solid var(--v-true);border-radius:7px;padding:5px 7px;margin-bottom:6px}
+
+</style>
+<body>
+
+<figure class="preview" id="facts">
+<div class="win" aria-hidden="true">
+  <div class="chrome"><i></i><i></i><i></i><span class="url">localhost:5001/facts/</span></div>
+  <div class="mbar"><svg class="mlogo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M11 8h6M11 12h6M11 16h4"/></svg><b>我的備忘錄</b><span class="tag">個人整理・AI 初稿・未經審核</span><span class="search">⌕ 搜尋人名、機關、關鍵字</span><span class="pill">類型 ▾</span><span class="pill">政黨 ▾</span><span class="pill">地區 ▾</span><span class="pill">貼文 ▾</span><span class="menu"></span></div>
+  <div class="mbody">
+    <div class="months"><b>2026</b><span class="on" style="--w:80%">10 月</span><span class="" style="--w:60%">9 月</span><span class="" style="--w:85%">8 月</span><span class="" style="--w:45%">7 月</span><span class="" style="--w:65%">6 月</span><span class="" style="--w:35%">5 月</span><span class="" style="--w:55%">4 月</span><span class="" style="--w:50%">3 月</span><span class="" style="--w:40%">2 月</span><span class="" style="--w:30%">1 月</span><b>2025</b><span style="--w:40%">12 月</span><span style="--w:55%">11 月</span></div>
+    <div class="mlist"><div class="lhead"><span class="sk s i" style="width:70px"></span><span>排序：依時間（新→舊）</span></div><div class="mh">2026 年 10 月</div><div class="item"><div class="eb">有來源 · <b>事件</b><span class="dot" style="--pc:var(--kmt)"></span><span class="sk s i" style="width:30px"></span><span class="d">10/23</span></div><span class="sk" style="width:96%"></span><span class="sk" style="width:70%"></span><div class="foot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>3 則貼文引用</div></div><div class="item sel"><div class="eb">有來源 · <b>言論</b><span class="dot" style="--pc:var(--dpp)"></span><span class="sk s i" style="width:30px"></span><span class="d">10/23</span></div><span class="sk" style="width:92%"></span><span class="sk" style="width:64%"></span><div class="foot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>8 則貼文引用 · 其中 1 則有誤</div></div><div class="item"><div class="eb">有來源 · <b>提案</b><span class="dot" style="--pc:var(--tpp)"></span><span class="sk s i" style="width:30px"></span><span class="d">10/22</span></div><span class="sk" style="width:98%"></span><span class="sk" style="width:52%"></span><div class="foot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>2 則貼文引用</div></div><div class="mh">2026 年 9 月</div><div class="item"><div class="eb">有來源 · <b>事件</b><span class="dot" style="--pc:var(--other)"></span><span class="sk s i" style="width:30px"></span><span class="d">9/30</span></div><span class="sk" style="width:90%"></span><span class="sk" style="width:76%"></span><div class="foot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>1 則貼文引用</div></div><div class="item"><div class="eb">有來源 · <b>行政作為</b><span class="dot" style="--pc:var(--kmt)"></span><span class="sk s i" style="width:30px"></span><span class="d">9/29</span></div><span class="sk" style="width:94%"></span><span class="sk" style="width:58%"></span><div class="foot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>4 則貼文引用</div></div></div>
+    <div class="mdetail">
+      <div class="fcard">
+        <div class="eb">有來源支持（AI 查核） · <b>言論</b> · 2026-10-23</div>
+        <span class="sk t" style="width:96%"></span><span class="sk t" style="width:88%"></span><span class="sk t" style="width:52%"></span>
+        <div class="meta"><span class="lbl">來源</span><span class="src"><i>A</i><span class="sk s i" style="width:24px"></span></span><span class="src"><i>B</i><span class="sk s i" style="width:20px"></span></span><span class="src"><i>C</i><span class="sk s i" style="width:22px"></span></span></div>
+        <div class="meta"><span class="lbl">相關人物</span><span class="ppl"><i style="--pc:var(--dpp)"></i><span class="sk s i" style="width:28px"></span></span><span class="ppl"><i style="--pc:var(--kmt)"></i><span class="sk s i" style="width:24px"></span></span></div>
+      </div>
+      <div class="pz">
+        <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>貼文如何引用這則事實<span class="n">8 則</span></h3>
+        <p class="note">以下判定針對貼文，不是上方的事實。</p>
+        <div class="sub">這些貼文的查核結果</div>
+        <div class="mix"><i style="--f:1;background:var(--v-true)"></i><i style="--f:1;background:var(--v-mostly)"></i><i style="--f:1;background:var(--v-part)"></i><i style="--f:5;background:var(--v-sample)"></i></div>
+        <div class="legend"><span style="--c:var(--v-true)">屬實 1</span><span style="--c:var(--v-mostly)">大致屬實 1</span><span style="--c:var(--v-part)">部分錯誤 1</span><span style="--c:var(--v-sample)">彙整抽查（無總判定） 5</span></div>
+        <div class="sub">說法有出入 · 1 處</div>
+        <div class="diff"><b class="pw">貼文寫</b><span class="pw"><span class="sk s" style="width:85%"></span></span><b class="fw">查到的事實</b><span class="fw"><span class="sk s" style="width:95%"></span><span class="sk s" style="width:60%"></span></span></div>
+        <div class="sub">提到這則事實的貼文</div>
+        <div class="prow"><span class="v " style="background:var(--v-true)">屬實</span><div><span class="sk" style="width:90%"></span><span class="sk s" style="width:70%"></span><span class="sk s" style="width:30%"></span></div></div><div class="prow"><span class="v light" style="background:var(--v-mostly)">大致屬實</span><div><span class="sk" style="width:82%"></span><span class="sk s" style="width:62%"></span><span class="sk s" style="width:30%"></span></div></div><div class="prow"><span class="v " style="background:var(--v-part)">部分錯誤</span><div><span class="sk" style="width:88%"></span><span class="sk s" style="width:68%"></span><span class="sk s" style="width:30%"></span></div></div><div class="prow"><span class="v dash" style="">抽查 3 項</span><div><span class="sk" style="width:76%"></span><span class="sk s" style="width:56%"></span><span class="sk s" style="width:30%"></span></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</figure>
+<figure class="preview" id="timeline"><div class="win" aria-hidden="true">
+  <div class="chrome"><i></i><i></i><i></i><span class="url">localhost:5001/timeline/</span></div>
+  <div class="tbody">
+    <nav class="tree"><div class="brand"><b>時間軸</b><small>收藏貼文整理</small></div><div class="q">搜尋標題關鍵字</div><div class="tn open">台灣 <i>412</i></div><div class="tn l1 cur">中央 <i>96</i></div><div class="tn l1">全國 <i>138</i></div>
+<div class="tn l1 open">地方 <i>178</i></div><div class="tn l2">台北 <i>52</i></div><div class="tn l2">新北 <i>31</i></div><div class="tn l2">桃園 <i>18</i></div>
+<div class="tn l2">台中 <i>27</i></div><div class="tn l2">台南 <i>14</i></div><div class="tn l2">高雄 <i>22</i></div><div class="tn l2">⋯</div>
+<div class="tn">兩岸 <i>64</i></div><div class="tn">中國 <i>21</i></div><div class="tn">國際 <i>17</i></div></nav>
+    <main class="center"><div class="thead"><b>中央 時間軸</b><span>96 個事件 · 142 則貼文</span><span class="sp"></span><span class="pill on">共用時間軸</span><span class="pill">各欄壓縮</span></div>
+      <div class="chips">查核：<span class="chip">事件屬實 <i>31</i></span><span class="chip">確實說過 <i>6</i></span><span class="chip">大致屬實 <i>24</i></span><span class="chip">缺乏脈絡 <i>5</i></span><span class="chip">部分錯誤 <i>7</i></span><span class="chip">無法確認 <i>9</i></span><span class="chip">屬於意見 <i>11</i></span><span class="chip">未查核 <i>14</i></span></div>
+      <div class="month">2026-10</div><div class="grid"><div class="col"><div class="ch">國會與議會</div><div class="ev v-green"><div class="eh"><b>10/23</b><span class="n">2 則</span></div><span class="sk " style="width:92%"></span><span class="sk " style="width:60%"></span><span class="tg"><span class="sk s i" style="width:26px"></span></span></div><div class="ev v-lightgreen"><div class="eh"><b>10/21</b><span class="n">1 則</span></div><span class="sk " style="width:85%"></span></div><div class="ev v-orange"><div class="eh"><b>10/16</b><span class="n">3 則</span></div><span class="sk " style="width:95%"></span><span class="sk " style="width:40%"></span></div><div class="ev"><div class="eh"><b>10/09</b><span class="n">1 則</span></div><span class="sk " style="width:78%"></span></div></div><div class="col"><div class="ch">預算與財政</div><div class="ev v-orange"><div class="eh"><b>10/22</b><span class="n">1 則</span></div><span class="sk " style="width:90%"></span><span class="sk " style="width:55%"></span><span class="tg"><span class="sk s i" style="width:26px"></span></span></div><div class="ev v-green"><div class="eh"><b>10/18</b><span class="n">2 則</span></div><span class="sk " style="width:80%"></span></div><div class="ev v-gray"><div class="eh"><b>10/11</b><span class="n">1 則</span></div><span class="sk " style="width:88%"></span><span class="sk " style="width:35%"></span></div></div><div class="col"><div class="ch">司法與廉政</div><div class="ev v-green"><div class="eh"><b>10/23</b><span class="n">1 則</span></div><span class="sk " style="width:86%"></span><span class="sk " style="width:50%"></span></div><div class="ev v-blue"><div class="eh"><b>10/20</b><span class="n">1 則</span></div><span class="sk " style="width:94%"></span><span class="tg"><span class="sk s i" style="width:26px"></span></span></div><div class="ev v-lightgreen"><div class="eh"><b>10/14</b><span class="n">2 則</span></div><span class="sk " style="width:82%"></span><span class="sk " style="width:45%"></span></div><div class="ev"><div class="eh"><b>10/07</b><span class="n">1 則</span></div><span class="sk " style="width:70%"></span></div></div><div class="col"><div class="ch">交通與建設</div><div class="ev v-lightgreen"><div class="eh"><b>10/19</b><span class="n">4 則</span></div><span class="sk " style="width:96%"></span><span class="sk " style="width:62%"></span></div><div class="ev v-green"><div class="eh"><b>10/12</b><span class="n">1 則</span></div><span class="sk " style="width:84%"></span><span class="tg"><span class="sk s i" style="width:26px"></span></span></div></div></div></main>
+    <aside class="rounds"><div class="rh">彙整 <i>(6)</i></div><div class="rd"><span class="sk s" style="width:40%"></span><span class="sk " style="width:88%"></span></div><div class="rd"><span class="sk s" style="width:40%"></span><span class="sk " style="width:76%"></span></div><div class="rd"><span class="sk s" style="width:40%"></span><span class="sk " style="width:92%"></span></div><div class="rd"><span class="sk s" style="width:40%"></span><span class="sk " style="width:70%"></span></div></aside>
+  </div></div></figure>
+</body></html>

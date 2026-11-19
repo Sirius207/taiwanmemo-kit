@@ -183,7 +183,7 @@ def apply(path: str) -> None:
     now = datetime.datetime.now().isoformat(timespec="seconds")
     LOG.parent.mkdir(parents=True, exist_ok=True)
     with save_lock(), LOG.open("a", encoding="utf-8") as log:
-        canon = json.load(open(CANON, encoding="utf-8"))
+        canon = json.load(open(CANON, encoding="utf-8")) if CANON.exists() else {}
         canon_changed = False
         by_rid: dict[str, list[dict]] = {}
         for e in edits:

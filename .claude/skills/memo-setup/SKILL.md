@@ -14,7 +14,7 @@ description: First-time setup of a Taiwan Memo Kit data folder — config.yaml, 
 1. 複製範例：`examples/config.example.yaml` → `<資料夾>/config.yaml`，`examples/people.example.yaml` → `<資料夾>/people.yaml`（範例名冊是虛構的，使用者可以清空後自己建）。
 2. 問使用者並填進 `config.yaml` 的 `site:`：網站名稱（`title`）、要不要公開（之後要公開才需要 `url`、`contact`、`report_form_url`）。不知道的留空。
 3. 說明兩種模型模式：
-   - **Claude Code 模式**（預設，`--llm claude-code`）：題目寫進 `llm_tasks/`，在這個對話裡回答，不另外付費。
+   - **Claude Code 模式**（預設，`--llm claude-code`）：題目寫進 `llm_tasks/`，在這個對話裡回答，用使用者自己的 Claude 訂閱方案的額度，不另外按用量計費；資料量大時額度用得多，建議分批。
    - **API 模式**：要 `ANTHROPIC_API_KEY`，會花錢，每次先估價。
    - 交叉檢查（Gemini／GPT）與 API 模式都是選用的。要的話複製 `examples/env.example` 成 `<資料夾>/.env`，**請使用者自己貼 key**；你不要讀出或印出 `.env`。
 4. 主題：預設的地區與子分類在 `twmemokit/profiles/taiwan_politics/taxonomy.yaml`。使用者想追不同的主題時：

@@ -1,0 +1,45 @@
+{
+  "summary": "政策屬實：依議事紀錄，乙黨團 2026-09-08 提案刪減偏鄉網路升級計畫 30 億元；委員會改為凍結 10 億元。部長稱執行率 72%，與部會公布的進度相符（虛構示範）。",
+  "verdict_tag": "政策屬實",
+  "tags": ["一手資料佐證", "公眾人物"],
+  "post_verdicts": [],
+  "worth_checking": true,
+  "skip_reason": "",
+  "speaker": {"type": "一般民眾", "name": "", "account_verified": "unknown", "original_source": "", "source_tier": "C"},
+  "key_dates": [
+    {"date": "2026-09-08", "event": "乙黨團提案刪減偏鄉網路升級計畫 30 億元", "source_url": "https://www.example.gov.tw/demo/ly-budget-0908"},
+    {"date": "2026-09-10", "event": "貼文發布", "source_url": ""},
+    {"date": "2026-09-15", "event": "委員會決議凍結 10 億元", "source_url": "https://www.example.gov.tw/demo/ly-budget-0915"}
+  ],
+  "claims": [
+    {"text": "乙黨團提案刪減某部會「偏鄉網路升級計畫」30 億元", "kind": "政策", "verdict": "正確", "confidence": "高",
+     "explanation": "依立法院議事紀錄（示範），乙黨團 2026-09-08 提案刪減該計畫 30 億元，理由是執行率低。委員會 2026-09-15 決議凍結 10 億元，刪減提案沒有通過；貼文只說「提案」，與紀錄相符。",
+     "key_dates": [{"date": "2026-09-08", "event": "提案", "source_url": "https://www.example.gov.tw/demo/ly-budget-0908"}],
+     "evidence": [
+       {"title": "（示範）委員會議事紀錄：乙黨團提案刪減偏鄉網路升級計畫", "publisher": "立法院（示範）", "source_type": "政府網站",
+        "url": "https://www.example.gov.tw/demo/ly-budget-0908", "tier": "A", "role": "支持", "date": "2026-09-08", "quote": ""},
+       {"title": "（示範）委員會議事紀錄：偏鄉網路升級計畫凍結 10 億元", "publisher": "立法院（示範）", "source_type": "政府網站",
+        "url": "https://www.example.gov.tw/demo/ly-budget-0915", "tier": "A", "role": "背景", "date": "2026-09-15", "quote": ""}],
+     "search_log": [], "search_summary": "", "closest_finding": "", "missing": "", "policy_ref": ""},
+    {"text": "部長說偏鄉網路升級計畫的執行率已經到 72%", "kind": "言論", "verdict": "正確", "confidence": "高",
+     "explanation": "據示範通訊社 2026-09-09 報導，部長在記者會說執行率截至 8 月底已達 72%。這只代表他這樣說過，數字另列下一則主張查證。",
+     "key_dates": [{"date": "2026-09-09", "event": "部長記者會", "source_url": "https://news.example.com/demo/minister-0909"}],
+     "evidence": [
+       {"title": "（示範）部長：偏鄉網路計畫執行率已達七成", "publisher": "示範通訊社", "source_type": "媒體",
+        "url": "https://news.example.com/demo/minister-0909", "tier": "B", "role": "支持", "date": "2026-09-09", "quote": ""}],
+     "search_log": [], "search_summary": "", "closest_finding": "", "missing": "", "policy_ref": ""},
+    {"text": "偏鄉網路升級計畫的執行率是 72%", "kind": "數據", "verdict": "正確", "confidence": "高",
+     "explanation": "依某部會公布的計畫執行進度（示範），截至 2026-08-31 執行率為 72%，與部長的說法相符。",
+     "key_dates": [{"date": "2026-08-31", "event": "執行進度統計截止", "source_url": "https://www.example.gov.tw/demo/progress-0831"}],
+     "evidence": [
+       {"title": "（示範）偏鄉網路升級計畫執行進度（2026 年 8 月）", "publisher": "某部會（示範）", "source_type": "政府網站",
+        "url": "https://www.example.gov.tw/demo/progress-0831", "tier": "A", "role": "支持", "date": "2026-09-05", "quote": ""}],
+     "search_log": [], "search_summary": "", "closest_finding": "", "missing": "", "policy_ref": ""}
+  ],
+  "policies": [],
+  "post_ids": ["EX02BUDGET"],
+  "event_title": "提案刪偏鄉網路計畫",
+  "searches": [],
+  "fetches": [],
+  "images_checked": 0
+}
