@@ -16,3 +16,11 @@ def test_first_fact_in_a_new_data_folder(tmp_path, monkeypatch):
                                rt=[["台中", "交通與建設"]])], [])})
     r = json.loads((fc / "R1.json").read_text(encoding="utf-8"))
     assert r["statements"][0]["evidence"] == ["https://www.example.gov.tw/news/1"]
+
+
+def test_text_check_runs_before_any_shared_fact(tmp_path, monkeypatch):
+    """A fresh data folder has reports but no timeline/facts.json yet: lint_text still runs."""
+    from twmemokit.tools import lint_text
+    monkeypatch.setattr(lint_text, "FACTS_FILE", tmp_path / "facts.json")
+    monkeypatch.setattr(lint_text, "FC", tmp_path)
+    assert lint_text.main([]) == 0

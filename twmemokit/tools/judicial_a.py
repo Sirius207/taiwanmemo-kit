@@ -80,7 +80,7 @@ def add(rid: str, i: int, url: str, title: str, publisher: str, date: str = "") 
         c = r["claims"][i]
         if url not in [e.get("url") for e in c.setdefault("evidence", [])]:
             c["evidence"].insert(0, ev)
-        canon = json.load(open(CANON, encoding="utf-8"))
+        canon = json.load(open(CANON, encoding="utf-8")) if CANON.exists() else {}
         for s in r.get("statements") or []:
             if i in (s.get("claims") or []):
                 if s.get("key") in canon:

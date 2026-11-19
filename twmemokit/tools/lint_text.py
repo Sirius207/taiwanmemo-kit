@@ -118,7 +118,7 @@ def main(ids):
         reminders += [(p.stem, *w) for w in warn_report(r)]
         style += [(p.stem, *w) for w in style_report(r)]
     if not ids:
-        for key, f in json.loads(FACTS_FILE.read_text()).items():
+        for key, f in (json.loads(FACTS_FILE.read_text()) if FACTS_FILE.exists() else {}).items():
             for field, rule, text in lint_fact(f):
                 n += 1
                 print(f"facts:{key}  {field}  [{rule}]  {text[:120]}")

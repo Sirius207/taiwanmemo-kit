@@ -2,7 +2,7 @@
 fact_key is a canonical key (timeline/facts.json) or "<report_id>#<statement id>". The source is
 appended to the claim evidence of every report statement for that fact (so the page can show its
 title/publisher) and to the fact's own evidence list; the tier follows the outlet (twmemokit/evidence_tiers)."""
-import json, glob, datetime
+import json, glob, datetime, os
 from twmemokit import paths
 from twmemokit.locks import save_lock
 from twmemokit.evidence_tiers import tier_for
@@ -13,7 +13,7 @@ def add(key, url, title, publisher, date="", note="補充交叉比對來源"):
     ev = {"url": url, "title": title, "publisher": publisher, "tier": tier_for(url, "C"), "role": "支持", "date": date}
     hit = 0
     with save_lock():
-        canon = json.load(open(CANON))
+        canon = json.load(open(CANON)) if os.path.exists(CANON) else {}
         if key in canon:
             if url not in canon[key].setdefault("evidence", []): canon[key]["evidence"].append(url)
             json.dump(canon, open(CANON, "w"), ensure_ascii=False, indent=2)
