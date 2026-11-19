@@ -14,7 +14,6 @@ from pathlib import Path
 
 from twmemokit import keys, llm_tasks, paths, taxonomy
 from twmemokit.config import load_config
-from twmemokit.enrich import _strip_fence
 from twmemokit.posts import open_store
 from twmemokit.terminology import TERMS
 from twmemokit.topics import TOPICS, group, normalize
@@ -70,7 +69,7 @@ def place_paths(places) -> list[str]:
 
 
 def parse(raw: str, posts) -> list[dict]:
-    data = json.loads(_strip_fence(raw))
+    data = json.loads(llm_tasks.strip_fence(raw))
     out = []
     for i, p in enumerate(posts, 1):
         d = data.get(str(i)) or {}

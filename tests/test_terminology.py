@@ -1,4 +1,3 @@
-from twmemokit.enrich import build_enrich_prompt
 from twmemokit.terminology import TERMS, variants
 from twmemokit.timeline_llm import group_batch
 from twmemokit.timeline_select import PostInput
@@ -13,7 +12,6 @@ def test_variants_cover_both_forms_inside_longer_terms():
 def test_every_text_generating_prompt_carries_the_terms_rule():
     from types import SimpleNamespace as NS
     from twmemokit import classify, timeline_llm
-    assert TERMS in build_enrich_prompt("主文", "", "繁體中文")
     assert TERMS in classify.build_prompt([NS(post_id="P", username="a", posted_at="2026-01-01", caption="主文", ocr_text="")])
     seen = {}
     timeline_llm_call = timeline_llm._call

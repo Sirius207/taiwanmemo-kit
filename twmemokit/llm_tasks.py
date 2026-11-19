@@ -91,3 +91,12 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def strip_fence(raw: str) -> str:
+    """A model's JSON reply without the ```json … ``` fence some replies come wrapped in."""
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[-1].rsplit("```", 1)[0]
+    return raw.strip()
+
