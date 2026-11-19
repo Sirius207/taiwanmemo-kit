@@ -20,7 +20,7 @@ class Config:
     delay_max: float
     ai_model: str
     ai_language: str
-    state_db: Path
+    state_db: Path                     # state_db, index_db: read by a site's extension (e.g. its own scraper or index), not the kit
     logs_dir: Path
     index_db: Path = Path("index.db")
     category_groups: dict[str, str] = field(default_factory=dict)  # category -> parent folder

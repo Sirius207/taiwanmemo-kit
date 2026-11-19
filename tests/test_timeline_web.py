@@ -17,7 +17,7 @@ def test_timeline_page_assets_and_data(monkeypatch, tmp_path):
 
 def test_timeline_payload_has_total_posts(monkeypatch):
     import twmemokit.timeline_serve as ts
-    from twmemokit.politics_index import PostEntry
+    from twmemokit.models import PostEntry
     e = lambda pid: PostEntry(post_id=pid, title="t", author="a", posted_at="2026-01-01", url="u")
     monkeypatch.setattr(ts, "load_inputs", lambda cfg: ([e("A"), e("B"), e("A")], {}, {}))
     monkeypatch.setattr(ts, "load_city", lambda d, c: None)

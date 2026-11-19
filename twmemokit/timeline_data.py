@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Callable
 
 from twmemokit import paths
-from twmemokit.politics_index import PostEntry
+from twmemokit.models import PostEntry
 from twmemokit.timeline_corrections import apply_corrections
 from twmemokit.timeline_model import LANES, CityTimeline
 from twmemokit.timeline_sources import Tiers, tier_of

@@ -62,33 +62,3 @@ def test_timeline_grouping_writes_every_batch_then_uses_answers(cc):
     events, failed = group_posts("台北", posts, None, "m")
     assert sorted(e.title for e in events) == ["事件A", "事件B"] and failed == set()
     assert [e.id for e in sorted(events, key=lambda e: e.id)] == ["台北-0001", "台北-0002"]
-
-
-def test_politics_classification_uses_task_answer(cc):
-    from twmemokit.politics_index import PostEntry, classify_batch
-    tree = {"台灣/地方/台北": "台北", "兩岸": "兩岸"}
-    entries = [PostEntry(post_id="A", title="t", author="x", posted_at="2026-10-01", url="",
-                         summary="s")]
-    with pytest.raises(Pending):
-        classify_batch(entries, tree, "m", None)
-    answer_all(cc, lambda p: '{"1": ["台灣/地方/台北", "不存在"]}')
-    assert classify_batch(entries, tree, "m", None) == {"A": ["台灣/地方/台北"]}
-
-
-def test_new_posts_lists_politics_written_since(tmp_path):
-    import sqlite3
-    from twmemokit.new_posts import events_with, politics_written_since
-    db = tmp_path / "s.db"
-    c = sqlite3.connect(db)
-    c.execute("CREATE TABLE posts (url_normalized TEXT, category TEXT, status TEXT, processed_at TEXT)")
-    c.executemany("INSERT INTO posts VALUES (?,?,?,?)", [
-        ("https://www.threads.com/@a/post/OLD", "政治", "written", "2026-10-01T00:00"),
-        ("https://www.threads.com/@a/post/NEW", "政治", "written", "2026-10-23T07:00"),
-        ("https://www.threads.com/@a/post/JOB", "職涯", "written", "2026-10-23T07:00"),
-        ("https://www.threads.com/@a/post/RAW", "政治", "scraped", "2026-10-23T07:00")])
-    c.commit()
-    assert politics_written_since(db, "2026-10-23T06:00") == ["NEW"]
-    ev = tmp_path / "events"; ev.mkdir()
-    (ev / "台北.json").write_text('{"events": [{"id": "台北-0001", "title": "t", "post_ids": ["NEW", "X"]}]}',
-                                 encoding="utf-8")
-    assert events_with(["NEW"], ev)[0]["id"] == "台北-0001"

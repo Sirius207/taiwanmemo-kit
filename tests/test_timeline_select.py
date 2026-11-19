@@ -1,4 +1,4 @@
-from twmemokit.politics_index import PostEntry
+from twmemokit.models import PostEntry
 from twmemokit.timeline_select import PostInput, batches, city_posts, lane_hint
 
 

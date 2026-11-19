@@ -17,7 +17,7 @@ from twmemokit import ext, keys, paths
 from twmemokit.config import load_config
 from twmemokit.logs import setup_logging as _setup_logging
 from twmemokit.posts import open_store
-from twmemokit.politics_index import ROOT, PostEntry, load_assignments, load_tree, parse_notes, valid_nodes
+from twmemokit.models import PostEntry
 from twmemokit.timeline_group import group_posts
 from twmemokit import llm_tasks
 from twmemokit.llm_tasks import Pending
@@ -99,7 +99,7 @@ def _assign_existing(city: str, new: list[PostInput], events: list[Event], clien
 
 def _relane(events: list[Event], by_post: dict[str, PostInput], view: View) -> None:
     """Tree-column timelines: an event's column follows its posts' current subcategories, so
-    a re-sorted post (手動分類, reclassify) moves its event too. City lanes are the model's."""
+    a re-classified post moves its event too. City lanes are the model's."""
     if view.tree_lanes:
         for e in events:
             e.lane = _tree_lane([p for p in e.post_ids if p in by_post], by_post, view)

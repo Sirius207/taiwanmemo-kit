@@ -1,8 +1,7 @@
-"""The local pages: /timeline/ (events), /facts/ (the facts page, internal and public views), /sort/ (sort posts
-the classifier left in 問題分類), and the fact-check API the timeline page calls.
+"""The local pages: /timeline/ (events), /facts/ (the facts page, internal and public views), and the fact-check API
+the timeline page calls.
 
-A site adds its own pages and APIs through extensions (twmemokit/ext.py hook `web`, or create_app(extra_blueprints=…)):
-台灣備忘錄 adds the evidence board, 人工審閱, 人工確認 and Vault QA (src/taiwanmemo_ext.py).
+A site adds its own pages and APIs through extensions (twmemokit/ext.py hook `web`, or create_app(extra_blueprints=…)).
 
     uv run python -m twmemokit.web --port 5001
 """
@@ -28,18 +27,16 @@ from twmemokit import ext, factcheck, site_pages
 from twmemokit.posts import open_store
 from twmemokit.factcheck_cli import fc_post_images
 from twmemokit.logs import setup_logging as _setup_logging
-from twmemokit.politics_review import Review
 from twmemokit.facts_data import data_signature, facts_payload
 from twmemokit.timeline_build import EVENTS_DIR, TIMELINE_DIR
 from twmemokit.timeline_corrections import set_lane, set_roundup
 from twmemokit.timeline_serve import STATIC_DIR, timeline_payload
 
-REVIEW_DIR = Path(__file__).resolve().parent / "static" / "review"
 FACTS_DIR = site_pages.KIT_DIR
 
 def create_app(config_path: str | Path = paths.CONFIG, factcheck_dir: Path = factcheck.FACTCHECK_DIR,
                factcheck_client=None, extra_blueprints=(), **options) -> Flask:
-    """options go to the extensions' `web` hooks (e.g. 台灣備忘錄's Vault QA takes history_path, session_factory)."""
+    """options go to the extensions' `web` hooks (e.g. paths or factories a site's own pages need)."""
     app = Flask(__name__)
     cfg = load_config(config_path)
     fc_dir = Path(factcheck_dir)
@@ -230,66 +227,6 @@ def create_app(config_path: str | Path = paths.CONFIG, factcheck_dir: Path = fac
     @app.get("/facts/<path:asset>")
     def facts_asset(asset):
         return facts_file(asset)
-
-    # ---- /sort/: hand-sort 政治 posts left in 問題分類 (was /review/) ----
-    reviews: list[Review] = []                # created lazily, shared across requests
-
-    def review() -> Review:
-        if not reviews:
-            reviews.append(Review(cfg, timeline_dir=TIMELINE_DIR))
-        return reviews[0]
-
-    @app.get("/sort")
-    def review_redirect():
-        return redirect("/sort/", code=308)
-
-    @app.get("/review/")
-    @app.get("/review/<path:rest>")
-    def review_moved(rest=""):         # the old address
-        return redirect("/sort/" + rest, code=308)
-
-    @app.get("/sort/")
-    def review_page():
-        return send_from_directory(str(REVIEW_DIR), "index.html")
-
-    @app.get("/sort/data/queue.json")
-    def review_queue():
-        return review().queue()
-
-    @app.post("/sort/submit")
-    def review_submit():
-        body = request.get_json(silent=True) or {}
-        paths = body.get("paths")
-        if not isinstance(body.get("post_id"), str) or not isinstance(paths, list):
-            abort(400)
-        try:
-            review().submit(body["post_id"], [str(p) for p in paths], bool(body.get("roundup")))
-        except ValueError as e:
-            return {"error": str(e)}, 400
-        return {"ok": True, "can_undo": len(review().history), "status": review().status}
-
-    @app.post("/sort/skip")
-    def review_skip():
-        pid = (request.get_json(silent=True) or {}).get("post_id")
-        if not isinstance(pid, str):
-            abort(400)
-        review().skip(pid)
-        return {"ok": True, "can_undo": len(review().history)}
-
-    @app.post("/sort/undo")
-    def review_undo():
-        got = review().undo()
-        if got is None:
-            return {"error": "沒有可以回復的動作"}, 409
-        return {**got, "can_undo": len(review().history), "status": review().status}
-
-    @app.get("/sort/status")
-    def review_status():
-        return review().status
-
-    @app.get("/sort/<path:asset>")
-    def review_asset(asset):
-        return send_from_directory(str(REVIEW_DIR), asset)
 
     # a site's own pages and APIs (extensions), then the kit's home page unless a site has its own
     ctx = SimpleNamespace(cfg=cfg, config_path=config_path, fc_dir=fc_dir, options=options)

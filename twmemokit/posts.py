@@ -1,5 +1,5 @@
 """Where post text comes from: the collected posts in the standard format (posts.jsonl
-), or whatever a site's extension provides (hook `post_store`; 台灣備忘錄 reads its index.db).
+), or whatever a site's extension provides (hook `post_store`, e.g. a site's own index).
 
 Every store answers get(post_id) -> Post | None, all_records() -> list[Post] and category_counts() -> {category: n}.
 """

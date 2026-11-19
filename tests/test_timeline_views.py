@@ -40,7 +40,7 @@ def test_display_path_moves_non_health_executive_nodes_under_other():
 
 
 def test_view_posts_use_tree_child_as_hint_and_repair_forces_majority_lane():
-    from twmemokit.politics_index import PostEntry
+    from twmemokit.models import PostEntry
     from twmemokit.timeline_select import view_posts
     from twmemokit.timeline_validate import repair
     law = _views()["台灣/中央/立法院/法案"]
