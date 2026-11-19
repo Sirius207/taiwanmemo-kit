@@ -108,6 +108,12 @@ uv run python -m twmemokit.factcheck_cli save <報告.json>              # 檢�
 
 在 Claude Code 裡可以直接說「查核台北的事件」，它會照 `CLAUDE.md` 的規則跑這幾步。查核報告存在 `timeline/factchecks/`。
 
+**範例的事件是編的**，所以查核這步會照常搜尋，但多半查不到，判「無法確認」並記下查過哪裡——這是正確的結果（查不到不等於是假的）。想直接看完整的報告與事實卡長什麼樣子，載入一份**虛構的示範報告**（`EX02BUDGET`；提案、數字和所有來源都是編的，連結指向示範網域）：
+
+```bash
+uv run python ../examples/load_demo.py
+```
+
 ### 6. 看本機頁面
 
 ```bash

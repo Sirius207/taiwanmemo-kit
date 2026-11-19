@@ -108,6 +108,12 @@ uv run python -m twmemokit.factcheck_cli save <report.json>            # validat
 
 In Claude Code you can simply say "fact-check the Taipei events"; it follows the rules in `CLAUDE.md`. Reports are stored in `timeline/factchecks/`.
 
+**The example events are invented**, so this step searches as usual but mostly finds nothing and rates the claims "cannot be confirmed", with a record of what was searched — the correct result (not found is not the same as false). To see what a finished report and fact card look like, load an **invented demonstration report** (`EX02BUDGET`; the proposal, the figures and every source are made up, and the links point at example domains):
+
+```bash
+uv run python ../examples/load_demo.py
+```
+
 ### 6. Local pages
 
 ```bash
