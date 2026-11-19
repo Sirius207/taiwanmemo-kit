@@ -4,9 +4,13 @@
 
 A personal tool that turns the social-media posts you save into **event timelines, fact-check reports and a ledger of facts**.
 
-| Facts ledger | Timeline |
-|---|---|
-| ![Layout of the facts page: facts listed by month on the left; on the right, one fact with its sources, the people involved, and how each post that cites it was rated](docs/images/facts-preview.png) | ![Layout of the timeline: regions on the left, events in one column per sub-topic in the middle, roundup posts on the right](docs/images/timeline-preview.png) |
+**Facts ledger**
+
+![Layout of the facts page: facts listed by month on the left; on the right, one fact with its sources, the people involved, and how each post that cites it was rated](docs/images/facts-preview.png)
+
+**Timeline**
+
+![Layout of the timeline: regions on the left, events in one column per sub-topic in the middle, roundup posts on the right](docs/images/timeline-preview.png)
 
 <sub>Layout previews; the content is drawn as grey bars. The interface is in Traditional Chinese.</sub>
 
