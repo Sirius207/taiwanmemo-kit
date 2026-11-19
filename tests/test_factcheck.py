@@ -50,6 +50,7 @@ def test_run_check_saves_report_with_clean_tags(tmp_path):
     assert fc.load_policies(tmp_path)["p-1"]["name"] == "政策"
     kw = client.calls[0]
     assert kw["tools"][0]["type"] == "web_search_20260209"
+    assert {"threads.com", "facebook.com"} <= set(kw["tools"][1]["blocked_domains"])   # social pages never fetched
     assert "查核原則" in kw["system"][0]["text"]
 
 

@@ -28,6 +28,8 @@ log = logging.getLogger(__name__)
 FACTCHECK_DIR = TIMELINE_DIR / "factchecks"
 POLICIES_FILE = "policies.json"
 COSTS_FILE = "costs.jsonl"                   # one line per check run, failed ones included
+# social platforms are what gets checked, never fetched: the posts come from the user's own exports
+SOCIAL_DOMAINS = ["threads.com", "threads.net", "instagram.com", "facebook.com", "x.com", "twitter.com"]
 MODEL = "claude-sonnet-5"                    # was claude-opus-5 (≈2.5x the token price)
 EFFORT = "medium"                            # low | medium | high | xhigh | max
 FALLBACKS = {"claude-opus-5": "claude-opus-4-8"}   # model -> re-run on this if it declines
@@ -244,7 +246,7 @@ def principles_for_model() -> str:
 
 def system_prompt() -> str:
     tags = "\n".join(f"- {g}:" + "、".join(ts) for g, ts in TAG_GROUPS.items())
-    return ("你是事實查核員,替一個整理 Threads 政治貼文的時間軸查核貼文。嚴格依照以下查核原則:\n\n"
+    return ("你是事實查核員,替一個整理公共事務貼文的時間軸查核貼文。嚴格依照以下查核原則:\n\n"
             + principles_for_model()
             + "\n\n---\n可用的 tag(不可自創):\n- 主結論:" + "、".join(VERDICT_TAGS)
             + "\n" + tags + f"\n\n{TERMS}\n\n" + OUTPUT_SPEC)
@@ -393,7 +395,7 @@ def _ask(client, posts: list[dict], policies: dict[str, dict], model: str,
     tools = [{"type": "web_search_20260209", "name": "web_search", "max_uses": MAX_SEARCHES,
               "user_location": {"type": "approximate", "country": "TW", "timezone": "Asia/Taipei"}},
              {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": MAX_FETCHES,
-              "max_content_tokens": FETCH_TOKENS}]
+              "max_content_tokens": FETCH_TOKENS, "blocked_domains": SOCIAL_DOMAINS}]
     extra = ({"betas": ["server-side-fallback-2026-06-01"], "fallbacks": [{"model": FALLBACKS[model]}]}
              if model in FALLBACKS else {})
     searches: list[str] = []
