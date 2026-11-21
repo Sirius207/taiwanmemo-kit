@@ -47,3 +47,20 @@ def test_fact_drop_evidence_removes_a_source_from_a_canonical_fact():
     assert canon["k"]["evidence"] == ["https://a"]
     with pytest.raises(ValueError):
         one({"claims": []}, canon, {"op": "fact_drop_evidence", "key": "k", "url": "https://zh.wikipedia.org/x", "why": "D 級"}, "t")
+
+
+def test_event_title_is_a_wording_fix():
+    r = {"claims": [], "event_title": "某市長回嗆議員"}
+    before, after, note, correction = one(r, {}, {"op": "event_title", "new": "某市長回應議員質詢", "why": "標題改中性用字"}, "t")
+    assert (before, after) == ("某市長回嗆議員", "某市長回應議員質詢") and r["event_title"] == after
+    assert not correction and "只改用字" in note
+
+
+def test_event_title_that_still_breaks_the_title_rule_is_refused():
+    import pytest
+    r = {"claims": [], "event_title": "舊標題"}
+    with pytest.raises(ValueError):
+        one(r, {}, {"op": "event_title", "new": "某議員收賄", "why": "w"}, "t")
+    with pytest.raises(ValueError):                    # same title again: nothing to change
+        one(r, {}, {"op": "event_title", "new": "舊標題", "why": "w"}, "t")
+    assert r["event_title"] == "舊標題"

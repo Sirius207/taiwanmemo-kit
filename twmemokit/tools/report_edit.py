@@ -19,6 +19,8 @@ ops:
   explanation    {"i", "new"}                           an explanation whose facts change (wording-only fixes go
                                                         through fix_wording.py instead)
   summary        {"old", "new"}                         the report summary (a changed label is a 改判)
+  event_title    {"new"}                                the report's event title, reworded neutrally (wording only;
+                                                        refused if the new title still breaks facts_lint.title_issue)
   fact_text      {"key" (canonical, timeline/facts.json) or "sid" (a statement in this report), "new",
                   "add_evidence": [url]? (facts store bare URLs)}
 
@@ -175,6 +177,15 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
             if u not in s.setdefault("evidence", []):
                 s["evidence"].append(u)
         return before, e["new"], (f"寫法：{why}（只改用字）" if e.get("wording") else f"更正事實：{why}"), not e.get("wording")
+    if op == "event_title":                          # loaded or crime words in the title (§6.0): wording only
+        from twmemokit.facts_lint import title_issue
+        before = r.get("event_title") or ""
+        if e["new"] == before:
+            raise ValueError("title unchanged")
+        if title_issue(e["new"]):
+            raise ValueError(f"new title still breaks the title rule: {e['new']}")
+        r["event_title"] = e["new"]
+        return before, e["new"], f"寫法：{why}（只改用字）", False
     raise ValueError(f"unknown op {op}")
 
 
