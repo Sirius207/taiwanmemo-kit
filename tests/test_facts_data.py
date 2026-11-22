@@ -456,3 +456,16 @@ def test_judicial_no_ab_looks_at_the_whole_fact():
     assert not _judicial_no_ab([jud], [jud, c("B")], ["C"])        # 中央社 on another claim of the same fact
     assert not _judicial_no_ab([jud], [jud], ["B"])                 # 中央社 among the fact's own sources
     assert not _judicial_no_ab([], [other], ["C"])
+
+
+def test_hand_corrected_event_titles_reach_the_facts_page(tmp_path):
+    """A `- title <event id>: …` line in 手動修正.md (the timeline's hand corrections) also renames the event
+    on the facts page, which reads the events files directly."""
+    from twmemokit.facts_data import corrected_titles
+    events = {"v-0001": {"id": "v-0001", "title": "某議員回嗆市長"}, "v-0002": {"id": "v-0002", "title": "不動"}}
+    (tmp_path / "手動修正.md").write_text("# x\n\n- title v-0001: 某議員回應市長質詢\n- title v-9999: 沒有這個事件\n",
+                                          encoding="utf-8")
+    out = corrected_titles(events, tmp_path)
+    assert out["v-0001"]["title"] == "某議員回應市長質詢" and out["v-0002"]["title"] == "不動"
+    assert events["v-0001"]["title"] == "某議員回嗆市長"          # the loaded events are not changed in place
+    assert corrected_titles(events, tmp_path / "missing") == events

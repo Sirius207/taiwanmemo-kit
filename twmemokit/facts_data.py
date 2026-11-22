@@ -15,6 +15,7 @@ from typing import Callable
 from twmemokit import paths, settings, taxonomy
 from twmemokit.people import PEOPLE_PATH, load_people, party_at
 from twmemokit.timeline_data import _events, load_view_paths
+from twmemokit.timeline_corrections import load_corrections
 from twmemokit.factcheck import VERDICT_TAGS
 from twmemokit.topics import INFO_REGION, INFO_TOPIC, normalize as norm_topic
 from twmemokit.facts_lint import placeholder
@@ -164,6 +165,16 @@ def _reports(fc_dir: Path):
             yield f.stem, r
 
 
+def corrected_titles(events: dict[str, dict], timeline_dir: Path) -> dict[str, dict]:
+    """The events with the hand-corrected titles (`- title <event id>: …` in the timeline's 手動修正.md) applied,
+    so a title fixed for the timeline page is the one the facts page shows too."""
+    out = dict(events)
+    for cmd, args in load_corrections(Path(timeline_dir)):
+        if cmd == "title" and len(args) == 2 and args[0] in out:
+            out[args[0]] = {**out[args[0]], "title": args[1]}
+    return out
+
+
 def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | None = None,
                   post_text: Callable[[str], str] | None = None, facts_file: Path = FACTS_FILE,
                   people_path: Path = PEOPLE_PATH, sources_file: Path = SOURCES_FILE,
@@ -173,6 +184,7 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
     posts, never shipped). mode "internal" names every account; "public" names only media and public
     figures (design spec §2.1a)."""
     events, by_post, path_of = _events(events_dir, load_view_paths() if view_paths is None else view_paths)
+    events = corrected_titles(events, Path(events_dir).parent)
     policies, canon = _load(Path(fc_dir) / "policies.json"), _load(Path(facts_file))
     people, alias = load_people(people_path)
     public, names = public_accounts(people, sources_file), figure_names(people)
