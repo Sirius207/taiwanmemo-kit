@@ -4,7 +4,7 @@ FJUD's search is a form: the address bar never changes, so a search can't be sha
 of a judgment are enough to rebuild its permanent page (data.aspx), which this tool fetches politely and checks.
 
     uv run python -m twmemokit.tools.fjud "臺灣臺北地方法院 114 年度重訴字第 999 號民事判決" 2026-07-08
-    uv run python -m twmemokit.tools.fjud "臺灣桃園地方法院114年度選訴字第99號刑事判決" 民國115年02月10日
+    uv run python -m twmemokit.tools.fjud "臺灣新竹地方法院114年度選訴字第999號刑事判決" 民國115年03月17日
 
 Prints the link, the 裁判字號 and 主文 as the page shows them. Summary courts (簡易庭) and some special courts use other
 codes: if the page doesn't load, take the link from the result list (right-click the title → copy link) instead.
