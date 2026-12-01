@@ -1,7 +1,6 @@
 from twmemokit import taxonomy
 from twmemokit.timeline_model import CityTimeline, Event
 from twmemokit.timeline_serve import region_timelines
-from twmemokit.timeline_views import View, city_view
 
 
 def test_region_ids_and_sidebar():

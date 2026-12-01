@@ -19,7 +19,12 @@ ocr-mac = ["pyobjc-framework-vision>=12.2.1; sys_platform == 'darwin'"]   # text
 crosscheck = ["httpx>=0.27", "trafilatura>=2.0", "pypdf>=5.0", "playwright>=1.61.0"]   # Gemini / GPT cross-checks
 
 [dependency-groups]
-dev = ["pytest>=9.1.1", "taiwanmemo-kit[web,crosscheck]"]
+dev = [
+    "pre-commit>=4.7.0",
+    "pytest>=9.1.1",
+    "ruff>=0.17.6",
+    "taiwanmemo-kit[web,crosscheck]",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -27,3 +32,12 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["twmemokit"]
+
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+# correctness, not style: pyflakes, syntax-level pycodestyle errors, bugbear. The code keeps its compact one-liners
+# (`a; b`, `if x: y`, named lambdas, `import a, b`) and short loop names, so those style rules stay off.
+select = ["E4", "E7", "E9", "F", "B"]
+ignore = ["E401", "E701", "E702", "E731", "E741"]

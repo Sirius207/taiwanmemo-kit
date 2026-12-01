@@ -50,9 +50,9 @@ def write(spec):
     for rid, (stmts, persp) in spec.items():
         r = json.load(open(FC + rid + ".json"))
         urls = [e["url"] for c in r["claims"] for e in c.get("evidence") or [] if e.get("url")]
-        def find(sub):
-            hit = [u for u in urls if sub in u]
-            assert hit, (rid, sub)
+        def find(sub):                  # called only within this loop iteration
+            hit = [u for u in urls if sub in u]  # noqa: B023
+            assert hit, (rid, sub)  # noqa: B023
             return hit[0]
         out = []
         for i, s in enumerate(stmts, 1):

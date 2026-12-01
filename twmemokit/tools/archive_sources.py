@@ -9,7 +9,7 @@ into the reports as archive_url, shown beside each source as 「存檔」.
 Lookups and captures are rate-limited and resumable (<results>.pending.json); 429s back off.
 """
 from __future__ import annotations
-import argparse, json, random, re, sys, time
+import argparse, json, random, re, sys, threading, time
 import urllib.error, urllib.parse, urllib.request
 from collections import defaultdict
 from pathlib import Path
@@ -185,7 +185,6 @@ def _ia_auth() -> str:
     return f"LOW {keys['IA_ACCESS_KEY']}:{keys['IA_SECRET_KEY']}" if len(keys) == 2 else ""
 
 
-import threading
 _slot_lock = threading.Lock()                               # one submission at a time, each after a free slot
 
 

@@ -25,7 +25,7 @@ from twmemokit.timeline_llm import FATAL_ERRORS, assign_new
 from twmemokit.timeline_model import CityTimeline, Event, load_city, save_city
 from twmemokit.timeline_select import PostInput, view_posts
 from twmemokit.timeline_validate import _tree_lane, id_number
-from twmemokit.timeline_views import CITY_VIEWS, View, all_views, city_view, load_views
+from twmemokit.timeline_views import CITY_VIEWS, View, city_view, load_views
 
 log = logging.getLogger("twmemokit.timeline")
 TIMELINE_DIR = paths.TIMELINE

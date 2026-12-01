@@ -289,7 +289,7 @@ def main() -> None:
         out = export(out_dir, post_text=post_text, site_url=args.site_url, index=args.index, allow_lint=args.allow_lint,
                      review=args.review, mode=args.mode, with_timeline=args.mode == "personal" and not args.no_timeline)
     except TextLintError as e:
-        raise SystemExit(f"export stopped: {e}")
+        raise SystemExit(f"export stopped: {e}") from e
     if args.mode == "personal":
         if not args.no_timeline:
             from twmemokit.timeline_export import export as export_timeline

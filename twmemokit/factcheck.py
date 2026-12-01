@@ -15,9 +15,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-import anthropic
 
-from twmemokit import keys, paths, profile
+from twmemokit import keys, profile
 from twmemokit.terminology import TERMS
 from twmemokit.timeline_build import TIMELINE_DIR
 from twmemokit.timeline_llm import _parse

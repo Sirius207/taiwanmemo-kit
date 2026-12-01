@@ -8,7 +8,7 @@ tools/facts/privacy-ok.txt as `<fact key>  <rule>  # reason`.
 
 Source titles and publishers are skipped (principles §9.1 keep news headlines as published).
 Exit code 1 when an un-allowed hit is found; scripts/deploy_pages.sh prepare stops on it."""
-import argparse, json, re, sys
+import argparse, json, sys
 from pathlib import Path
 
 from twmemokit import paths

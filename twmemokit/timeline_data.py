@@ -6,12 +6,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from twmemokit import paths
 from twmemokit.models import PostEntry
 from twmemokit.timeline_corrections import apply_corrections
 from twmemokit.timeline_model import LANES, CityTimeline
 from twmemokit.timeline_sources import Tiers, tier_of
-from twmemokit.timeline_views import View, all_views, display_path
+from twmemokit.timeline_views import View, display_path
 
 TEXT_CHARS = 400
 LANE_ORDER_CITY = "台北"          # lanes are ordered by this city's event counts, for every city

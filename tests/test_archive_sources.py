@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 
 from twmemokit import settings
 from twmemokit.tools import archive_sources as arc

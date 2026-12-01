@@ -72,7 +72,7 @@ def main(show_missing: bool):
     names = sorted(set(persons) | set(alias) | found, key=len, reverse=True)
     seen = collections.defaultdict(list)          # name -> [(party, key, label)]
     flagged = []
-    for key, date, text in facts():
+    for key, _date, text in facts():
         for name, party, label in labelled(text, [n for n in names if n in text]):
             name = alias.get(name, name)
             seen[name].append((party, key, label))
@@ -82,7 +82,7 @@ def main(show_missing: bool):
         parties = {p for p, _, _ in rows}
         parties = {next((k for k, v in SAME.items() if p in v), p) for p in parties}
         if len(parties) > 1 and not (known.get(name) and parties <= known[name] | {"無黨籍"}):
-            for p, key, label in rows:
+            for _p, key, label in rows:
                 flagged.append(("B 各則不一致", key, label, f"{name} 被寫成：" + "／".join(sorted(parties))))
     for n, e in persons.items():                  # C: one entry, several parties, no dates → party chips guess
         affs = [a for a in e.get("affiliations") or [] if a.get("party")]
@@ -92,7 +92,7 @@ def main(show_missing: bool):
         print(f"{kind}\t{key}\t{label}\t{note}")
     if show_missing:                              # people labelled in facts but without a party in the table
         miss = collections.Counter()
-        for key, date, text in facts():
+        for _key, _date, text in facts():
             for m in re.finditer(rf"({PARTY_RE})(?:籍)?{ROLE_REQ}([一-鿿]{{2,3}}?){NAME_END}", text):
                 n = m.group(2)
                 if not known.get(alias.get(n, n)):

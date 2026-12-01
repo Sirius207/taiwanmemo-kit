@@ -1,0 +1,28 @@
+# Checks before each commit. Once per clone:  uv run pre-commit install
+# Run on everything:                           uv run pre-commit run --all-files
+# CI runs the same checks (.github/workflows/test.yml), so a commit without them still gets checked.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: ["--maxkb=1000"]
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff (correctness rules in pyproject.toml)
+        entry: uv run ruff check
+        language: system
+        types: [python]
+      # a user's own data never belongs in the kit (CLAUDE.md: 不 commit 使用者資料)
+      - id: no-user-data
+        name: no user data (posts, timeline, exports, llm_tasks, .env, config.yaml)
+        entry: "user data must not be committed; move it to your data folder (see .gitignore)"
+        language: fail
+        files: '^(posts\.jsonl|classes\.jsonl|config\.yaml|people\.yaml)$|(^|/)\.env$|^(timeline|exports|llm_tasks|logs|my-memo)/'

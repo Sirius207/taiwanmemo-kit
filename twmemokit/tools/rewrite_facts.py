@@ -14,7 +14,6 @@ timeline/rewrites/fact-sources.jsonl.
 from __future__ import annotations
 
 import datetime
-import glob
 import html
 import json
 import re
