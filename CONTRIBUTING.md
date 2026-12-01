@@ -45,15 +45,19 @@
 ```bash
 git clone https://github.com/Sirius207/taiwanmemo-kit.git
 cd taiwanmemo-kit
-uv sync          # 含 dev 依賴（pytest）
+uv sync          # 含 dev 依賴（pytest、ruff、pre-commit）
+uv run pre-commit install   # 每次 commit 前自動檢查
 uv run pytest -q
 ```
+
+commit 前的檢查（`.pre-commit-config.yaml`）：ruff（只查會出錯的寫法，不管排版）、不 commit 使用者資料（`posts.jsonl`、`timeline/`、`.env` 等）、金鑰、大檔案、YAML／JSON 格式。CI 也會跑同一套。
 
 ## 送 Pull Request 前
 
 送出 PR 時會帶出檢查清單（`.github/pull_request_template.md`），重點如下：
 
 - **一個 PR 做一件事**，說明改了什麼、為什麼。
+- **Commit 與 PR 標題用 [Conventional Commits](https://www.conventionalcommits.org/)**：`feat: …`、`fix(export): …`、`docs: …`，類型與例子見 [`CLAUDE.md`](CLAUDE.md)「Commit 訊息」。不用每個 commit 都完美，合併時會整理標題。
 - **跑測試**：`uv run pytest -q` 要全過。改了行為就補測試。
 - **測試與範例只用虛構資料**：人名、帳號、事件、案號、日期都編造，連結用 `example.com` 這類示範網域。
 - **抓網頁經 `twmemokit/polite.py`**：先看 robots.txt，同一個網站一次一個請求、至少間隔 3 秒，用誠實的 User-Agent；被擋（403、429）就停，不繞過 CAPTCHA 或 Cloudflare 驗證。
@@ -82,6 +86,6 @@ Thanks for helping. Taiwan Memo Kit is at an early stage; bug reports, docs, tes
 - **Not accepted**: scrapers for social platforms (Threads, Facebook, Instagram…), which their terms of use forbid, so the kit ships none; real cases, names or posts anywhere in code, tests, examples or docs (use invented ones); site-specific features (use the extension points in `twmemokit/ext.py` and `site.static_overrides`).
 - **Issues**: use the issue forms (bug report, idea). Never paste your `.env`, API keys, or your own posts, reports or facts; reproduce with `examples/`, or paste the error and the field structure with the text replaced by "xxx"; email contact@taiwanmemo.tw if the real data is needed.
 - **Security or privacy problems** in the repository: report privately as described in [`SECURITY.md`](SECURITY.md).
-- **Pull requests**: one change per PR; `uv run pytest -q` must pass; add tests for changed behaviour; fetch web pages only through `twmemokit/polite.py`; update `README`, `docs/` and `CHANGELOG.md` when usage changes.
+- **Pull requests**: one change per PR; titles and commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat: …`, `fix(export): …`); run `uv run pre-commit install` once; `uv run pytest -q` must pass; add tests for changed behaviour; fetch web pages only through `twmemokit/polite.py`; update `README`, `docs/` and `CHANGELOG.md` when usage changes.
 - **License**: code under MIT, documentation and principles under CC BY-SA 4.0, as the project already is.
 - **Conduct**: follow the [g0v Code of Conduct](https://g0v.tw/coc/en).

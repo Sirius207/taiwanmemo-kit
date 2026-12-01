@@ -81,6 +81,16 @@ uv run pytest -q
 - 程式在 `twmemokit/`，測試在 `tests/`；改了就跑 `uv run pytest -q`。
 - 測試與 `examples/` 只用虛構的人名、帳號與事件。
 - 網站自己的頁面與功能用擴充點（`twmemokit/ext.py`、`site.static_overrides`），不要寫死在 kit 裡。
+- commit 前跑 `uv run pre-commit run --all-files`（ruff、不 commit 使用者資料、金鑰、大檔案）；第一次先 `uv run pre-commit install`。
+
+## Commit 訊息
+
+用 [Conventional Commits](https://www.conventionalcommits.org/)：`類型(範圍): 說明`，範圍可省略，說明照現在的寫法，寫改了什麼、為什麼。
+
+- 類型：`feat`（新功能）、`fix`（修錯）、`docs`（文件、原則）、`test`、`ci`（`.github/`）、`refactor`（行為不變）、`chore`（依賴、雜項）
+- 範圍用模組或區塊名：`facts`、`timeline`、`factcheck`、`importers`、`export`、`review`、`profile`、`skills`
+- 例：`feat(facts): human checks of single facts, reset when the fact is rewritten`、`fix(export): …`、`docs(profile): …`
+- 不相容的改動在類型後加 `!`，並在內文寫 `BREAKING CHANGE: …`
 
 ## Skills
 

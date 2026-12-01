@@ -2,6 +2,14 @@
 
 中文 | [English](README.en.md)
 
+[![Tests](https://github.com/Sirius207/taiwanmemo-kit/actions/workflows/test.yml/badge.svg)](https://github.com/Sirius207/taiwanmemo-kit/actions/workflows/test.yml)
+[![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
+[![Code: MIT](https://img.shields.io/badge/code-MIT-green.svg)](LICENSE)
+[![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](docs/LICENSE)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-yellow.svg)](https://conventionalcommits.org)
+
 把收藏的社群貼文，整理成**事件時間軸、查核報告和事實帳本**的個人工具。
 
 **事實帳本**
