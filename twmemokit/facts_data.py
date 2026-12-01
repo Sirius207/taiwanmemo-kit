@@ -526,6 +526,8 @@ def public_checks(reviews: list[dict]) -> dict:
         row = rows.setdefault((r.get("kind") or "", by), {"kind": r.get("kind") or "", "by": by, "n": 0, "last": ""})
         row["n"] += r.get("n") or 1
         row["last"] = max(row["last"], r.get("last") or "")
+        if r.get("people"):                 # people who checked it; a fact with several reports shows the most
+            row["people"] = max(row.get("people", 0), r["people"])
     order = {"初查": 0, "複查": 1, "確認": 2}
     return {"rows": sorted(rows.values(), key=lambda x: order.get(x["kind"], 9)),
             "confirmed": any(k == "確認" for k, _ in rows)}
@@ -699,32 +701,44 @@ def _model_name(model: str | None) -> str:
 
 
 def _reviews(r: dict) -> list[dict]:
-    """Who checked a report and when (internal 查核 line): the first check, Claude's later re-checks
-    from the revision log, reviews by another model (`reviews`), and a human confirmation."""
+    """Who checked a report and when (查核 line): the first check, Claude's later re-checks
+    from the revision log, reviews by another model (`reviews`), and human checks. A human check is a
+    「人工確認」 revision, an entry in `human_checks` ({"reviewer": a pseudonymous id, "date"}; one per person
+    who opened the sources and checked the fact), or `checked_by: human-confirmed`."""
     out = [{"by": _model_name(r.get("model")), "kind": "初查", "date": (r.get("checked_at") or "")[:10], "note": ""}]
     for v in r.get("revisions") or []:
         ch = v.get("change") or v.get("note") or ""
         if "人工確認" in ch:
-            out.append({"by": "人工", "kind": "確認", "date": (v.get("date") or "")[:10], "note": ch})
+            out.append({"by": "人工", "kind": "確認", "date": (v.get("date") or "")[:10], "note": ch,
+                        "who": v.get("by") or "整理者"})
         elif RECHECK.search(ch):
             out.append({"by": "Claude", "kind": "複查", "date": (v.get("date") or "")[:10], "note": ch})
     for v in r.get("reviews") or []:                 # `key`: the review covers one fact, not the whole report
         out.append({"by": v.get("by") or "其他模型", "kind": "複查", "date": (v.get("date") or "")[:10],
                     "note": v.get("summary") or "", "key": v.get("key") or ""})
+    for v in r.get("human_checks") or []:
+        out.append({"by": "人工", "kind": "確認", "date": (v.get("date") or "")[:10], "note": "",
+                    "who": v.get("reviewer") or "整理者"})
     if r.get("checked_by") == "human-confirmed" and not any(x["by"] == "人工" for x in out):
-        out.append({"by": "人工", "kind": "確認", "date": "", "note": ""})
+        out.append({"by": "人工", "kind": "確認", "date": "", "note": "", "who": "整理者"})
     return out
 
 
 def review_summary(items: list[dict]) -> list[dict]:
-    """One row per (who, kind): how many times, the latest date and the latest few notes."""
+    """One row per (who, kind): how many times, the latest date, the latest few notes and, for human
+    checks, how many different people (`people`; reviewer ids are counted, never exported)."""
     rows: dict[tuple, dict] = {}
     for x in sorted(items, key=lambda x: x["date"]):
         row = rows.setdefault((x["by"], x["kind"]), {"by": x["by"], "kind": x["kind"], "n": 0, "last": "", "notes": []})
         row["n"] += 1
         row["last"] = x["date"] or row["last"]
+        if x.get("who"):
+            row.setdefault("_who", set()).add(x["who"])
         if x["note"] and x["note"] not in row["notes"]:
             row["notes"] = (row["notes"] + [x["note"]])[-3:]
+    for row in rows.values():
+        if "_who" in row:
+            row["people"] = len(row.pop("_who"))
     order = {"初查": 0, "複查": 1, "確認": 2}
     return sorted(rows.values(), key=lambda r: (order.get(r["kind"], 3), r["by"] != "Claude" and not r["by"].startswith("Claude")))
 

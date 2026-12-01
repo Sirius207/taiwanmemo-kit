@@ -18,6 +18,7 @@ site:
 
 收到回報之後：
 
-- **隱私類**：先隱藏再查證（`uv run python -m twmemokit.tools.takedown KEY --category identity --source report --note "一般人姓名"`；類別有 identity、minor、suicide、health、victim、accused、poll、reputation、other），改好再移出隱藏清單。做法見原則 §9.7 與 skill `memo-hide`。
+- **隱私類**：先隱藏再查證（`uv run python -m twmemokit.tools.takedown KEY --category identity --source report --note "一般人姓名"`；類別有 identity、minor、suicide、health、victim、accused、poll、reputation、dispute、other），改好再移出隱藏清單。做法見原則 §9.7 與 skill `memo-hide`。
+- **事實有誤、附上佐證**：佐證初步看來可信、內容確有合理疑慮時，先隱藏（`--category dispute`），重新查證後再發布或更正（原則 §9.7）。
 - **其他錯誤**：查證後用修改工具改報告與事實；改判會寫進公開版的「更正紀錄」。
 - 回報的內容可能含個資，不要貼到公開的地方。

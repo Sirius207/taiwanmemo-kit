@@ -16,7 +16,7 @@ description: Take a fact off the public version (hide list + log), fix the under
    ```bash
    uv run python -m twmemokit.tools.takedown KEY --category identity --source report --note "一般人姓名"
    ```
-   類別：identity、minor、suicide、health、victim、accused、poll、reputation、other；`--source`：report、review、lint、self、complaint。查過但不處理：`--declined KEY`。`--note` 只寫是哪一類細節，不寫細節本身。
+   類別：identity、minor、suicide、health、victim、accused、poll、reputation、dispute（事實有疑慮，查證中）、other；`--source`：report、review、lint、self、complaint。查過但不處理：`--declined KEY`。`--note` 只寫是哪一類細節，不寫細節本身。
 4. 改寫原文：用修改工具拿掉有問題的部分（一個姓名、一段說明），其餘查證內容保留。改好後 `--fixed KEY` 並視情況移出隱藏清單。
 5. 回饋：`privacy_lint` 沒抓到的寫法，告訴使用者，建議補進檢查規則（`twmemokit/facts_lint.py` 的 `PRIVACY_RULES`）與原則。
 6. 重新輸出公開版（`memo-export`；會再問一次）。部署由使用者自己做。

@@ -29,6 +29,7 @@ CATEGORIES = {   # form option → (short label, principle section)
     "accused": ("未定讞被告／指控寫成定論", "§9.1 §9.4"),
     "poll": ("選舉民調", "§9.5"),
     "reputation": ("名譽申訴", "§9.7"),
+    "dispute": ("事實有疑慮，查證中", "§9.7"),
     "other": ("其他", ""),
 }
 

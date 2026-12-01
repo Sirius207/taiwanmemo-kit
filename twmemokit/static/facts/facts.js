@@ -84,8 +84,8 @@ const hl = (s) => {
 };
 const partyHtml = (f) => f.parties.slice(0, 2).map((p) => `<span class="party" style="--pc:${PC[p] || "var(--other)"}">${esc(p)}</span>`).join("");
 const verified = (f, long) => f.status && f.status !== "已證實"
-  ? `<span class="vf partial" title="只有部分內容查到來源，查不到的部分另外寫出；AI 查核，尚未人工確認">${long ? "部分內容有來源" : "部分有來源"}</span>`
-  : `<span class="vf" title="內容都查到來源；AI 查核，尚未人工確認">${long ? "有來源支持（AI 查核）" : "有來源"}</span>`;
+  ? `<span class="vf partial" title="只有部分內容查到來源，查不到的部分另外寫出；AI 查核，尚未經人工查核">${long ? "部分內容有來源" : "部分有來源"}</span>`
+  : `<span class="vf" title="內容都查到來源；AI 查核，尚未經人工查核">${long ? "有來源支持（AI 查核）" : "有來源"}</span>`;
 
 // the theme switch works even before (or without) the data
 $("#theme").addEventListener("click", toggleTheme);
@@ -103,7 +103,7 @@ function init() {
   if (DATA.mode === "public") document.querySelector("nav.links")?.remove();   // the board and timeline stay internal
   EXT.forEach((x) => x.init && x.init(API));
   // the badge is in the HTML from the start (no layout shift when the data arrives); hide it once nothing is a draft
-  if (DATA.counts.drafts) $("#ai").title = `本站多數內容由 AI 查核撰寫，還沒有人逐則確認（共 ${DATA.counts.facts} 則事實）；已確認的事實會另外標示。`;
+  if (DATA.counts.drafts) $("#ai").title = `本站多數內容由 AI 查核撰寫，還沒有人逐則查核（共 ${DATA.counts.facts} 則事實）；每則事實標示查核做到哪裡。`;
   else $("#ai").hidden = true;
   $("#q").addEventListener("input", render);
   $("#sort").addEventListener("change", render);
@@ -361,7 +361,7 @@ function uHtml(u) {
   const p = u.post;
   return `<div class="factcard ucard">` +
     `<div class="eyebrow deyebrow"><span class="uv">未證實說法 · ${esc(u.verdict)}</span><span>${esc(u.date)}</span>` +
-    `${u.draft ? `<span class="ai" title="AI 初稿：由 AI 查核撰寫，還沒有人逐則確認">尚未人工確認</span>` : ""}</div>` +
+    `${u.draft ? `<span class="ai" title="AI 生成：由 AI 查核撰寫，還沒有人逐則查核">尚未經人工查核</span>` : ""}</div>` +
     `<h1 class="stmt">貼文稱：${hl(u.claim)}</h1>` +
     `<dl class="utrail">` +
     (u.search_summary ? `<dt>查核過程</dt><dd>${hl(u.search_summary)}</dd>` : "") +
@@ -395,7 +395,7 @@ function checksHtml(f) {
   const row = (r) => r.kind === "確認" ? "" : `<span>${esc(r.last)} ${esc(r.kind)}${r.kind === "初查" ? `（${esc(r.by)}）` : r.n > 1 ? ` ${r.n} 次` : ""}</span>`;
   const done = c.rows.find((r) => r.kind === "確認");
   return `<div class="meta"><span class="lbl">查核</span>${c.rows.map(row).join("")}` +
-    `<span class="${done ? "" : "muted"}">${done ? `${esc(done.last)} 已人工確認` : "尚未人工確認"}</span></div>`;
+    `<span class="${done ? "" : "muted"}">${done ? `${esc(done.last)} 已經 ${done.people || 1} 人查核` : "尚未經人工查核"}</span></div>`;
 }
 
 // internal page only: who checked this fact — first check, Claude's re-checks, other models, a person
@@ -433,7 +433,7 @@ function factHtml(f) {
   const draft = f.mentions.some((m) => m.draft);
   return `<div class="factcard">` +
     `<div class="eyebrow deyebrow">${verified(f, true)}<span class="t">${esc(f.type)}</span>${partyHtml(f)}` +
-    `<span>${esc([f.date, f.place].filter(Boolean).join(" · "))}</span>${draft ? `<span class="ai" title="AI 初稿：由 AI 查核撰寫，還沒有人逐則確認">尚未人工確認</span>` : ""}${DATA.mode === "public" && SITE.card_label ? `<span class="cardlabel">${esc(SITE.card_label)}</span>` : ""}${extHtml("cardBadges", f)}</div>` +
+    `<span>${esc([f.date, f.place].filter(Boolean).join(" · "))}</span>${draft ? `<span class="ai" title="AI 生成：由 AI 查核撰寫，還沒有人逐則查核">尚未經人工查核</span>` : ""}${DATA.mode === "public" && SITE.card_label ? `<span class="cardlabel">${esc(SITE.card_label)}</span>` : ""}${extHtml("cardBadges", f)}</div>` +
     `<h1 class="stmt">${hl(f.text)}</h1>` +
     extHtml("cardNotes", f) +
     (f.points.length ? `<ol class="points">${f.points.map((x) => `<li>${hl(x)}</li>`).join("")}</ol>` : "") +
@@ -558,7 +558,7 @@ function openReport(key, i) {
     `<p>${esc(r.summary)}</p>` +
     `<div class="rmeta">貼文：${m.posts.map((p) => p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.who)} ${esc(p.date)}</a>` : esc(p.who)).join("、")}` +
     `${r.checked_at ? ` · 查核於 ${esc(String(r.checked_at).slice(0, 16).replace("T", " "))}` : ""}` +
-    `${r.updated_at && r.updated_at.slice(0, 10) > String(r.checked_at || "").slice(0, 10) ? ` · 更新於 ${esc(r.updated_at.slice(0, 10))}` : ""}${r.checked_by !== "human-confirmed" ? " · 尚未人工確認" : ""}</div>` +
+    `${r.updated_at && r.updated_at.slice(0, 10) > String(r.checked_at || "").slice(0, 10) ? ` · 更新於 ${esc(r.updated_at.slice(0, 10))}` : ""}${r.checked_by !== "human-confirmed" ? " · 尚未經人工查核" : ""}</div>` +
     changesHtml(r.changes) +
     reportLink(key, f.text, { f: key, r: i }) +
     claimGroups(r.claims, m.fact_claims, (c) => `<li>${vpill(c.verdict, c.color)} ` +
