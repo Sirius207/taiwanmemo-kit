@@ -25,6 +25,9 @@ from twmemokit.sensitivity import CATS as SENS_CATS, FIRM as SENS_FIRM, judicial
 
 ROOT = paths.ROOT
 FACTS_FILE = paths.FACTS
+# collaborators' checks of single facts (a site's own import writes them): one JSON object per line,
+# {"key": fact key, "reviewer": a pseudonymous id, "date", "text_sha": text_sha() of the fact as checked}
+HUMAN_CHECKS = "human_checks.jsonl"      # beside the canon facts file
 # URL → Internet Archive copy, written by twmemokit/tools/archive_sources.py; covers sources cited only by a fact
 # statement or the fact ledger, which have no report evidence entry to carry archive_url
 ARCHIVE_RESULTS = paths.TIMELINE / "archive" / "wayback_results.json"
@@ -179,10 +182,11 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
                   post_text: Callable[[str], str] | None = None, facts_file: Path = FACTS_FILE,
                   people_path: Path = PEOPLE_PATH, sources_file: Path = SOURCES_FILE,
                   mode: str = "internal", hide_file: Path = HIDE_FILE, redact_file: Path = REDACT_FILE,
-                  archive_file: Path = ARCHIVE_RESULTS) -> dict:
+                  archive_file: Path = ARCHIVE_RESULTS, reviewers: bool = False) -> dict:
     """post_text(post_id) -> the post's own text (from the local index; used only to link claims to
     posts, never shipped). mode "internal" names every account; "public" names only media and public
-    figures (design spec §2.1a)."""
+    figures (design spec §2.1a). reviewers=True (a review copy for collaborators): each public fact also lists
+    the pseudonymous ids of the people who checked it, so a signed-in reviewer can find their own."""
     events, by_post, path_of = _events(events_dir, load_view_paths() if view_paths is None else view_paths)
     events = corrected_titles(events, Path(events_dir).parent)
     policies, canon = _load(Path(fc_dir) / "policies.json"), _load(Path(facts_file))
@@ -280,6 +284,10 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
                                      "perspectives": persp, "report": report,
                                      "fact_claims": [i for i in s.get("claims") or [] if isinstance(i, int)]})  # report claims this fact came from
     out = list(facts.values())
+    checks = load_human_checks(Path(facts_file).parent / HUMAN_CHECKS)
+    for f in out:                                   # a check counts only for the text that was checked
+        f["review_log"] += [{"by": "人工", "kind": "確認", "date": (c.get("date") or "")[:10], "note": "", "who": c.get("reviewer") or "整理者"}
+                            for c in checks.get(f["key"], []) if not c.get("text_sha") or c["text_sha"] == text_sha(f["text"])]
     archived = _archive_map(Path(archive_file))
     for f in out:
         for x in f["sources"]:
@@ -316,7 +324,7 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
     unverified.sort(key=lambda u: u["date"], reverse=True)
     stats = {"posts": len(by_post), "events": len(events), **_report_totals(fc_dir)}   # the 統計 dialog's first row
     if mode == "public":
-        return {**public_payload(out, public, load_hide(hide_file), load_redact(redact_file), stats), "generated": generated()}
+        return {**public_payload(out, public, load_hide(hide_file), load_redact(redact_file), stats, reviewers), "generated": generated()}
     hidden = load_hide_reasons(hide_file)
     people = load_people(PEOPLE_PATH)[0]
     sens_attach(out, people)                        # 敏感度 1–5 on facts and reports (twmemokit/sensitivity.py)
@@ -508,8 +516,31 @@ def data_signature(fc_dir: Path, events_dir: Path) -> tuple:
         for f in Path(d).glob("*.json"):
             n += 1; newest = max(newest, f.stat().st_mtime)
         return n, newest
-    files = (FACTS_FILE, PEOPLE_PATH, SOURCES_FILE, HIDE_FILE, REDACT_FILE, ARCHIVE_RESULTS, Path(fc_dir) / "policies.json")
+    files = (FACTS_FILE, FACTS_FILE.parent / HUMAN_CHECKS, PEOPLE_PATH, SOURCES_FILE, HIDE_FILE, REDACT_FILE, ARCHIVE_RESULTS, Path(fc_dir) / "policies.json")
     return (folder(fc_dir), folder(events_dir), tuple(f.stat().st_mtime if f.exists() else 0 for f in files), generated())
+
+
+def text_sha(text: str) -> str:
+    """Short hash of a fact's text: a human check records it, and a rewrite of the fact no longer matches."""
+    return hashlib.sha1((text or "").encode("utf-8")).hexdigest()[:12]
+
+
+def load_human_checks(path: Path) -> dict[str, list[dict]]:
+    """{fact key: [checks]} from human_checks.jsonl; one per reviewer and fact (the latest line wins)."""
+    if not Path(path).exists():
+        return {}
+    latest: dict[tuple[str, str], dict] = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        c = json.loads(line)
+        if c.get("key"):
+            latest[(c["key"], c.get("reviewer") or "")] = c
+    out: dict[str, list[dict]] = {}
+    for (key, _), c in latest.items():
+        out.setdefault(key, []).append(c)
+    return out
 
 
 def generated() -> str:
@@ -572,7 +603,7 @@ def public_key(prefix: str, key: str) -> str:
 
 
 def public_payload(facts: list[dict], public: set[str], hide: set[str] = frozenset(),
-                   redact: list[tuple[re.Pattern, str]] = (), stats: dict | None = None) -> dict:
+                   redact: list[tuple[re.Pattern, str]] = (), stats: dict | None = None, reviewers: bool = False) -> dict:
     """The public page's payload (design spec §2.1a (0), §2.2), rebuilt from a whitelist so nothing new
     leaks by default: no post ids, report or event ids, Threads links (original posts, claim links,
     report post lists) or 未證實說法 list; fact keys become opaque hashes (post-id keys would point back
@@ -627,6 +658,8 @@ def public_payload(facts: list[dict], public: set[str], hide: set[str] = frozens
         g["actor_parties"] = [{**a, "name": clean(a.get("name", ""))} for a in g.get("actor_parties") or []]
         g["key"] = public_key("f", f["key"])
         g["checks"] = public_checks(f.get("reviews") or [])
+        if reviewers:                           # review copy only: who checked it, as pseudonymous ids
+            g["reviewers"] = sorted({w for r in f.get("reviews") or [] if r.get("kind") == "確認" for w in r.get("who") or []})
         g["changes"] = [{"date": x["date"], "note": clean(x["note"])} for x in f.get("changes") or []]
         g["sources"] = [source(x) for x in f.get("sources") or [] if citable(x)]
         g["mentions"] = [mention(m) for m in f.get("mentions") or []]
@@ -738,7 +771,8 @@ def review_summary(items: list[dict]) -> list[dict]:
             row["notes"] = (row["notes"] + [x["note"]])[-3:]
     for row in rows.values():
         if "_who" in row:
-            row["people"] = len(row.pop("_who"))
+            row["who"] = sorted(row.pop("_who"))
+            row["people"] = len(row["who"])
     order = {"初查": 0, "複查": 1, "確認": 2}
     return sorted(rows.values(), key=lambda r: (order.get(r["kind"], 3), r["by"] != "Claude" and not r["by"].startswith("Claude")))
 

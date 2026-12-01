@@ -469,3 +469,28 @@ def test_hand_corrected_event_titles_reach_the_facts_page(tmp_path):
     assert out["v-0001"]["title"] == "某議員回應市長質詢" and out["v-0002"]["title"] == "不動"
     assert events["v-0001"]["title"] == "某議員回嗆市長"          # the loaded events are not changed in place
     assert corrected_titles(events, tmp_path / "missing") == events
+
+
+def test_human_checks_file_counts_people_per_fact_and_resets_on_rewrite(tmp_path):
+    from twmemokit.facts_data import facts_payload, public_payload, text_sha
+    s1 = {"id": "s1", "key": "k1", "text": "特別費全刪", "type": "預算刪凍", "claims": [0], "evidence": [URL]}
+    s2 = {"id": "s2", "key": "k2", "text": "另一則事實", "type": "事件", "claims": [0], "evidence": [URL]}
+    setup(tmp_path, [report("R1", "P1", "法案-0001", [s1, s2])])
+    (tmp_path / "human_checks.jsonl").write_text("\n".join(json.dumps(x, ensure_ascii=False) for x in [
+        {"key": "k1", "reviewer": "r-aaa", "date": "2026-12-01", "text_sha": text_sha("特別費全刪")},
+        {"key": "k1", "reviewer": "r-bbb", "date": "2026-12-02", "text_sha": text_sha("特別費全刪")},
+        {"key": "k1", "reviewer": "r-aaa", "date": "2026-12-03", "text_sha": text_sha("特別費全刪")},   # same person: once
+        {"key": "k2", "reviewer": "r-ccc", "date": "2026-12-01", "text_sha": text_sha("改寫前的文字")},  # an older text
+    ]), encoding="utf-8")
+    out = facts_payload(tmp_path / "fc", tmp_path / "ev", view_paths={"法案": "台灣/中央/立法院/法案"},
+                        facts_file=tmp_path / "facts.json", people_path=tmp_path / "people.yaml",
+                        archive_file=_archive(tmp_path, None))
+    by = {f["key"]: f for f in out["facts"]}
+    human = lambda f: [r for r in f["reviews"] if r["by"] == "人工"]
+    assert human(by["k1"])[0]["people"] == 2 and human(by["k1"])[0]["who"] == ["r-aaa", "r-bbb"]
+    assert human(by["k2"]) == []                                       # the fact was rewritten after the check
+    pub = {f["text"]: f for f in public_payload(out["facts"], set())["facts"]}
+    assert next(r for r in pub["特別費全刪"]["checks"]["rows"] if r["kind"] == "確認")["people"] == 2
+    assert "reviewers" not in pub["特別費全刪"]                           # ids only in a review copy
+    rev = {f["text"]: f for f in public_payload(out["facts"], set(), reviewers=True)["facts"]}
+    assert rev["特別費全刪"]["reviewers"] == ["r-aaa", "r-bbb"] and rev["另一則事實"]["reviewers"] == []

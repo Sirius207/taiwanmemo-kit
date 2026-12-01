@@ -15,6 +15,7 @@
 | `timeline/events/` | `timeline` | 各地區的事件時間軸 | `timeline_build` | 不要；用時間軸頁面的修正功能（寫進 `timeline/手動修正.md`） |
 | `timeline/factchecks/` | `timeline` | 查核報告（一個事件一份 JSON）、政策庫 `policies.json` | `factcheck_cli save`、修改工具 | **不要直接改**：用 `twmemokit/tools/` 的工具，它們會檢查並留下修改紀錄 |
 | `timeline/facts.json` | `timeline` | 共用的事實（同一件事被多份報告提到時的標準寫法） | `twmemokit/tools/stmt.py` 等工具 | 不要直接改 |
+| `timeline/human_checks.jsonl` | `timeline` | 協作者核對單則事實的紀錄，一行一筆：事實 key、化名代號（`reviewer`）、日期、核對當時事實文字的雜湊（`text_sha`）。算進「已經 N 人查核」；事實改寫後雜湊對不上就不算 | 網站自己的匯入工具 | 不用 |
 | `timeline/rewrites/` | `timeline` | 修改前後的紀錄 | 修改工具 | 不用 |
 | `people.yaml` | `people` | 人物與機構名冊：黨籍、職稱、期間（範例 `examples/people.example.yaml`） | 你；`people roster` 會加草稿 | 可以，黨籍職稱要附來源 |
 | `timeline_sources.yaml` | `sources` | 媒體帳號的分級（讓媒體的貼文排在個人貼文前面） | 你 | 可以 |

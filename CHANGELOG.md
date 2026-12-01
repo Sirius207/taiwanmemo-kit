@@ -21,5 +21,6 @@
 - 特定收藏工具專用的輸入（筆記 App、特定 App 的 CSV、筆記軟體的摘要與標籤：`notes_reader`、`csv_source`、`enrich`）移出 kit，也不再需要 `beautifulsoup4`；一般的匯入用 `importers`。
 - kit 只用檔案，不用資料庫：舊的政治分類樹（`politics_index`）、手動分類頁（`/sort/`）、新貼文清單與連結去重（`new_posts`、`dedup`）移出 kit。
 - `docs/architecture.md`：資料流、模組與擴充點的架構圖（Mermaid）。
+- 協作者的核對紀錄 `timeline/human_checks.jsonl`：一則事實一筆，算進「已經 N 人查核」，事實改寫後不再算；`facts_export --review` 的副本另附每則事實的核對者化名代號（`reviewers`），讓協作者找到自己核對過的。
 - `CONTRIBUTING.md`：怎麼回報問題、送 PR，哪些貢獻不收（爬蟲、真實案例、特定網站專屬功能）。
 - 英文 README（`README.en.md`）、`docs/how-it-works.md`、README 的版面示意圖（`docs/images/`，用 `docs/images/render.py` 重新產生）。

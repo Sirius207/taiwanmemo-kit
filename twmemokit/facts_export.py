@@ -102,7 +102,7 @@ def export(out_dir: Path, fc_dir: Path = factcheck.FACTCHECK_DIR, events_dir: Pa
         if issues := lint_payload(payload):
             print(f"text check: {len(issues)} reminder(s) (twmemokit/tools/lint_text.py lists them)")
     else:
-        payload = facts_payload(fc_dir, events_dir, post_text=post_text, mode="public", **kw)
+        payload = facts_payload(fc_dir, events_dir, post_text=post_text, mode="public", reviewers=review, **kw)
     if (issues := lint_payload(payload)) and not allow_lint:
         rows = "\n".join(f"  {where}  [{rule}]  {text[:80]}" for where, rule, text in issues[:30])
         raise TextLintError(f"{len(issues)} reader-facing text issues (find them with twmemokit/tools/lint_text.py):\n{rows}")
