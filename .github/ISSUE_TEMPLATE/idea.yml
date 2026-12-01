@@ -1,0 +1,21 @@
+name: 建議與討論 Idea or discussion
+description: 新功能、匯入器、profile、文件，或查核原則的改進
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解決什麼問題 What problem
+      description: 現在哪裡不方便、不清楚，或對不同立場不一致
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建議怎麼做 Proposal
+      description: 改查核原則的話，請用虛構例子說明
+  - type: textarea
+    id: others
+    attributes:
+      label: 其他使用者也需要嗎？ Would other users need it?
+      description: 只有某個網站會用到的功能，請改用擴充點（twmemokit/ext.py、site.static_overrides）

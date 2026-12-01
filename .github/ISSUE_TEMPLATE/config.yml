@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 台灣備忘錄網站的內容有錯
+    url: https://taiwanmemo.tw
+    about: 網站上的事實有錯，請用每則事實旁的「回報這則事實的錯誤」，不要開在這個 repo。
+  - name: g0v Slack #taiwanmemo-台灣備忘錄
+    url: https://join.g0v.tw
+    about: 想先聊聊、問用法，歡迎到 g0v Slack。

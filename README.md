@@ -154,6 +154,10 @@ uv run python -m twmemokit.facts_export --mode public   # 公開版：exports/my
 - `docs/report-form.md`：錯誤回報表單
 - `.claude/skills/`：給 Claude Code 的 skills（`memo-setup`、`memo-import`、`memo-factcheck`、`memo-export`…），在 Claude Code 裡直接說「開始」「匯入」「查核」「輸出」就會用到
 
+## 參與貢獻
+
+歡迎回報問題、改文件、補測試。怎麼開始、哪些東西不收（爬蟲、真實案例），見 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
+
 ## 改成適合你的設定
 
 - **網站名稱、聯絡方式**：`config.yaml` 的 `site:`。

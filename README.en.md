@@ -154,6 +154,10 @@ This is your data: `.gitignore` already excludes it — never commit it to a pub
 - `docs/report-form.md`: an error-report form
 - `.claude/skills/`: Claude Code skills (`memo-setup`, `memo-import`, `memo-factcheck`, `memo-export` …) — in Claude Code just say 「開始」「匯入」「查核」「輸出」 (start, import, fact-check, export)
 
+## Contributing
+
+Bug reports, docs and tests are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to start and what is not accepted (scrapers, real cases).
+
 ## Making it yours
 
 - **Site name and contact**: `site:` in `config.yaml`.
