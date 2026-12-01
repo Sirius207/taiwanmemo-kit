@@ -1,5 +1,9 @@
 # 查核原則（taiwan_politics profile）
 
+<!-- ai:skip -->
+> 本文件採 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant) 授權（見 `docs/LICENSE`）：可以改作成自己的查核原則，改作後同樣以 CC BY-SA 4.0 釋出。
+<!-- /ai:skip -->
+
 <!-- Taiwan Memo Kit 的查核與寫作原則。例子都是虛構的：人名、政黨（甲乙丙黨）、地點與案情細節都改過。 -->
 
 

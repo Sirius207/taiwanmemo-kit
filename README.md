@@ -180,6 +180,7 @@ uv run pytest -q
 
 
 - 程式：MIT（`LICENSE`）
-- 文件與查核原則（`docs/`、`twmemokit/profiles/*/principles.md`）：CC BY-NC 4.0（`docs/LICENSE`）
+- 文件與查核原則（`docs/`、`twmemokit/profiles/*/principles.md`）：CC BY-SA 4.0（`docs/LICENSE`），和 Cofacts 的查核內容相同
+- 用 kit 整理出來的報告與事實是你自己的內容，不受上面兩份授權限制，用什麼授權發布由你決定
 
 這個工具從[台灣備忘錄](https://taiwanmemo.tw)的整理流程抽出來。

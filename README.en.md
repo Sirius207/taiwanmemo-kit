@@ -179,6 +179,7 @@ uv run pytest -q
 Provided "as is", with no guarantee of correctness. **AI-generated content can be wrong; you are responsible for what you publish or share.**
 
 - Code: MIT (`LICENSE`)
-- Documentation and principles (`docs/`, `twmemokit/profiles/*/principles.md`): CC BY-NC 4.0 (`docs/LICENSE`)
+- Documentation and principles (`docs/`, `twmemokit/profiles/*/principles.md`): CC BY-SA 4.0 (`docs/LICENSE`), as Cofacts uses for its fact-checks
+- The reports and facts you produce with the kit are yours; neither license covers them, and you choose how to publish them
 
 Extracted from the workflow of [台灣備忘錄 (Taiwan Memo)](https://taiwanmemo.tw).

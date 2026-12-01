@@ -10,3 +10,7 @@ What makes the kit fit Taiwan's public affairs. To adapt it, copy this folder, e
 | `lint.yaml` | `twmemokit/facts_lint.py`, `sensitivity.py` | the election date (poll blackout, 選罷法 §53), place names, D-tier outlet names, outlet names and aliases |
 | `taxonomy.yaml` | `twmemokit/taxonomy.py`, `classify.py` | regions (中央, 全國, 縣市, 兩岸, 中國, 國際), their sub-topics, and aliases that map older category names onto them |
 | `principles.md` | `factcheck_cli rules`, API-mode fact-checks | the fact-check and writing rules (used when the data folder has no principles file of its own) |
+
+## 授權
+
+`principles.md` 採 CC BY-SA 4.0（見 `docs/LICENSE`）；其餘檔案（`lint.yaml`、`sources.yaml`、`taxonomy.yaml`、`terms.yaml`）和程式一樣是 MIT。

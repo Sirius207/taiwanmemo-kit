@@ -3,7 +3,7 @@ name = "taiwanmemo-kit"
 version = "0.1.0"
 description = "Taiwan Memo Kit：把收藏的社群貼文整理成事件時間軸、查核報告與事實帳本的個人工具"
 readme = "README.md"
-license = "MIT"
+license = "MIT AND CC-BY-SA-4.0"
 license-files = ["LICENSE", "docs/LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
