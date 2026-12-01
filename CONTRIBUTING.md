@@ -34,6 +34,8 @@
 
 開 [GitHub Issue](https://github.com/Sirius207/taiwanmemo-kit/issues/new/choose)，選「回報問題」或「建議與討論」，照表單填。**不要貼** `.env`、API key、自己的貼文、報告或事實；要重現問題，可以用 `examples/` 的虛構資料；問題只在你自己的資料上出現的話，貼錯誤訊息和資料的欄位結構就好（內文換成「xxx」），需要看實際資料時再寫信到 contact@taiwanmemo.tw 私下提供。
 
+安全漏洞，或 repo 裡出現不該公開的資訊（金鑰、真實人名、個資），請照 [`SECURITY.md`](SECURITY.md) 私下回報，不要開公開的 Issue。
+
 `taiwanmemo.tw` 網站上的內容有錯，請用網站每則事實旁的「回報這則事實的錯誤」，不要開在這個 repo。
 
 ## 開發環境
@@ -79,6 +81,7 @@ Thanks for helping. Taiwan Memo Kit is at an early stage; bug reports, docs, tes
 - **Read first**: [`README.en.md`](README.en.md), [`docs/architecture.md`](docs/architecture.md), and the fact-check principles in `twmemokit/profiles/taiwan_politics/principles.md` (in Chinese).
 - **Not accepted**: scrapers for social platforms (Threads, Facebook, Instagram…), which their terms of use forbid, so the kit ships none; real cases, names or posts anywhere in code, tests, examples or docs (use invented ones); site-specific features (use the extension points in `twmemokit/ext.py` and `site.static_overrides`).
 - **Issues**: use the issue forms (bug report, idea). Never paste your `.env`, API keys, or your own posts, reports or facts; reproduce with `examples/`, or paste the error and the field structure with the text replaced by "xxx"; email contact@taiwanmemo.tw if the real data is needed.
+- **Security or privacy problems** in the repository: report privately as described in [`SECURITY.md`](SECURITY.md).
 - **Pull requests**: one change per PR; `uv run pytest -q` must pass; add tests for changed behaviour; fetch web pages only through `twmemokit/polite.py`; update `README`, `docs/` and `CHANGELOG.md` when usage changes.
 - **License**: code under MIT, documentation and principles under CC BY-SA 4.0, as the project already is.
 - **Conduct**: follow the [g0v Code of Conduct](https://g0v.tw/coc/en).
