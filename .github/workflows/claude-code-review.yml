@@ -12,6 +12,9 @@ on:
 
 jobs:
   claude-review:
+    # Skip Dependabot (bot PRs get no secrets and the action refuses bot actors) and pull requests from forks
+    # (GitHub withholds secrets from them); review those locally with /code-review.
+    if: github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
     # Optional: Filter by PR author
     # if: |
     #   github.event.pull_request.user.login == 'external-contributor' ||
