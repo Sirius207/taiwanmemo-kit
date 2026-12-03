@@ -798,6 +798,7 @@ def _report(r: dict, claims: list, posts: list[dict], sample: dict | None = None
                         **{k: scrub(c.get(k) or "", public) for k in TRAIL_FIELDS},
                         **({"attack_checked": True} if c.get("attack_checked") else {}),   # facts_lint.attack_beside_true
                         **{k: c[k] for k in ("no_official_record", "judicial_exempt") if c.get(k)},   # §3.5, internal scores
-                        "evidence": [_source(e, e["url"]) | {"role": D_ROLE if tier_for(e["url"], e.get("tier")) == "D" else e.get("role", "")}
+                        "evidence": [_source(e, e["url"]) | {"role": D_ROLE if tier_for(e["url"], e.get("tier")) == "D" and e.get("role") != "被查核對象"
+                                                               else e.get("role", "")}
                                      for e in c.get("evidence") or [] if e.get("url")]}
                        for c in claims]}

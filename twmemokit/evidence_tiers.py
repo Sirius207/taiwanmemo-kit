@@ -56,7 +56,8 @@ def normalize_report(report: dict) -> int:
             if t != e.get("tier"):
                 e["tier"] = t
                 n += 1
-            if t == "D" and e.get("role") != D_ROLE and _match(_host(e.get("url", "")), D_DOMAINS):
+            if (t == "D" and e.get("role") not in (D_ROLE, "被查核對象")   # the source being checked stays so
+                    and _match(_host(e.get("url", "")), D_DOMAINS)):
                 e["role"] = D_ROLE                     # a D outlet is reference, not support or rebuttal
                 n += 1
     return n

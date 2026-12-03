@@ -32,3 +32,14 @@ def test_d_tier_outlets_are_reference_only():
     normalize_report(r)
     a, b = r["claims"][0]["evidence"]
     assert (a["tier"], a["role"]) == ("D", "參考") and (b["tier"], b["role"]) == ("B", "支持")
+
+
+def test_d_tier_source_being_checked_keeps_its_role():
+    """A claim about the D outlet's own page (its deletion log, its broadcast) cites it as 被查核對象: that role stays,
+    so facts_lint.d_only doesn't read it as D-only support."""
+    from twmemokit.facts_lint import d_only
+    r = {"claims": [{"evidence": [{"url": "https://zh.wikipedia.org/wiki/Example", "tier": "D", "role": "被查核對象"}]}]}
+    normalize_report(r)
+    assert r["claims"][0]["evidence"][0]["role"] == "被查核對象"
+    assert not d_only(r["claims"][0]["evidence"])
+    assert not d_only(["https://zh.wikipedia.org/wiki/Example"], "維基百科條目「Example」遭提存廢討論")
