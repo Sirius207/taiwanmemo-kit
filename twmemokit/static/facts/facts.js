@@ -57,7 +57,9 @@ const ITEMS = () => U ? DATA.facts.concat(DATA.unverified || []) : DATA.facts;
 const monthOf = (f) => { const m = String(f.date || f.last || "").match(/^(\d{4})(-\d{2})?/); return m ? m[1] + (m[2] || "") : "日期不明"; };
 const mmdd = (d) => /^\d{4}-\d{2}-\d{2}/.test(d) ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : /^\d{4}-\d{2}$/.test(d) ? `${+d.slice(5, 7)} 月` : d || "";
 const srcName = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
-const haystack = (f) => isU(f) ? [f.claim, f.event_title, f.missing, f.closest_finding].join(" ") : [f.text, ...f.points, ...f.actors, ...f.mentions.flatMap((m) => [m.event_title, ...m.differs.map((d) => d.post), ...m.posts.flatMap((p) => [p.note, ...p.claims])])].join(" ");
+// a point is a plain string, or {date, role, tags: [{label, title}], text} (twmemokit/fact_points.py)
+const pointWords = (p) => typeof p === "string" ? [p] : [p.text, p.role, ...(p.tags || []).map((t) => t.label)];
+const haystack = (f) => isU(f) ? [f.claim, f.event_title, f.missing, f.closest_finding].join(" ") : [f.text, ...f.points.flatMap(pointWords), ...f.actors, ...f.mentions.flatMap((m) => [m.event_title, ...m.differs.map((d) => d.post), ...m.posts.flatMap((p) => [p.note, ...p.claims])])].join(" ");
 // click counts for the public site (functions/hit.js): which facts, reports and filters are opened. Only an
 // opaque key or filter value is sent — no cookie, no id. Fire-and-forget: a failed count never affects the page.
 const hit = (t, k, v) => {
@@ -113,7 +115,11 @@ function init() {
     const c = ev.target.closest("[data-p]"); if (c) { P[c.dataset.p] = c.checked; render(); }
   });
   if (keyFromHash().startsWith("u:")) U = true;          // a shared link to an unverified item turns the list on
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelectorAll(".dd[open],.hmenu[open]").forEach((d) => d.open = false); });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape") return;
+    document.querySelectorAll(".dd[open],.hmenu[open]").forEach((d) => d.open = false);
+    document.querySelectorAll(".ptag.on").forEach((t) => t.classList.remove("on"));
+  });
   LCOL.addEventListener("scroll", spy, { passive: true });
   window.addEventListener("scroll", () => { if (NARROW.matches) spy(); }, { passive: true });
   window.addEventListener("hashchange", () => { const k = keyFromHash(); if (k && k !== SEL) select(k, false); });
@@ -178,6 +184,9 @@ function onClick(e) {
     if (o.dataset.k === "region") for (const t of [...F.topic]) if (!DATA.facts.some((f) => topicsIn(f).includes(t))) F.topic.delete(t);
     return render();
   }
+  const tip = e.target.closest(".ptag[data-tip]");      // touch: a tap shows the tag's title (hover and focus do it in CSS)
+  document.querySelectorAll(".ptag.on").forEach((t) => { if (t !== tip) t.classList.remove("on"); });
+  if (tip) return tip.classList.toggle("on");
   if (e.target.closest(".aclear,#clear")) { Object.values(F).forEach((s) => s.clear()); P.miscite = P.diff = false; $("#q").value = ""; return render(); }
   // one dropdown open at a time: a click outside closes all, opening one closes the others
   const own = e.target.closest(".dd,.hmenu");
@@ -417,6 +426,37 @@ function changesHtml(list) {
     `</ol><a class="muted" href="corrections.html">全站更正紀錄 ›</a></details>`;
 }
 
+// a point's date in the timeline: 9/9 within the fact's year, with the year otherwise
+function pointDate(d, factDate) {
+  const y = String(factDate || "").slice(0, 4);
+  let m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return `<time datetime="${m[0]}">${m[1] === y ? "" : m[1] + "/"}${+m[2]}/${+m[3]}</time>`;
+  if ((m = String(d || "").match(/^(\d{2})-(\d{2})$/))) return `${+m[1]}/${+m[2]}`;
+  if ((m = String(d || "").match(/^(\d{4})-(\d{2})$/))) return `${m[1] === y ? "" : m[1] + " 年 "}${+m[2]} 月`;
+  return esc(d || "");
+}
+
+// points: a numbered list, or — once any point says when and who — a timeline: date | role and actors | text.
+// Each role keeps one colour on the fact (order of first appearance); the colours are a neutral set (--role1…6),
+// never the verdict colours, which belong to posts. A tag's title (職稱, 機構) shows on hover, focus or tap.
+function pointsHtml(f) {
+  const pts = f.points || [];
+  if (!pts.length) return "";
+  if (pts.every((p) => typeof p === "string")) return `<ol class="points">${pts.map((x) => `<li>${hl(x)}</li>`).join("")}</ol>`;
+  const roles = [...new Set(pts.map((p) => typeof p === "string" ? "" : p.role).filter(Boolean))];
+  const rc = (role) => role ? ` r${roles.indexOf(role) % 6 + 1}` : "";
+  const tag = (t, role) => {
+    const tip = t.title || (t.public === false ? "公開版不顯示" : "");
+    return tip ? `<button type="button" class="ptag${rc(role)}${t.public === false ? " priv" : ""}" data-tip="${esc(tip)}" aria-label="${esc(t.label)}：${esc(tip)}">${hl(t.label)}</button>`
+      : `<span class="ptag${rc(role)}">${hl(t.label)}</span>`;
+  };
+  return `<ol class="ptl">${pts.map((p) => typeof p === "string"
+    ? `<li><span class="pd"></span><span class="pw"></span><span class="pt">${hl(p)}</span></li>`
+    : `<li><span class="pd">${pointDate(p.date, f.date)}</span><span class="pw">` +
+      (p.role ? `<span class="prole${rc(p.role)}">${hl(p.role)}</span>` : "") + (p.tags || []).map((t) => tag(t, p.role)).join("") +
+      `</span><span class="pt">${hl(p.text)}</span></li>`).join("")}</ol>`;
+}
+
 // the verified fact: statement, points, sources, people
 function factHtml(f) {
   const party = F.party;
@@ -436,7 +476,7 @@ function factHtml(f) {
     `<span>${esc([f.date, f.place].filter(Boolean).join(" · "))}</span>${draft ? `<span class="ai" title="AI 生成：由 AI 查核撰寫，還沒有人逐則查核">尚未經人工查核</span>` : ""}${DATA.mode === "public" && SITE.card_label ? `<span class="cardlabel">${esc(SITE.card_label)}</span>` : ""}${extHtml("cardBadges", f)}</div>` +
     `<h1 class="stmt">${hl(f.text)}</h1>` +
     extHtml("cardNotes", f) +
-    (f.points.length ? `<ol class="points">${f.points.map((x) => `<li>${hl(x)}</li>`).join("")}</ol>` : "") +
+    pointsHtml(f) +
     (f.unverified ? `<div class="unv">未證實：${esc(f.unverified)}</div>` : "") +
     (f.disputed ? `<div class="disp-note"><span class="disp">說法不一</span>${esc(f.disputed)}</div>` : "") +
     `<div class="meta"><span class="lbl">來源</span>${src || (p ? "" : `<span>法規條文</span>`)}</div>${pol}` +
