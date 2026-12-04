@@ -47,3 +47,12 @@ def test_d_tier_source_being_checked_keeps_its_role():
     assert not d_only([wiki], "中文維基百科「Example」條目被提出刪除")       # about the page itself
     assert d_only([wiki], "某人生於1970年（據維基百科）")                  # citing it is still D-only
     assert d_only([wiki], "據維基百科條目，某人遭刪除職務")
+
+
+def test_a_reposted_wire_story_shows_both_outlets():
+    from twmemokit.evidence_tiers import republished_name
+    from twmemokit.facts_data import _source
+    url = "https://news.cts.com.tw/cna/local/202612/1.html"
+    assert republished_name(url) == "華視（中央社稿）" and republished_name("https://news.cts.com.tw/cts/politics/1.html") == ""
+    assert _source({"publisher": "中央社", "tier": "B"}, url)["publisher"] == "華視（中央社稿）"     # whatever the report wrote
+    assert _source({"publisher": "中央社"}, url)["tier"] == "C"                                    # the tier follows the site

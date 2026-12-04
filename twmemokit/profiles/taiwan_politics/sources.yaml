@@ -144,3 +144,9 @@ china_official:
   - crntt.com
   - chinadaily.com.cn
   - dswxyjy.org.cn
+
+# wire stories reposted on another outlet's site: the link opens that site (and the tier follows it), so the page
+# names both, whatever outlet name a report wrote. `pattern` is a regex on the URL.
+republished:
+  - pattern: '^https?://news\.cts\.com\.tw/cna/'
+    name: 華視（中央社稿）
