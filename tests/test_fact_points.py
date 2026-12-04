@@ -1,0 +1,216 @@
+"""Structured timeline points on facts (twmemokit/fact_points.py): payload, public mode, lint, tools. Invented data."""
+import json
+
+import pytest
+
+from twmemokit.fact_points import payload_point, point_line, point_strings, point_text, split_date
+from twmemokit.facts_data import public_payload, sens_attach
+from twmemokit.facts_lint import lint_fact, warn_fact
+from twmemokit.tools import points as pts_tool
+from twmemokit.tools.report_edit import one
+
+PEOPLE_YAML = """\
+- name: 林文昊
+  kind: 人物
+  aliases: [林議員]
+  affiliations:
+    - {party: 甲黨, role: 市議員, from: 2022-12-25, to: null}
+- name: 青松市教育局
+  kind: 機構
+- name: 陳一般
+  kind: 人物
+  exclude: true
+"""
+
+
+def people(tmp_path):
+    from twmemokit.people import load_people
+    f = tmp_path / "people.yaml"
+    f.write_text(PEOPLE_YAML, encoding="utf-8")
+    return f, *load_people(f)
+
+
+STRUCT = {"date": "09-09", "role": "議員", "actors": ["林議員"], "text": "質詢停課安排"}
+
+
+def test_point_helpers_read_both_forms():
+    assert point_text("09-08 校方公告停課") == "09-08 校方公告停課" and point_text(STRUCT) == "質詢停課安排"
+    assert point_strings(STRUCT) == ["質詢停課安排", "議員", "林議員"]
+    assert point_strings({"role": "校方", "tags": [{"label": "某某國小"}], "text": "說明"}) == ["說明", "校方", "某某國小"]
+    assert point_line(STRUCT) == "09-09 議員（林議員）：質詢停課安排"
+    assert split_date("09-23 校方說明") == ("09-23", "校方說明")
+    assert split_date("2026-09-23：議員質詢") == ("2026-09-23", "議員質詢")
+    assert split_date("9 月 23 日教育局回應") == ("09-23", "教育局回應")
+    assert split_date("3.5 億元預算") == ("", "3.5 億元預算")
+
+
+def test_payload_normalises_string_and_structured_points(tmp_path):
+    _, ppl, alias = people(tmp_path)
+    assert payload_point("舊寫法的要點", ppl, alias, "2026-09-01") == "舊寫法的要點"
+    p = payload_point(STRUCT, ppl, alias, "2026-09-01")
+    assert p == {"date": "09-09", "role": "議員", "text": "質詢停課安排",
+                 "tags": [{"label": "林文昊", "title": "市議員（甲黨）", "public": True}]}      # alias resolved, role on the date
+    org = payload_point({"role": "教育局", "actors": ["青松市教育局"], "text": "回應"}, ppl, alias, "2026")
+    assert org["tags"] == [{"label": "青松市教育局", "title": "機構", "public": True}]
+    private = payload_point({"role": "家長", "actors": ["陳一般", "王路人"], "text": "陳一般說明"}, ppl, alias, "2026")
+    assert [t["public"] for t in private["tags"]] == [False, False]       # excluded entry; not in people.yaml
+
+
+def test_facts_payload_carries_structured_points_and_mixed_facts(tmp_path):
+    from tests.test_facts_data import report, setup
+    canon = {"k1": {"text": "青松市停課爭議", "type": "事件", "date": "2026-09-08", "actors": [],
+                    "points": ["2026-09-08 校方公告停課", STRUCT], "evidence": []}}
+    s = {"id": "s1", "key": "k1", "claims": [0], "evidence": []}
+    out = setup(tmp_path, [report("R1", "P1", "法案-0001", [s])], canon)
+    f = next(x for x in out["facts"] if x["key"] == "k1")
+    assert f["points"][0] == "2026-09-08 校方公告停課"
+    assert f["points"][1]["role"] == "議員" and f["points"][1]["tags"][0]["label"] == "林議員"   # not in the test roster
+
+
+def _public(facts, redact=()):
+    return public_payload(facts, set(), redact=redact)["facts"][0]
+
+
+def test_public_mode_keeps_public_tags_and_drops_private_people(tmp_path):
+    import re
+    _, ppl, alias = people(tmp_path)
+    points = [payload_point(STRUCT, ppl, alias, "2026-09-01"),
+              payload_point({"date": "09-10", "role": "家長", "actors": ["陳一般"], "text": "陳一般向教育局陳情"}, ppl, alias, "2026"),
+              payload_point({"date": "09-11", "role": "教育局", "actors": ["青松市教育局"], "text": "回應王小華的陳情"}, ppl, alias, "2026"),
+              "陳一般之後再次陳情"]
+    f = {"key": "K", "text": "陳一般與林文昊", "actors": ["林文昊", "陳一般"], "actor_parties": [{"name": "陳一般", "party": ""}],
+         "points": points, "mentions": []}
+    g = _public([f], redact=[(re.compile("王小華"), "一名家長")])
+    p0, p1, p2, p3 = g["points"]
+    assert p0["tags"] == [{"label": "林文昊", "title": "市議員（甲黨）"}]          # public figure kept, no `public` flag
+    assert p1["tags"] == [] and p1["role"] == "家長" and p1["text"] == "家長向教育局陳情"   # private: tag dropped, name -> role
+    assert p2["tags"] == [{"label": "青松市教育局", "title": "機構"}] and p2["text"] == "回應一名家長的陳情"   # redact list
+    assert p3 == "〇〇〇之後再次陳情" and g["text"] == "〇〇〇與林文昊"
+    assert g["actors"] == ["林文昊"] and g["actor_parties"] == []
+    assert "陳一般" not in json.dumps(g, ensure_ascii=False)
+
+
+def test_public_mode_shows_no_tags_on_points_built_elsewhere():
+    g = _public([{"key": "K", "text": "t", "points": [{"role": "校方", "actors": ["某人"], "text": "說明"}], "mentions": []}])
+    assert g["points"] == [{"date": "", "role": "校方", "tags": [], "text": "說明"}]
+
+
+def test_lint_reads_structured_points():
+    f = {"text": "某事", "points": ["一般要點", {"role": "陸配團體", "actors": [], "text": "見先前報告"}]}
+    fields = {w for w, _, _ in lint_fact(f)}
+    assert "points[1].role" in fields                                 # 陸配 -> 中配 (terminology)
+    assert all(isinstance(t, str) for _, _, t in warn_fact(f))
+
+
+def test_sensitivity_and_search_texts_include_role_and_actors():
+    f = {"text": "t", "actors": [], "sources": [], "mentions": [],
+         "points": [{"date": "", "role": "家長", "tags": [{"label": "林文昊", "title": ""}], "text": "起訴"}]}
+    sens_attach([f], {})
+    assert f["sens"]                                               # ran over the structured point without error
+
+
+def test_report_edit_fact_point_keeps_the_structure():
+    canon = {"k": {"text": "t", "points": ["其他", dict(STRUCT)]}}
+    before, after, note, correction = one({"claims": []}, canon, {"op": "fact_point", "key": "k", "old": "質詢", "new": "書面質詢",
+                                                                  "why": "更正形式", "wording": True}, "2026-10-28T00:00:00")
+    assert canon["k"]["points"][1] == {**STRUCT, "text": "書面質詢停課安排"} and not correction
+    assert before == STRUCT and after["date"] == "09-09"
+
+
+@pytest.fixture
+def ledger(tmp_path):
+    f, _, _ = people(tmp_path)
+    canon = tmp_path / "facts.json"
+    canon.write_text(json.dumps({"k": {"text": "停課爭議", "date": "2026-09-08", "points": [
+        "09-08 校方公告停課 3 天", "09-09 議員林文昊質詢；09-10 教育局回應將檢討 2 項規定"]}}, ensure_ascii=False), encoding="utf-8")
+
+    def run(edits):
+        e = tmp_path / "edits.json"
+        e.write_text(json.dumps(edits, ensure_ascii=False), encoding="utf-8")
+        done, refused = pts_tool.apply(e, canon, f, tmp_path / "points.jsonl", tmp_path / ".lock")
+        return done, refused, json.loads(canon.read_text(encoding="utf-8"))["k"]
+    return run, tmp_path
+
+
+def test_points_apply_converts_a_point_as_format_only(ledger):
+    run, tmp = ledger
+    done, refused, f = run([{"key": "k", "i": 0, "date": "09-08", "role": "校方", "actors": [], "text": "校方公告停課 3 天", "why": "時序"}])
+    assert (done, refused) == (1, 0)
+    assert f["points"][0] == {"date": "09-08", "role": "校方", "actors": [], "text": "校方公告停課 3 天"}
+    assert "只改格式" in f["revisions"][-1]["note"] and "更正" not in f["revisions"][-1]["note"]
+    log = json.loads((tmp / "points.jsonl").read_text(encoding="utf-8"))
+    assert log["before"] == "09-08 校方公告停課 3 天" and log["after"][0]["role"] == "校方"
+
+
+def test_points_apply_refuses_dropped_numbers_unknown_actors_and_empty_role(ledger):
+    run, _ = ledger
+    assert run([{"key": "k", "i": 0, "date": "09-08", "role": "校方", "actors": [], "text": "校方公告停課", "why": "w"}])[:2] == (0, 1)
+    assert run([{"key": "k", "i": 0, "date": "09-08", "role": "校方", "actors": ["某某國小"], "text": "公告停課 3 天", "why": "w"}])[:2] == (0, 1)
+    assert run([{"key": "k", "i": 0, "date": "09-08", "role": "", "actors": [], "text": "公告停課 3 天", "why": "w"}])[:2] == (0, 1)
+    assert run([{"key": "k", "i": 5, "date": "", "role": "校方", "actors": [], "text": "x", "why": "w"}])[:2] == (0, 1)
+    *_, f = run([])
+    assert f["points"][0] == "09-08 校方公告停課 3 天" and "revisions" not in f      # nothing written
+
+
+def test_points_apply_splits_one_point_into_several(ledger):
+    run, _ = ledger
+    split = [{"date": "09-09", "role": "議員", "actors": ["林議員"], "text": "議員林文昊質詢"},
+             {"date": "09-10", "role": "教育局", "actors": ["青松市教育局"], "text": "教育局回應將檢討 2 項規定"}]
+    done, refused, f = run([{"key": "k", "i": 1, "split": split, "why": "拆成時序"}])
+    assert (done, refused) == (1, 0) and len(f["points"]) == 3 and f["points"][2]["role"] == "教育局"
+    assert "只改格式" in f["revisions"][-1]["note"]
+
+
+def test_points_apply_refuses_a_split_that_drops_a_number(ledger):
+    run, _ = ledger
+    bad = [{"date": "09-09", "role": "議員", "actors": ["林議員"], "text": "議員林文昊質詢"},
+           {"date": "09-10", "role": "教育局", "actors": [], "text": "教育局回應將檢討規定"}]      # the 2 is gone
+    assert run([{"key": "k", "i": 1, "split": bad, "why": "w"}])[:2] == (0, 1)
+
+
+def test_points_apply_marks_a_rewrite_as_a_correction(ledger):
+    run, _ = ledger
+    *_, f = run([{"key": "k", "i": 0, "date": "09-08", "role": "校方", "actors": [], "text": "校方宣布全校停課 3 天", "why": "依公告"}])
+    assert f["revisions"][-1]["note"].startswith("更正事實")
+
+
+def test_points_show_suggests_a_date_split(ledger, monkeypatch):
+    _, tmp = ledger
+    out = pts_tool.show("k", tmp / "facts.json")
+    assert "[0] 09-08 校方公告停課 3 天" in out and '"date": "09-08"' in out and '"text": "校方公告停課 3 天"' in out
+
+
+def _page_functions() -> str:
+    """The point helpers of facts.js (and what they call), cut out so node can run them without a page."""
+    import re
+    from twmemokit.web import FACTS_DIR
+    js = (FACTS_DIR / "facts.js").read_text(encoding="utf-8")
+    parts = [re.search(rf"^const {n} = .*?;$", js, re.M | re.S)[0] for n in ("esc", "pointWords")]
+    parts.append(re.search(r"^const hl = \(s\) => \{.*?^\};$", js, re.M | re.S)[0])
+    parts += [re.search(rf"^function {n}\(.*?^\}}$", js, re.M | re.S)[0] for n in ("pointDate", "pointsHtml")]
+    return "let Q = '';\n" + "\n".join(parts)
+
+
+def _node(script: str) -> str:
+    import shutil
+    import subprocess
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    return subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout
+
+
+def test_page_search_words_and_timeline_markup():
+    pts = [STRUCT | {"tags": [{"label": "林文昊", "title": "市議員（甲黨）"}]},
+           {"date": "2026-09-10", "role": "教育局", "tags": [{"label": "青松市教育局", "title": "機構"}], "text": "回應"},
+           {"date": "", "role": "議員", "tags": [], "text": "再次質詢"}, "舊寫法"]
+    out = json.loads(_node(_page_functions() + f"""
+const pts = {json.dumps(pts, ensure_ascii=False)};
+console.log(JSON.stringify({{words: pts.flatMap(pointWords), plain: pointsHtml({{points: ["a", "b"], date: "2026-09-08"}}),
+  html: pointsHtml({{points: pts, date: "2026-09-08"}})}}));"""))
+    assert {"議員", "林文昊", "教育局", "青松市教育局", "回應", "舊寫法"} <= set(out["words"])
+    assert out["plain"] == '<ol class="points"><li>a</li><li>b</li></ol>'          # string-only facts render as before
+    h = out["html"]
+    assert h.startswith('<ol class="ptl">') and h.count("<li>") == 4
+    assert 'class="prole r1">議員' in h and 'class="prole r2">教育局' in h and h.count(" r1") == 3   # same role, same colour
+    assert 'data-tip="市議員（甲黨）" aria-label="林文昊：市議員（甲黨）"' in h and ">9/9<" in h and ">9/10</time>" in h
+    assert '<li><span class="pd"></span><span class="pw"></span><span class="pt">舊寫法</span></li>' in h
