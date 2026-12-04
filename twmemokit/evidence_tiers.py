@@ -12,6 +12,8 @@ _S = profile.data("sources")
 A_DOMAINS, B_DOMAINS, C_DOMAINS, D_DOMAINS = (set(_S.get(k) or ()) for k in ("a", "b", "c", "d"))
 CHINA_OFFICIAL = set(_S.get("china_official") or ())
 GOV = re.compile(_S.get("gov_pattern") or r"\.gov$")
+# wire stories reposted on another outlet's site (profile `republished`): [(URL regex, name to show)]
+REPUBLISHED = [(re.compile(x["pattern"]), x["name"]) for x in _S.get("republished") or [] if x.get("pattern") and x.get("name")]
 D_ROLE = "參考"
 
 
@@ -24,6 +26,11 @@ def _host(url: str) -> str:
 
 def _match(host: str, domains: set[str]) -> bool:
     return any(host == d or host.endswith("." + d) for d in domains)
+
+
+def republished_name(url: str) -> str:
+    """The name to show for a wire story reposted on another outlet's site (「華視（中央社稿）」), or ""."""
+    return next((name for pat, name in REPUBLISHED if pat.search(url or "")), "")
 
 
 def tier_for(url: str, current: str | None = None) -> str | None:

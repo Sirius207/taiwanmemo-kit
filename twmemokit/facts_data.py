@@ -20,7 +20,7 @@ from twmemokit.factcheck import VERDICT_COLORS
 from twmemokit.topics import INFO_REGION, INFO_TOPIC, normalize as norm_topic
 from twmemokit.facts_lint import placeholder
 from twmemokit.timeline_sources import load_tiers
-from twmemokit.evidence_tiers import D_ROLE, tier_for
+from twmemokit.evidence_tiers import D_ROLE, republished_name, tier_for
 from twmemokit.sensitivity import CATS as SENS_CATS, FIRM as SENS_FIRM, judicial_text, official_record, score as sens_score
 
 ROOT = paths.ROOT
@@ -85,7 +85,7 @@ def _archive_map(path: Path) -> dict[str, str]:
 
 def _source(e: dict | None, url: str) -> dict:
     e = e or {}
-    return {"url": url, "title": e.get("title") or url, "publisher": e.get("publisher") or "",
+    return {"url": url, "title": e.get("title") or url, "publisher": republished_name(url) or e.get("publisher") or "",
             "tier": tier_for(url, e.get("tier")), "date": e.get("date") or "",
             "archive_url": e.get("archive_url") or ""}            # Internet Archive copy, if the source was archived
 
