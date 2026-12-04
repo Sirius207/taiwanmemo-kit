@@ -51,8 +51,10 @@ def test_payload_normalises_string_and_structured_points(tmp_path):
     assert p == {"date": "09-09", "role": "議員", "text": "質詢停課安排",
                  "tags": [{"label": "林文昊", "title": "市議員（甲黨）", "public": True}], "side": "", "marks": [], "src": []}   # alias resolved
     # side and marks pass through; a mark the text doesn't contain is dropped
-    sm = payload_point(STRUCT | {"side": "民間", "marks": ["停課", "不在文中"]}, ppl, alias, "2026")
-    assert sm["side"] == "民間" and sm["marks"] == ["停課"]
+    sm = payload_point(STRUCT | {"side": "質疑方", "marks": ["停課", "不在文中"]}, ppl, alias, "2026")
+    assert sm["side"] == "質疑方" and sm["marks"] == ["停課"]
+    assert payload_point(STRUCT | {"side": "民間"}, ppl, alias, "2026")["side"] == "質疑方"         # the older name
+    assert payload_point(STRUCT | {"side": "家長"}, ppl, alias, "2026")["side"] == ""
     org = payload_point({"role": "教育局", "actors": ["青松市教育局"], "text": "回應"}, ppl, alias, "2026")
     assert org["tags"] == [{"label": "青松市教育局", "title": "機構", "public": True}]
     private = payload_point({"role": "家長", "actors": ["陳一般", "王路人"], "text": "陳一般說明"}, ppl, alias, "2026")
@@ -206,10 +208,10 @@ def _node(script: str) -> str:
 
 
 def test_page_search_words_and_timeline_markup():
-    pts = [STRUCT | {"tags": [{"label": "林文昊", "title": "市議員（甲黨）"}], "side": "民間", "marks": ["停課"],
+    pts = [STRUCT | {"tags": [{"label": "林文昊", "title": "市議員（甲黨）"}], "side": "質疑方", "marks": ["停課"],
                      "src": ["https://news.example/1", "https://gone.example/2"]},
-           {"date": "2026-09-10", "role": "教育局", "tags": [{"label": "青松市教育局", "title": "機構"}], "text": "回應", "side": "官方"},
-           "舊寫法", {"date": "2026-09-10", "role": "議員", "tags": [], "text": "再次質詢", "side": "民間"}]
+           {"date": "2026-09-10", "role": "教育局", "tags": [{"label": "青松市教育局", "title": "機構"}], "text": "回應", "side": "支持方"},
+           "舊寫法", {"date": "2026-09-10", "role": "議員", "tags": [], "text": "再次質詢", "side": "質疑方"}]
     out = json.loads(_node(_page_functions() + f"""
 const pts = {json.dumps(pts, ensure_ascii=False)};
 console.log(JSON.stringify({{words: pts.flatMap(pointWords), plain: pointsHtml({{points: ["a", "b"], date: "2026-09-08"}}),
@@ -221,8 +223,8 @@ console.log(JSON.stringify({{words: pts.flatMap(pointWords), plain: pointsHtml({
     # a point's sources sit under it with their 存檔 link; a URL that is not one of the fact's sources is left out
     assert '<div class="psrc"><span class="srcw"><a href="https://news.example/1"' in h and '>青松日報</a><a class="arch" href="https://web.archive.org/x"' in h
     assert "gone.example" not in h and h.count('class="psrc"') == 1
-    # 官方 cards left, 民間 cards indented; the legend says which is which (greyscale, no role colours)
-    assert h.startswith('<div class="plegend"><span><i></i>官方（靠左）</span><span class="civ"><i></i>民間（靠右）</span></div><ol class="ptl">') and h.count('<li class="civ">') == 2
+    # 支持方 cards left, 質疑方 cards indented; the legend says which is which (greyscale, no role colours)
+    assert h.startswith('<div class="plegend"><span><i></i>支持方（靠左）</span><span class="civ"><i></i>質疑方（靠右）</span></div><ol class="ptl">') and h.count('<li class="civ">') == 2
     assert " r1" not in h and "ro1" not in h
     # the card's first line says who (name and title; an organisation shows no 「機構」), the second the text, marks highlighted
     assert '<span class="pwho">林文昊<span class="ptitle">市議員（甲黨）</span></span>' in h and "機構" not in h
@@ -242,3 +244,75 @@ def test_a_source_known_only_by_its_url_takes_the_outlet_name_the_reports_use(tm
     out = setup(tmp_path, [report("R1", "P1", "法案-0001", [s])], canon)
     f = next(x for x in out["facts"] if x["key"] == "k1")
     assert next(x for x in f["sources"] if x["url"] == other)["publisher"] == "中央社"
+
+
+def test_points_apply_converts_a_report_statement(ledger, monkeypatch):
+    from twmemokit.tools import edit_cap
+    _, tmp = ledger
+    monkeypatch.setattr(edit_cap, "APPROVALS", tmp / "approvals.jsonl")
+    fc = tmp / "fc"
+    fc.mkdir()
+    (fc / "R1.json").write_text(json.dumps({"report_id": "R1", "checked_by": "human-confirmed", "statements": [
+        {"id": "s1", "text": "停課爭議", "points": ["09-08 校方公告停課 3 天"], "evidence": []}]}, ensure_ascii=False), encoding="utf-8")
+    e = tmp / "edits.json"
+    e.write_text(json.dumps([{"key": "R1#s1", "i": 0, "date": "09-08", "role": "校方", "actors": [], "text": "校方公告停課 3 天",
+                              "src": ["https://news.example/1"], "add_evidence": ["https://news.example/1"], "why": "時序"}],
+                            ensure_ascii=False), encoding="utf-8")
+    assert pts_tool.apply(e, tmp / "facts.json", tmp / "people.yaml", tmp / "points.jsonl", tmp / ".lock", fc) == (1, 0)
+    r = json.loads((fc / "R1.json").read_text(encoding="utf-8"))
+    s = r["statements"][0]
+    assert s["points"][0]["role"] == "校方" and s["evidence"] == ["https://news.example/1"]
+    assert r["revisions"][-1]["change"].startswith("s1：補來源") and r["checked_by"] == "human-confirmed"   # a source added: check kept
+    assert "R1#s1" in pts_tool.show("R1#s1", tmp / "facts.json", fc) and "(structured)" in pts_tool.show("R1#s1", tmp / "facts.json", fc)
+
+
+def test_a_month_only_date_moved_out_is_format_only(ledger):
+    import json as _j
+    run, tmp = ledger
+    canon = tmp / "facts.json"
+    c = _j.loads(canon.read_text(encoding="utf-8"))
+    c["k"]["points"][0] = "2025-12 校方公告停課 3 天"
+    canon.write_text(_j.dumps(c, ensure_ascii=False), encoding="utf-8")
+    *_, f = run([{"key": "k", "i": 0, "date": "2025-12", "role": "校方", "actors": [], "text": "校方公告停課 3 天", "why": "時序"}])
+    assert f["revisions"][-1]["note"].startswith("寫法")
+
+
+def test_points_apply_corrects_a_wrong_date_only_with_date_fix(ledger):
+    run, _ = ledger
+    run([{"key": "k", "i": 0, "date": "2025-09-08", "role": "校方", "actors": [], "text": "校方公告停課 3 天", "why": "時序"}])
+    entry = {"key": "k", "i": 0, "date": "2026-09-08", "role": "校方", "actors": [], "text": "校方公告停課 3 天", "why": "依公告日期"}
+    assert run([entry])[:2] == (0, 1)                                   # the old year would vanish
+    *_, f = run([entry | {"date_fix": True}])
+    assert f["points"][0]["date"] == "2026-09-08" and f["revisions"][-1]["note"].startswith("更正事實")
+
+
+def test_points_tool_sets_which_side_points_are_on(ledger):
+    run, _ = ledger
+    run([{"key": "k", "i": 1, "why": "時序", "split": [
+        {"date": "09-09", "role": "議員", "actors": ["林文昊"], "text": "議員林文昊質詢", "side": "民間"}]}])   # refused: old name
+    run([{"key": "k", "i": 1, "why": "時序", "split": [
+        {"date": "09-09", "role": "議員", "actors": ["林文昊"], "text": "議員林文昊質詢", "side": "質疑方"},
+        {"date": "09-10", "role": "教育局", "actors": ["青松市教育局"], "text": "教育局回應將檢討 2 項規定"}]},
+         {"key": "k", "i": 0, "date": "09-08", "role": "校方", "actors": [], "text": "校方公告停課 3 天"}])
+    assert run([{"key": "k", "set_sides": {"0": "家長"}}])[:2] == (0, 1)                   # not one of the two sides
+    assert run([{"key": "k", "set_sides": {"1": "質疑方"}}])[:2] == (0, 1)                 # nothing changes
+    done, refused, f = run([{"key": "k", "set_sides": {"0": "支持方", "1": "質疑方", "2": ""}, "why": "校方與議員"}])
+    assert (done, refused) == (1, 0) and [p.get("side") for p in f["points"]] == ["支持方", "質疑方", None]
+    assert f["revisions"][-1]["note"] == "寫法：時間軸標明支持方與質疑方（校方與議員，只改格式）"
+    assert [p["text"] for p in f["points"]] == ["校方公告停課 3 天", "議員林文昊質詢", "教育局回應將檢討 2 項規定"]
+
+
+def test_page_orders_points_by_date_and_gives_another_year_its_own_line():
+    pts = [{"date": "09-30", "role": "市府", "tags": [], "text": "丙", "side": "支持方"},
+           {"date": "09-26", "role": "議員", "tags": [], "text": "乙", "side": "質疑方"},
+           {"date": "", "role": "背景", "tags": [], "text": "丁"},
+           {"date": "2025-12", "role": "法院", "tags": [], "text": "甲", "side": ""}]
+    page = lambda p: json.loads(_node(_page_functions() + f"""
+console.log(JSON.stringify(pointsHtml({{points: {json.dumps(p, ensure_ascii=False)}, date: "2026-09-08"}})));"""))
+    h = page(pts)
+    assert [h.index(f">{t}</div>") for t in "甲乙丙丁"] == sorted(h.index(f">{t}</div>") for t in "甲乙丙丁")   # date order, undated last
+    assert "支持方（靠左）" in h and "質疑方（靠右）" in h and '<span class="nside"><i></i>其他</span>' in h
+    assert h.count('<li class="civ">') == 1 and h.count('<li class="nside">') == 2      # the court and the background point
+    assert '<span class="py">2025</span><span class="ys"> 年 </span>12 月' in h
+    one = page([pts[0], pts[2]])                                       # one side alone: no legend, no side classes
+    assert "plegend" not in one and "nside" not in one
