@@ -46,7 +46,7 @@
 git clone https://github.com/Sirius207/taiwanmemo-kit.git
 cd taiwanmemo-kit
 uv sync          # 含 dev 依賴（pytest、ruff、pre-commit）
-uv run pre-commit install   # 每次 commit 前自動檢查
+uv run pre-commit install   # 每次 commit 前自動檢查檔案與 commit 訊息
 uv run pytest -q
 ```
 
@@ -57,7 +57,7 @@ commit 前的檢查（`.pre-commit-config.yaml`）：ruff（只查會出錯的�
 送出 PR 時會帶出檢查清單（`.github/pull_request_template.md`），重點如下：
 
 - **一個 PR 做一件事**，說明改了什麼、為什麼。
-- **Commit 與 PR 標題用 [Conventional Commits](https://www.conventionalcommits.org/)**：`feat: …`、`fix(export): …`、`docs: …`，類型與例子見 [`CLAUDE.md`](CLAUDE.md)「Commit 訊息」。不用每個 commit 都完美，合併時會整理標題。
+- **Commit 與 PR 標題用 [Conventional Commits](https://www.conventionalcommits.org/)**：`feat: …`、`fix(export): …`、`docs: …`，類型與例子見 [`CLAUDE.md`](CLAUDE.md)「Commit 訊息」。本機的 commit-msg hook 與 CI 都會檢查 commit 與 PR 標題。
 - **跑測試**：`uv run pytest -q` 要全過。改了行為就補測試。
 - **測試與範例只用虛構資料**：人名、帳號、事件、案號、日期都編造，連結用 `example.com` 這類示範網域。
 - **抓網頁經 `twmemokit/polite.py`**：先看 robots.txt，同一個網站一次一個請求、至少間隔 3 秒，用誠實的 User-Agent；被擋（403、429）就停，不繞過 CAPTCHA 或 Cloudflare 驗證。

@@ -1,6 +1,8 @@
 # Checks before each commit. Once per clone:  uv run pre-commit install
 # Run on everything:                           uv run pre-commit run --all-files
 # CI runs the same checks (.github/workflows/test.yml), so a commit without them still gets checked.
+# `install` sets up both hooks below: the file checks (pre-commit) and the message check (commit-msg).
+default_install_hook_types: [pre-commit, commit-msg]
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
@@ -26,3 +28,11 @@ repos:
         entry: "user data must not be committed; move it to your data folder (see .gitignore)"
         language: fail
         files: '^(posts\.jsonl|classes\.jsonl|config\.yaml|people\.yaml)$|(^|/)\.env$|^(timeline|exports|llm_tasks|logs|my-memo)/'
+
+  # Conventional Commits (CLAUDE.md「Commit 訊息」): 類型(範圍): 說明
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: [feat, fix, docs, test, ci, refactor, chore]

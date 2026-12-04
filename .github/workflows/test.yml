@@ -34,3 +34,31 @@ jobs:
           python-version: "3.13"
       - run: uv sync --locked
       - run: uv run pre-commit run --all-files --show-diff-on-failure
+
+  commit-messages:                # Conventional Commits (CLAUDE.md「Commit 訊息」); the local commit-msg hook does the same
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check commit subjects (and the PR title)
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          re='^(feat|fix|docs|test|ci|refactor|chore)(\([a-z0-9_./-]+\))?!?: .+'
+          if [ "$EVENT" = pull_request ]; then
+            range="$BASE..$HEAD"
+            echo "$TITLE" | grep -Eq "$re" || { echo "PR title is not a Conventional Commit: $TITLE"; exit 1; }
+          elif [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
+            range="$AFTER~1..$AFTER"
+          else
+            range="$BEFORE..$AFTER"
+          fi
+          bad=$(git log --no-merges --format='%h %s' "$range" | grep -Ev "^[0-9a-f]+ $re" || true)
+          if [ -n "$bad" ]; then echo "Not Conventional Commits:"; echo "$bad"; exit 1; fi
