@@ -71,7 +71,7 @@ uv run pytest -q
 | 分類 | `uv run python -m twmemokit.classify --llm claude-code` |
 | 時間軸 | `uv run python -m twmemokit.timeline_build --llm claude-code` |
 | 查核 | `uv run python -m twmemokit.factcheck_cli pending|rules|prepare|save …` |
-| 寫事實 | `twmemokit/tools/stmt.py`（說明在檔案開頭）；找既有事實用 `twmemokit.tools.findst` |
+| 寫事實 | `twmemokit/tools/stmt.py`（說明在檔案開頭）；找既有事實用 `twmemokit.tools.findst`；要點改成時間軸用 `twmemokit.tools.points` |
 | 檢查 | `twmemokit.tools.lint_text`、`twmemokit.tools.privacy_lint` |
 | 本機頁面 | `uv run python -m twmemokit.web --port 5001` |
 | 輸出 | `uv run python -m twmemokit.facts_export [--mode public]` |
