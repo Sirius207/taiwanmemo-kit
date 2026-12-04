@@ -60,5 +60,5 @@ jobs:
           else
             range="$BEFORE..$AFTER"
           fi
-          bad=$(git log --no-merges --format='%h %s' "$range" | grep -Ev "^[0-9a-f]+ $re" || true)
+          bad=$(git log --no-merges --format='%h %s' "$range" | grep -Ev "^[0-9a-f]+ ${re#^}" || true)
           if [ -n "$bad" ]; then echo "Not Conventional Commits:"; echo "$bad"; exit 1; fi
