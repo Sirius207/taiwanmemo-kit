@@ -155,8 +155,8 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
             if "verdict_tag" in r:                   # the report's overall verdict follows its summary label
                 r["verdict_tag"] = b.group(1)
                 if "color" in r:
-                    from twmemokit.facts_data import VERDICT_TAGS
-                    r["color"] = VERDICT_TAGS.get(b.group(1), r["color"])
+                    from twmemokit.factcheck import VERDICT_COLORS
+                    r["color"] = VERDICT_COLORS.get(b.group(1), r["color"])
             return before, r["summary"], f"改判：{a.group(1)} → {b.group(1)}（{why}）", True
         return before, r["summary"], f"寫法：{why}（只改用字）" if e.get("wording") else f"更正摘要（{why}）", not e.get("wording")
     if op == "fact_text":

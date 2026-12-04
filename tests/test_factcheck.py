@@ -130,6 +130,12 @@ def test_old_single_post_reports_still_load(tmp_path):
     assert fc.summaries(tmp_path)["OLD"]["report_id"] == "OLD"
 
 
+def test_summary_colour_follows_the_verdict_not_a_stale_stored_one(tmp_path):
+    (tmp_path / "R.json").write_text(json.dumps({"report_id": "R", "post_ids": ["P"], "verdict_tag": "正確",
+                                                 "color": "gray", "checked_at": "2026-10-01T10:00+08:00"}))
+    assert fc.summaries(tmp_path)["P"]["color"] == "green"     # re-judged from 無法確認; the old colour was kept
+
+
 def test_latest_report_wins_for_a_post(tmp_path):
     fc.run_check([POST], client=FakeClient(text_msg(REPLY)), root=tmp_path)
     r = fc.run_check([POST, P2], client=FakeClient(text_msg({**REPLY, "verdict_tag": "錯誤"})),

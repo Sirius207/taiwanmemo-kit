@@ -494,3 +494,12 @@ def test_human_checks_file_counts_people_per_fact_and_resets_on_rewrite(tmp_path
     assert "reviewers" not in pub["特別費全刪"]                           # ids only in a review copy
     rev = {f["text"]: f for f in public_payload(out["facts"], set(), reviewers=True)["facts"]}
     assert rev["特別費全刪"]["reviewers"] == ["r-aaa", "r-bbb"] and rev["另一則事實"]["reviewers"] == []
+
+
+def test_a_post_judged_correct_is_coloured_as_true(tmp_path):
+    s = {"id": "s1", "text": "x", "type": "事件", "claims": [0], "evidence": [URL]}
+    r = report("R1", "P1", "法案-0001", [s], verdict="正確")
+    r["claims"][0]["verdict"] = "正確"
+    m = setup(tmp_path, [r])["facts"][0]["mentions"][0]
+    assert m["posts"][0]["color"] == "green"                     # not the grey 無法判定／意見 bucket
+    assert m["report"]["color"] == "green" and m["report"]["claims"][0]["color"] == "green"

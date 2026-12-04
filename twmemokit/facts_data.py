@@ -16,7 +16,7 @@ from twmemokit import paths, settings, taxonomy
 from twmemokit.people import PEOPLE_PATH, load_people, party_at
 from twmemokit.timeline_data import _events, load_view_paths
 from twmemokit.timeline_corrections import load_corrections
-from twmemokit.factcheck import VERDICT_TAGS
+from twmemokit.factcheck import VERDICT_COLORS
 from twmemokit.topics import INFO_REGION, INFO_TOPIC, normalize as norm_topic
 from twmemokit.facts_lint import placeholder
 from twmemokit.timeline_sources import load_tiers
@@ -333,7 +333,7 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
         pk = public_key("f", f["key"])          # takedown.py writes the public key (the one readers report)
         if f["key"] in hidden or pk in hidden:
             f["public_hidden"] = hidden.get(f["key"]) or hidden.get(pk) or "公開版隱藏"
-    return {"facts": out, "unverified": unverified, "verdict_colors": VERDICT_TAGS, "mode": mode, "stats": stats,
+    return {"facts": out, "unverified": unverified, "verdict_colors": VERDICT_COLORS, "mode": mode, "stats": stats,
             "sens_cats": [{"k": k, "label": lbl, "level": lv, "desc": d} for k, lbl, lv, d in SENS_CATS],   # 敏感度 legend
             "generated": generated(),
             "counts": {"facts": len(out), "unverified": len(unverified), "mentions": sum(len(f["mentions"]) for f in out),
@@ -487,7 +487,7 @@ def _posts(r: dict, post_text, public: set[str], sample: dict | None, mode: str 
         out.append({"post_id": pid, "url": p.get("url") or "", "who": _who(author, public, mode, names or {}),
                     "public": author in public, "date": p.get("posted_at") or "",
                     "text": (post_text(pid) if post_text else "") or "", "sample": sample,
-                    "verdict": tag, "color": VERDICT_TAGS.get(tag, "light"), "note": note})
+                    "verdict": tag, "color": VERDICT_COLORS.get(tag, "light"), "note": note})
     return out
 
 
@@ -664,7 +664,7 @@ def public_payload(facts: list[dict], public: set[str], hide: set[str] = frozens
         g["sources"] = [source(x) for x in f.get("sources") or [] if citable(x)]
         g["mentions"] = [mention(m) for m in f.get("mentions") or []]
         out.append(g)
-    return {"facts": out, "unverified": [], "verdict_colors": VERDICT_TAGS, "mode": "public",
+    return {"facts": out, "unverified": [], "verdict_colors": VERDICT_COLORS, "mode": "public",
             "stats": {k: (stats or {}).get(k) for k in ("posts", "events", "reports", "from", "to")},
             "counts": {"facts": len(out), "unverified": 0, "mentions": sum(len(f["mentions"]) for f in out),
                        "drafts": sum(1 for f in out if any(m.get("draft") for m in f["mentions"]))}}
@@ -787,14 +787,14 @@ def _report(r: dict, claims: list, posts: list[dict], sample: dict | None = None
     def link(c):
         p = claim_post(c.get("text", ""), posts)
         return {"post_url": p.get("url", ""), "post_author": p.get("who", "")} if p else {"post_url": "", "post_author": ""}
-    return {"verdict": r.get("verdict_tag"), "color": VERDICT_TAGS.get(r.get("verdict_tag"), "light"), "sample": sample,
+    return {"verdict": r.get("verdict_tag"), "color": VERDICT_COLORS.get(r.get("verdict_tag"), "light"), "sample": sample,
             "summary": scrub(r.get("summary", ""), public), "tags": r.get("tags") or [],
             "checked_at": r.get("checked_at") or "", "checked_by": r.get("checked_by") or "",
             # last revision (corrections, added sources, second-model fixes): shown as 更新於 beside 查核於
             "updated_at": max((str(v.get("date") or "") for v in r.get("revisions") or []), default=""),
             "changes": _changes(r.get("revisions")),
             "claims": [{"text": scrub(c.get("text", ""), public), "verdict": c.get("verdict", ""), **link(c),
-                        "color": VERDICT_TAGS.get(c.get("verdict"), "light"), "explanation": scrub(c.get("explanation", ""), public),
+                        "color": VERDICT_COLORS.get(c.get("verdict"), "light"), "explanation": scrub(c.get("explanation", ""), public),
                         **{k: scrub(c.get(k) or "", public) for k in TRAIL_FIELDS},
                         **({"attack_checked": True} if c.get("attack_checked") else {}),   # facts_lint.attack_beside_true
                         **{k: c[k] for k in ("no_official_record", "judicial_exempt") if c.get(k)},   # §3.5, internal scores

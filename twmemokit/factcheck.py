@@ -60,6 +60,9 @@ VERDICT_TAGS = {
     "部分錯誤": "orange", "缺乏脈絡": "orange", "錯誤": "red",
     "證據不足": "gray", "無法確認": "gray", "事實釐清": "blue", "屬於意見": "light",
 }
+# colour of any verdict on the page: claims (and reports re-judged with rejudge.py) also use 正確, which the model
+# isn't offered as a report's main tag
+VERDICT_COLORS = {**VERDICT_TAGS, "正確": "green"}
 TAG_GROUPS = {
     "問題樣態": ["舊聞新傳", "斷章取義", "張冠李戴", "誇大", "數字有誤", "圖文不符", "改圖合成",
              "疑似 AI 生成", "已被闢謠"],
@@ -162,6 +165,7 @@ def summaries(root: Path = FACTCHECK_DIR) -> dict[str, dict]:
             continue
         s = {k: r.get(k) for k in ("report_id", "post_ids", "verdict_tag", "color", "summary",
                                    "checked_at", "post_verdicts")}
+        s["color"] = VERDICT_COLORS.get(s["verdict_tag"], s["color"])   # a re-judged report may keep its old colour
         for pid in r["post_ids"]:
             if pid not in out or str(s["checked_at"]) > str(out[pid]["checked_at"]):
                 out[pid] = s
