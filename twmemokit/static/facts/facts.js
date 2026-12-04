@@ -446,7 +446,8 @@ function pointDate(d, factDate) {
 // second line is the text, then its sources with their 存檔 links. 支持方 cards sit left, 質疑方 cards are indented right
 // (point.side), and a point of neither side (a court, a news report) has a pale bar 「其他」. Greyscale
 // only, as for every fact (docs/design-system.md §1.2); point.marks are highlighted with the 提醒 colour. Points are in
-// date order (an MM-DD date is in the fact's year; a month sorts before its days), and points with no date go last.
+// date order (an MM-DD date is in the fact's year; a month sorts before its days), and points with no date go last,
+// after a 「未標日期」 line.
 function pointsHtml(f) {
   const pts = f.points || [];
   if (!pts.length) return "";
@@ -489,7 +490,9 @@ function pointsHtml(f) {
       `${esc(name(x))}${twice(x) && x.date ? ` <span class="psd">${pointDate(x.date, f.date)}</span>` : ""}</a>${archLink(x)}</span>`).join("")}</div>` : "";
   };
   let last = null;
-  const rows = order.map((p) => {
+  // undated points come after a 「未標日期」 line, so they do not read as happening on the last date
+  const gap = order.findIndex((p) => !dated(p));
+  const rows = order.map((p, i) => {
     const s = typeof p === "string" ? { text: p } : p;
     const d = s.date ? pointDate(s.date, f.date) : "";
     const day = d.replace(/<[^>]*>/g, "");               // 09-09 and 2026-09-09 are the same day
@@ -498,7 +501,8 @@ function pointsHtml(f) {
     const head = s.role || (s.tags || []).length
       ? `<div class="ph">${s.role ? `<span class="prole">${hl(s.role)}</span>` : ""}${(s.tags || []).map(who).join("")}</div>` : "";
     const c = cls(s);
-    return `<li${c ? ` class="${c}"` : ""}><span class="pd${show ? " dot" : ""}">${show ? d : ""}</span>` +
+    return (i === gap && i > 0 ? `<li class="pgap"><span class="pd"></span><div class="pgl">未標日期</div></li>` : "") +
+      `<li${c ? ` class="${c}"` : ""}><span class="pd${show ? " dot" : ""}">${show ? d : ""}</span>` +
       `<div class="pc${typeof p === "string" || !s.role ? " plain" : ""}">${head}<div class="pt">${typeof p === "string" ? hl(p) : text(s)}</div>${srcs(s)}</div></li>`;
   }).join("");
   const legend = sided ? `<div class="plegend"><span><i></i>${left}（靠左）</span><span class="civ"><i></i>${right}（靠右）</span>` +

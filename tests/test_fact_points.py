@@ -314,5 +314,6 @@ console.log(JSON.stringify(pointsHtml({{points: {json.dumps(p, ensure_ascii=Fals
     assert "支持方（靠左）" in h and "質疑方（靠右）" in h and '<span class="nside"><i></i>其他</span>' in h
     assert h.count('<li class="civ">') == 1 and h.count('<li class="nside">') == 2      # the court and the background point
     assert '<span class="py">2025</span><span class="ys"> 年 </span>12 月' in h
+    assert h.count("未標日期") == 1 and h.index("未標日期") < h.index(">丁</div>")         # undated points sit under their own line
     one = page([pts[0], pts[2]])                                       # one side alone: no legend, no side classes
     assert "plegend" not in one and "nside" not in one

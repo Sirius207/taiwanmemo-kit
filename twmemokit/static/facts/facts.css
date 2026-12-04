@@ -146,6 +146,7 @@ mark{background:#ffe066;color:#1a1a1a;border-radius:2px;padding:0 1px}
 .ptl::before{content:"";position:absolute;left:calc(var(--dw) + var(--gap) / 2);top:8px;bottom:8px;width:1px;background:var(--line2)}
 .ptl li{display:grid;grid-template-columns:var(--dw) minmax(0,1fr);gap:0 var(--gap);margin:0 0 8px}
 .ptl .pd{position:relative;padding-top:11px;font-size:12.5px;line-height:1.5;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ptl .pgap .pgl{padding:6px 0 2px;font-size:12.5px;color:var(--muted)}
 .ptl .pd .py{display:block}
 .ptl .pd .ys{display:none}
 .ptl .pd.dot::after{content:"";position:absolute;top:15px;right:calc(var(--gap) / -2 - 4px);width:6px;height:6px;border-radius:50%;
