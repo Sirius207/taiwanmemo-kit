@@ -4,8 +4,9 @@
     {"date": "09-09", "role": "校方", "actors": ["某某國小"], "text": "說明停課安排"}
 
 `date` is "YYYY-MM-DD", "MM-DD" or ""; `role` is the speaking side in a few characters (校方, 家長, 主管機關…);
-`actors` are names as written in people.yaml (aliases resolve). Optional: `side` (SIDES: 官方 cards sit left, 民間
-cards right) `marks` (phrases of the text to highlight, e.g. the figures two sides give differently) and `src` (URLs of the
+`actors` are names as written in people.yaml (aliases resolve). Optional: `side` (SIDES: 支持方 cards sit left, 質疑方
+cards right; a point of neither side, such as a court or a news report, has none; the older 官方／民間 read as 支持方／質疑方),
+`marks` (phrases of the text to highlight, e.g. the figures two sides give differently) and `src` (URLs of the
 fact's sources that state this point; the page shows them, with their 存檔 link, under the point).
 A fact may mix both forms. The built page payload
 carries structured points as {"date", "role", "tags": [{"label", "title"}], "text"}; every reader of points goes
@@ -20,10 +21,12 @@ from twmemokit.people import party_at
 # a leading date written into a plain point: 2026-09-23 / 2026/9/23 / 09-23 / 9/23 / 9 月 23 日, then a space or 「：」
 _DATE_PREFIX = re.compile(r"^\s*(?:(\d{4})\s*[-/年]\s*)?(\d{1,2})\s*(?:[-/](\d{1,2})[\s：:，,]+|月\s*(\d{1,2})\s*日[\s：:，,]*)")
 # any date token in a text (for telling a format-only conversion from a rewrite)
-DATES = re.compile(r"(?:\d{4}\s*[-/年]\s*)?\d{1,2}\s*(?:[-/]\s*\d{1,2}|月\s*\d{1,2}\s*日)")
+DATES = re.compile(r"\d{4}\s*[-/年]\s*\d{1,2}\s*(?:[-/]\s*\d{1,2}|月\s*\d{1,2}\s*日|月)?"   # 2026-09-09, 2026-09, 2026 年 9 月
+                   r"|\d{1,2}\s*(?:[-/]\s*\d{1,2}|月\s*\d{1,2}\s*日)")
 
 
-SIDES = ("官方", "民間")
+SIDES = ("支持方", "質疑方")
+_OLD_SIDES = {"官方": "支持方", "民間": "質疑方"}     # the first names of the two sides
 
 
 def is_structured(p) -> bool:
@@ -43,7 +46,7 @@ def point_parts(p) -> dict:
     if actors is None:
         actors = [t.get("label") or "" for t in p.get("tags") or [] if isinstance(t, dict)]
     return {"date": str(p.get("date") or ""), "role": p.get("role") or "", "actors": [str(a) for a in actors or []],
-            "text": p.get("text") or "", "side": p.get("side") or "", "marks": [str(m) for m in p.get("marks") or [] if m],
+            "text": p.get("text") or "", "side": _OLD_SIDES.get(p.get("side"), p.get("side") or ""), "marks": [str(m) for m in p.get("marks") or [] if m],
             "src": [str(u) for u in p.get("src") or [] if u]}
 
 

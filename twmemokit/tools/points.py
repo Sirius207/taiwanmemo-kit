@@ -4,13 +4,23 @@ with the before and after in timeline/rewrites/points.jsonl.
     uv run python -m twmemokit.tools.points show <fact key>     # the points with their numbers, and a suggested date split
     uv run python -m twmemokit.tools.points apply FILE.json     # [{"key", "i", "date", "actors", "role", "text", "why"}, …]
 
+<fact key> is a canonical fact (timeline/facts.json) or a statement in a report, "<report id>#<statement id>" as the
+facts page writes it; a statement's edit goes into the report's revisions and counts toward its edit cap
+(twmemokit/tools/edit_cap.py).
+
 A structured point is {"date": "2026-09-09" | "09-09" | "", "role": "校方", "actors": ["<people.yaml name>", …],
-"text": "…", "side": "官方" | "民間" (optional: left or right card), "marks": ["…"] (optional: phrases of the text to
+"text": "…", "side": "支持方" | "質疑方" (optional: left or right card; none for a point of neither side), "marks": ["…"] (optional: phrases of the text to
 highlight, such as the figures the sides give differently), "src": ["<url>", …] (optional: the fact's sources that
 state the point, shown under it with their 存檔 link)}. An entry's "add_evidence": [url, …] adds those URLs to the
 fact's own sources first (a source the rewritten point rests on that the fact did not list yet) (twmemokit/fact_points.py); the facts page shows a fact with any of them as a timeline. One plain point
 can become several: {"key", "i", "split": [{"date", "actors", "role", "text"}, …], "why"}. Points are numbered from 0
 as `show` prints them; in one file, give a fact's edits from the highest `i` down, since a split shifts the points after it.
+
+Which side each point is on, without touching its text: {"key", "set_sides": {"<i>": "支持方" | "質疑方" | ""}, "why"}
+("" = neither side, such as a court or a news report); wording only, 「寫法：時間軸標明支持方與質疑方（…，只改格式）」.
+
+A wrong date is corrected with "date_fix": true on the entry (the old date's numbers may then go; the text's must stay),
+which is a correction (「更正事實」) like any changed point.
 
 Refused: an empty `role` on a point with actors (a background point with no actors may have none); an actor that is not a name or alias in people.yaml (leave `actors` empty for a point that
 names only the side, 「家長」「校方」); a number in the old point missing from the new text and date (for a split, from
@@ -33,6 +43,7 @@ from twmemokit import paths
 from twmemokit.fact_points import DATES, SIDES, point_line, point_parts, point_text, split_date
 from twmemokit.locks import save_lock
 from twmemokit.people import load_people
+from twmemokit.tools.edit_cap import CapReached, check
 
 CANON = paths.FACTS
 PEOPLE = paths.PEOPLE
@@ -79,6 +90,14 @@ def convert(canon: dict, e: dict, alias: dict, now: str) -> tuple[object, list[d
     f = canon.get(e["key"])
     if f is None:
         raise ValueError(f"no canonical fact {e['key']!r}")
+    old, pieces, note = edit_points(f, e, alias)
+    f["revisions"] = (f.get("revisions") or []) + [{"date": now[:10], "note": note}]
+    return old, pieces, note
+
+
+def edit_points(f: dict, e: dict, alias: dict) -> tuple[object, list[dict], str]:
+    """Apply one entry to a fact or report statement (anything with "points" and "evidence"); returns (old point,
+    new points, revision note) and leaves the revision to the caller. Raises ValueError when refused."""
     pts = f.get("points") or []
     i = e["i"]
     if not isinstance(i, int) or not 0 <= i < len(pts):
@@ -89,55 +108,125 @@ def convert(canon: dict, e: dict, alias: dict, now: str) -> tuple[object, list[d
         raise ValueError("split is empty")
     old_text = point_text(old)
     new_all = " ".join(f"{p['date']} {p['text']}" for p in pieces)
-    if lost := sorted(_nums(old_text + " " + point_parts(old)["date"]) - _nums(new_all)):
+    # "date_fix": true — a wrong date is being corrected, so the old date's numbers may go (the text's must stay)
+    kept = old_text if e.get("date_fix") else old_text + " " + point_parts(old)["date"]
+    if lost := sorted(_nums(kept) - _nums(new_all)):
         raise ValueError(f"numbers missing from the new text: {lost}")
     why = e.get("why") or ""
-    if _bare(old_text) == _bare("".join(p["text"] for p in pieces)):
+    if _bare(old_text) == _bare("".join(p["text"] for p in pieces)) and not e.get("date_fix"):
         note = f"寫法：要點加上日期與發言方（{why}，只改格式，文字未改）"
     elif e.get("wording"):
         note = f"寫法：要點加上日期與發言方並改寫（{why}，只改用字）"
     else:
         note = f"更正事實：要點改寫（{why}）"
     f["points"] = pts[:i] + pieces + pts[i + 1:]
-    for u in e.get("add_evidence") or []:                # the source the rewritten point rests on, not yet on the fact
-        if u not in f.setdefault("evidence", []):
-            f["evidence"].append(u)
-    f["revisions"] = (f.get("revisions") or []) + [{"date": now[:10], "note": note}]
+    added = [u for u in e.get("add_evidence") or [] if u not in (f.get("evidence") or [])]
+    for u in added:                                      # the source the rewritten point rests on, not yet on the fact
+        f.setdefault("evidence", []).append(u)
+    if added and note.startswith("寫法"):                # text unchanged, a source added: that is a 補來源 (public)
+        note = f"補來源：要點（{why}）"
     return old, pieces, note
 
 
+def set_sides(f: dict, e: dict) -> tuple[object, list, str]:
+    """{"key", "set_sides": {"<i>": side or ""}, "why"}: say which side (SIDES) points are on. Wording only: the text
+    does not change. Returns (old sides, new sides, revision note)."""
+    pts = [dict(p) if isinstance(p, dict) else p for p in f.get("points") or []]
+    for k, side in (e.get("set_sides") or {}).items():
+        i = int(k)
+        if not 0 <= i < len(pts) or not isinstance(pts[i], dict):
+            raise ValueError(f"point {i} is not a structured point of the fact")
+        if side and side not in SIDES:
+            raise ValueError(f"side must be one of {SIDES} or empty, not {side!r}")
+        if side:
+            pts[i]["side"] = side
+        else:
+            pts[i].pop("side", None)
+    before = [p.get("side", "") if isinstance(p, dict) else "" for p in f.get("points") or []]
+    after = [p.get("side", "") if isinstance(p, dict) else "" for p in pts]
+    if before == after:
+        raise ValueError("no point changes side")
+    f["points"] = pts
+    why = e.get("why") or ""
+    return before, after, f"寫法：時間軸標明支持方與質疑方（{why + '，' if why else ''}只改格式）"
+
+
+def _statement(r: dict, sid: str) -> dict:
+    s = next((x for x in r.get("statements") or [] if str(x.get("id")) == sid), None)
+    if s is None:
+        raise ValueError(f"no statement {sid!r} in report {r.get('report_id')!r}")
+    return s
+
+
 def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE, log_path: Path = LOG,
-          lock_path: Path | None = None) -> tuple[int, int]:
+          lock_path: Path | None = None, fc_dir: Path | None = None) -> tuple[int, int]:
     """Apply the entries in FILE.json; returns (done, refused)."""
     edits = json.loads(Path(path).read_text(encoding="utf-8"))
+    fc_dir = Path(fc_dir or paths.FACTCHECKS)
     alias = load_people(people_path)[1]
     now = datetime.datetime.now().isoformat(timespec="seconds")
     done = refused = 0
     Path(log_path).parent.mkdir(parents=True, exist_ok=True)
     with save_lock(*([lock_path] if lock_path else [])), Path(log_path).open("a", encoding="utf-8") as log:
         canon = json.loads(Path(canon_path).read_text(encoding="utf-8")) if Path(canon_path).exists() else {}
+        reports: dict[str, dict] = {}                     # statements (key "<report id>#<statement id>") by report
+        canon_done = False
         for e in edits:
             try:
-                old, new, note = convert(canon, e, alias, now)
-            except (ValueError, KeyError, TypeError) as err:
+                if e.get("key") in canon or "#" not in str(e.get("key")):
+                    if "set_sides" in e:
+                        if e["key"] not in canon:
+                            raise ValueError(f"no canonical fact {e['key']!r}")
+                        old, new, note = set_sides(canon[e["key"]], e)
+                        canon[e["key"]]["revisions"] = (canon[e["key"]].get("revisions") or []) + [{"date": now[:10], "note": note}]
+                    else:
+                        old, new, note = convert(canon, e, alias, now)
+                    canon_done = True
+                else:
+                    rid, _, sid = e["key"].partition("#")
+                    if rid not in reports:
+                        rp = fc_dir / f"{rid}.json"
+                        if not rp.exists():
+                            raise ValueError(f"no report {rid!r}")
+                        r = json.loads(rp.read_text(encoding="utf-8"))
+                        check(rid, r, now)                # the report edit cap (one run = one edit)
+                        reports[rid] = r
+                    r = reports[rid]
+                    s = _statement(r, sid)
+                    old, new, note = set_sides(s, e) if "set_sides" in e else edit_points(s, e, alias)
+                    r["revisions"] = (r.get("revisions") or []) + [{"date": now, "change": f"{sid}：{note}"}]
+                    if note.startswith("更正事實") and r.get("checked_by") == "human-confirmed":     # §8.9
+                        r["checked_by"] = "ai-draft"
+                        r["revisions"].append({"date": now, "change": "撤回人工確認：確認後又修改內容"})
+            except (ValueError, KeyError, TypeError, CapReached) as err:
                 refused += 1
                 print("REFUSED", e.get("key"), e.get("i"), err)
                 continue
             done += 1
-            log.write(json.dumps({"date": now, "key": e["key"], "i": e["i"], "why": e.get("why") or "",
+            log.write(json.dumps({"date": now, "key": e["key"], "i": e.get("i"), "why": e.get("why") or "",
                                   "before": old, "after": new, "note": note}, ensure_ascii=False) + "\n")
-            print("ok", e["key"], e["i"], note[:60])
-        if done:
+            print("ok", e["key"], e.get("i", ""), note[:60])
+        if canon_done:
             Path(canon_path).write_text(json.dumps(canon, ensure_ascii=False, indent=2), encoding="utf-8")
+        for rid, r in reports.items():
+            if any(v.get("date") == now for v in r.get("revisions") or []):
+                (fc_dir / f"{rid}.json").write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"{done} converted, {refused} refused")
     return done, refused
 
 
-def show(key: str, canon_path: Path = CANON) -> str:
+def show(key: str, canon_path: Path = CANON, fc_dir: Path | None = None) -> str:
     canon = json.loads(Path(canon_path).read_text(encoding="utf-8")) if Path(canon_path).exists() else {}
     f = canon.get(key)
+    if f is None and "#" in key:                          # a statement in a report
+        rid, _, sid = key.partition("#")
+        rp = Path(fc_dir or paths.FACTCHECKS) / f"{rid}.json"
+        try:
+            f = _statement(json.loads(rp.read_text(encoding="utf-8")), sid) if rp.exists() else None
+        except ValueError:
+            f = None
     if f is None:
-        return f"no canonical fact {key!r}"
+        return f"no canonical fact or report statement {key!r}"
     out = [f"{key}  {f.get('date', '')}  {f.get('text', '')}"]
     for i, p in enumerate(f.get("points") or []):
         if isinstance(p, dict):
