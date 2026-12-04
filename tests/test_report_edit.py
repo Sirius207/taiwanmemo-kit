@@ -1,3 +1,5 @@
+import pytest
+
 from twmemokit.tools.report_edit import one
 
 
@@ -64,3 +66,14 @@ def test_event_title_that_still_breaks_the_title_rule_is_refused():
     with pytest.raises(ValueError):                    # same title again: nothing to change
         one(r, {}, {"op": "event_title", "new": "舊標題", "why": "w"}, "t")
     assert r["event_title"] == "舊標題"
+
+
+def test_link_key_points_a_statement_at_the_canonical_fact():
+    r = {"statements": [{"id": "s1", "text": "青松市停課", "evidence": []}], "revisions": []}
+    canon = {"k": {"text": "青松市停課爭議", "evidence": []}}
+    before, after, note, correction = one(r, canon, {"op": "link_key", "sid": "s1", "key": "k", "why": "同一件事"}, "t")
+    assert r["statements"][0]["key"] == "k" and note.startswith("寫法：事實陳述併入") and correction is False
+    with pytest.raises(ValueError):
+        one(r, canon, {"op": "link_key", "sid": "s1", "key": "k", "why": "x"}, "t")
+    with pytest.raises(ValueError):
+        one(r, canon, {"op": "link_key", "sid": "s1", "key": "missing", "why": "x"}, "t")
