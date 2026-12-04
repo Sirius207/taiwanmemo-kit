@@ -22,6 +22,7 @@
 - kit 只用檔案，不用資料庫：舊的政治分類樹（`politics_index`）、手動分類頁（`/sort/`）、新貼文清單與連結去重（`new_posts`、`dedup`）移出 kit。
 - `docs/architecture.md`：資料流、模組與擴充點的架構圖（Mermaid）。
 - 協作者的核對紀錄 `timeline/human_checks.jsonl`：一則事實一筆，算進「已經 N 人查核」，事實改寫後不再算；`facts_export --review` 的副本另附每則事實的核對者化名代號（`reviewers`），讓協作者找到自己核對過的。
+- 事實的要點可以寫成時間軸（日期、發言方、相關的人與機構、內容）：事實頁排成「日期｜發言方｜內容」，同一發言方同一顏色，人名可看職稱；公開版只顯示公眾人物與機構。舊的一句話要點照舊，可以用 `tools/points` 轉換。
 - 開發：ruff（只開會出錯的規則）與 pre-commit（ruff、不 commit 使用者資料、金鑰、大檔案），CI 也跑；commit 訊息改用 Conventional Commits（`CLAUDE.md`）。
 - GitHub：每個 PR 自動跑測試（`.github/workflows/test.yml`）、Dependabot 每月檢查套件更新、`SECURITY.md`（安全與隱私問題私下回報）。
 - `CONTRIBUTING.md`：怎麼回報問題、送 PR，哪些貢獻不收（爬蟲、真實案例、特定網站專屬功能）。

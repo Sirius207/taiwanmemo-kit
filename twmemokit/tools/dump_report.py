@@ -14,6 +14,7 @@ from pathlib import Path
 from twmemokit import paths
 from twmemokit.config import load_config  # noqa: E402
 from twmemokit.evidence_tiers import tier_for  # noqa: E402
+from twmemokit.fact_points import point_line
 from twmemokit.posts import open_store
 ROOT = paths.ROOT
 
@@ -34,7 +35,7 @@ def dump(rid: str, posts: bool, store, canon: dict) -> str:
     for s in r.get("statements") or []:
         b = canon.get(s.get("key")) if s.get("key") else None
         out.append(f"FACT {s.get('id')} {'(shared ' + s['key'] + ')' if b else ''}: {(b or s).get('text')}")
-        out += [f"   • {x}" for x in (b or {}).get("points") or []]
+        out += [f"   • {point_line(x)}" for x in (b or {}).get("points") or []]
     if posts:
         for i, p in enumerate(pids):
             rec = store.get(p)

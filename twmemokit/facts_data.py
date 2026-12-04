@@ -7,6 +7,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections import Counter
+from urllib.parse import urlparse
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -19,6 +21,7 @@ from twmemokit.timeline_corrections import load_corrections
 from twmemokit.factcheck import VERDICT_COLORS
 from twmemokit.topics import INFO_REGION, INFO_TOPIC, normalize as norm_topic
 from twmemokit.facts_lint import placeholder
+from twmemokit.fact_points import payload_point, point_strings, private_names
 from twmemokit.timeline_sources import load_tiers
 from twmemokit.evidence_tiers import D_ROLE, republished_name, tier_for
 from twmemokit.sensitivity import CATS as SENS_CATS, FIRM as SENS_FIRM, judicial_text, official_record, score as sens_score
@@ -81,6 +84,12 @@ def _archive_map(path: Path) -> dict[str, str]:
         return {r["url"]: r["archive_url"] for r in json.loads(path.read_text(encoding="utf-8")) if r.get("archive_url")}
     except (OSError, ValueError, TypeError, KeyError):
         return {}
+
+
+def _site(url: str) -> str:
+    """The site a URL belongs to, without www./m./news. style prefixes (news.ltn.com.tw and ltn.com.tw are one site)."""
+    host = urlparse(url).hostname or ""
+    return re.sub(r"^(?:www|m|news|tw|health|ec)\.", "", host)
 
 
 def _source(e: dict | None, url: str) -> dict:
@@ -200,6 +209,17 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
     ev_all = {u: {"url": u, "title": t} for u, t in meta.items()}
     ev_all.update({e["url"]: e for _, r in reports for c in r.get("claims") or [] for e in c.get("evidence") or []
                    if e.get("url") and (e.get("title") or "").strip()})
+    # an outlet's name for a source known only by its URL (source_meta.json stores headlines): the name the reports
+    # use most for that site, so a newly added 自由時報 link shows 「自由時報」, not news.ltn.com.tw
+    outlets: dict[str, Counter] = {}
+    for e in ev_all.values():
+        if (e.get("publisher") or "").strip():
+            outlets.setdefault(_site(e["url"]), Counter())[e["publisher"].strip()] += 1
+    def site_name(u: str) -> str:
+        return outlets[_site(u)].most_common(1)[0][0] if outlets.get(_site(u)) else ""
+    for u, e in list(ev_all.items()):
+        if not (e.get("publisher") or "").strip() and site_name(u):
+            ev_all[u] = {**e, "publisher": site_name(u)}
     facts: dict[str, dict] = {}
     unverified: list[dict] = []                     # 未證實說法: 無法確認／證據不足 claims with their search trail
     for stem, r in reports:
@@ -279,7 +299,7 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
             fact["review_log"] += [x for x in reviews if not x.get("key") or x["key"] == key]
             for u in (c.get("evidence") or []) + (s.get("evidence") or []):
                 if u not in {x["url"] for x in fact["sources"]}:
-                    fact["sources"].append(_source(ev_all.get(u), u))
+                    fact["sources"].append(_source(ev_all.get(u) or {"publisher": site_name(u)}, u))
             fact["mentions"].append({**mention_base, "differs": s.get("differs", []), "posts": posts,
                                      "perspectives": persp, "report": report,
                                      "fact_claims": [i for i in s.get("claims") or [] if isinstance(i, int)]})  # report claims this fact came from
@@ -303,6 +323,8 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
             if hit:
                 parties.add(hit)
         f["parties"] = sorted(parties)
+        # structured points: actor tags with each one's title on the point's date (twmemokit/fact_points.py)
+        f["points"] = [payload_point(p, people, alias, f["date"] or f["last"], set(names.values())) for p in f["points"] or []]
         explicit = [norm_topic(r, t) for r, t in f.pop("explicit_rt")]   # old names map onto the fixed list
         if explicit:
             regions = {r for r, _ in explicit}
@@ -405,7 +427,7 @@ def sens_attach(facts: list[dict], people: dict[str, dict]) -> None:
             by_report.setdefault(id(m["report"]), set()).update(f.get("actors") or [])
     for f in facts:
         actors = set(f.get("actors") or [])
-        texts, verdicts, tags, tiers = [f.get("text", ""), *f.get("points", [])], [], set(), [s["tier"] for s in f["sources"]]
+        texts, verdicts, tags, tiers = [f.get("text", ""), *(x for p in f.get("points") or [] for x in point_strings(p))], [], set(), [s["tier"] for s in f["sources"]]
         jud_a = False                               # an A-tier record on a claim that states a court or prosecutor step
         jud_claims = []
         for m in f["mentions"]:
@@ -651,11 +673,18 @@ def public_payload(facts: list[dict], public: set[str], hide: set[str] = frozens
             continue
         g = _pick(f, ("text", "points", "type", "actors", "date", "place", "status", "unverified", "disputed", "policy", "last",
                       "actor_parties", "parties", "region_topics", "regions", "needs_sources", "topics"))
-        g["text"], g["unverified"] = clean(g.get("text") or ""), clean(g.get("unverified") or "")
-        g["disputed"] = clean(g.get("disputed") or "")
-        g["points"] = [clean(x) for x in g.get("points") or []]
-        g["actors"] = [clean(a) for a in g.get("actors") or []]
-        g["actor_parties"] = [{**a, "name": clean(a.get("name", ""))} for a in g.get("actor_parties") or []]
+        hidden = private_names(f.get("points"))     # private people tagged on a point: never named on the public page
+
+        def fclean(t: str, instead: str = "〇〇〇", hidden: list[str] = hidden) -> str:
+            t = clean(t)
+            for n in hidden:
+                t = t.replace(n, instead)
+            return t
+        g["text"], g["unverified"] = fclean(g.get("text") or ""), fclean(g.get("unverified") or "")
+        g["disputed"] = fclean(g.get("disputed") or "")
+        g["points"] = [public_point(x, clean, fclean) for x in g.get("points") or []]
+        g["actors"] = [fclean(a) for a in g.get("actors") or [] if a not in hidden]
+        g["actor_parties"] = [{**a, "name": fclean(a.get("name", ""))} for a in g.get("actor_parties") or [] if a.get("name") not in hidden]
         g["key"] = public_key("f", f["key"])
         g["checks"] = public_checks(f.get("reviews") or [])
         if reviewers:                           # review copy only: who checked it, as pseudonymous ids
@@ -668,6 +697,20 @@ def public_payload(facts: list[dict], public: set[str], hide: set[str] = frozens
             "stats": {k: (stats or {}).get(k) for k in ("posts", "events", "reports", "from", "to")},
             "counts": {"facts": len(out), "unverified": 0, "mentions": sum(len(f["mentions"]) for f in out),
                        "drafts": sum(1 for f in out if any(m.get("draft") for m in f["mentions"]))}}
+
+
+def public_point(p, clean, fclean):
+    """A point on the public page: plain points cleaned; structured ones keep only the tags of public figures and
+    organisations (no `public` flag, so a point built elsewhere shows no tags), and a private actor's name in the
+    point's text becomes its role."""
+    if not isinstance(p, dict):
+        return fclean(str(p or ""))
+    role = fclean(p.get("role") or "")
+    tags = [{"label": clean(t.get("label") or ""), "title": clean(t.get("title") or "")} for t in p.get("tags") or []
+            if isinstance(t, dict) and t.get("public") is True and t.get("label") and clean(t["label"]) == t["label"]]
+    text = fclean(p.get("text") or "", role or "〇〇〇")
+    return {"date": str(p.get("date") or ""), "role": role, "tags": tags, "text": text, "side": p.get("side") or "",
+            "marks": [m for m in (fclean(m) for m in p.get("marks") or []) if m and m in text], "src": list(p.get("src") or [])}
 
 
 def _bigrams(t: str) -> set[str]:

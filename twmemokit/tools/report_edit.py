@@ -12,7 +12,8 @@ ops:
   fact_drop_evidence {"key", "url"}                     the same for a canonical fact's own source list
   not_posts      {"i", "pids"}                          a post the claim was matched to by wording but doesn't say it
   fix_evidence   {"i", "url", "set": {"date"/"title": …}}  a source's date or title written wrong
-  fact_point     {"key" or "sid", "old", "new"}         one point of a canonical fact or of a statement in this report
+  fact_point     {"key" or "sid", "old", "new"}         one point of a canonical fact or of a statement in this report;
+                                                        a structured point (twmemokit/fact_points.py) keeps its date, role, actors
                                                         (wording: true if wording only)
   claim_text     {"i", "new"}                           claim wording whose content changes (fix_wording.py refuses dropped numbers)
   search_summary {"i", "new"}                           what was actually searched and found (not public)
@@ -41,6 +42,7 @@ import sys
 from twmemokit import paths
 from twmemokit.locks import save_lock  # noqa: E402
 from twmemokit.evidence_tiers import tier_for  # noqa: E402
+from twmemokit.fact_points import point_text  # noqa: E402
 from twmemokit.tools.edit_cap import CapReached, check  # noqa: E402
 ROOT = paths.ROOT
 
@@ -116,10 +118,11 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
         return before, e["set"], f"寫法：來源資料（{why}，只改來源標示）", False
     if op == "fact_point":                          # one point of a canonical fact, or of a statement in this report
         f = canon[e["key"]] if e.get("key") else next(x for x in r["statements"] if str(x.get("id")) == str(e["sid"]))
-        pts = f.get("points") or []
-        j = next(j for j, t in enumerate(pts) if e["old"] in t)
+        pts = f.get("points") or []                 # a structured point keeps its date, role and actors
+        j = next(j for j, t in enumerate(pts) if e["old"] in point_text(t))
         before = pts[j]
-        pts[j] = before.replace(e["old"], e["new"], 1)
+        new_text = point_text(before).replace(e["old"], e["new"], 1)
+        pts[j] = {**before, "text": new_text} if isinstance(before, dict) else new_text
         note = f"寫法：{why}（只改用字）" if e.get("wording") else f"更正事實：{why}"
         f["revisions"] = (f.get("revisions") or []) + [{"date": now[:10], "note": note}]
         return before, pts[j], note, not e.get("wording")

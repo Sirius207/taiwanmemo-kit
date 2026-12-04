@@ -39,7 +39,7 @@ const REGIONS = ["中央", "全國", "台北", "新北", "桃園", "台中", "�
 const ABROAD = ["兩岸", "中國", "國際"];     // listed apart from 台灣; sub-topics per region group: twmemokit/topics.py
 
 const F = { type: new Set(), party: new Set(), region: new Set(), topic: new Set() };
-const P = { miscite: false, diff: false };      // 貼文 filters (extensions add their own keys)
+const P = { miscite: false, diff: false, tl: false };      // 貼文 filters (extensions add their own keys); tl: has a timeline
 const LABEL = { type: "類型", party: "政黨", region: "地區", topic: "子分類" };
 const isU = (f) => f.kind === "unverified";
 const posts = (f) => isU(f) ? [] : f.mentions.flatMap((m) => m.posts);
@@ -52,12 +52,15 @@ const GET = { type: (f) => isU(f) ? [] : [f.type], party: (f) => f.parties || []
 for (const x of EXT) for (const [k, fc] of Object.entries(x.facets || {})) { F[k] = new Set(); LABEL[k] = fc.label; GET[k] = fc.get; }
 const extHtml = (hook, ...a) => EXT.map((x) => x[hook] ? x[hook](...a, API) : "").join("");
 const facetOk = (f, skip) => Object.keys(F).every((k) => k === skip || !F[k].size || GET[k](f).some((v) => F[k].has(v)));
-const postsOk = (f) => (!P.miscite || wrong(mix(f)) > 0) && (!P.diff || diffs(f).length > 0) && EXT.every((x) => !x.passes || x.passes(f, API));
+const hasTimeline = (f) => !isU(f) && (f.points || []).some((p) => typeof p !== "string");   // structured points: shown as a timeline
+const postsOk = (f) => (!P.miscite || wrong(mix(f)) > 0) && (!P.diff || diffs(f).length > 0) && (!P.tl || hasTimeline(f)) && EXT.every((x) => !x.passes || x.passes(f, API));
 const ITEMS = () => U ? DATA.facts.concat(DATA.unverified || []) : DATA.facts;
 const monthOf = (f) => { const m = String(f.date || f.last || "").match(/^(\d{4})(-\d{2})?/); return m ? m[1] + (m[2] || "") : "日期不明"; };
 const mmdd = (d) => /^\d{4}-\d{2}-\d{2}/.test(d) ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : /^\d{4}-\d{2}$/.test(d) ? `${+d.slice(5, 7)} 月` : d || "";
 const srcName = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
-const haystack = (f) => isU(f) ? [f.claim, f.event_title, f.missing, f.closest_finding].join(" ") : [f.text, ...f.points, ...f.actors, ...f.mentions.flatMap((m) => [m.event_title, ...m.differs.map((d) => d.post), ...m.posts.flatMap((p) => [p.note, ...p.claims])])].join(" ");
+// a point is a plain string, or {date, role, tags: [{label, title}], text} (twmemokit/fact_points.py)
+const pointWords = (p) => typeof p === "string" ? [p] : [p.text, p.role, ...(p.tags || []).map((t) => t.label)];
+const haystack = (f) => isU(f) ? [f.claim, f.event_title, f.missing, f.closest_finding].join(" ") : [f.text, ...f.points.flatMap(pointWords), ...f.actors, ...f.mentions.flatMap((m) => [m.event_title, ...m.differs.map((d) => d.post), ...m.posts.flatMap((p) => [p.note, ...p.claims])])].join(" ");
 // click counts for the public site (functions/hit.js): which facts, reports and filters are opened. Only an
 // opaque key or filter value is sent — no cookie, no id. Fire-and-forget: a failed count never affects the page.
 const hit = (t, k, v) => {
@@ -113,7 +116,11 @@ function init() {
     const c = ev.target.closest("[data-p]"); if (c) { P[c.dataset.p] = c.checked; render(); }
   });
   if (keyFromHash().startsWith("u:")) U = true;          // a shared link to an unverified item turns the list on
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelectorAll(".dd[open],.hmenu[open]").forEach((d) => d.open = false); });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape") return;
+    document.querySelectorAll(".dd[open],.hmenu[open]").forEach((d) => d.open = false);
+    document.querySelectorAll(".ptag.on").forEach((t) => t.classList.remove("on"));
+  });
   LCOL.addEventListener("scroll", spy, { passive: true });
   window.addEventListener("scroll", () => { if (NARROW.matches) spy(); }, { passive: true });
   window.addEventListener("hashchange", () => { const k = keyFromHash(); if (k && k !== SEL) select(k, false); });
@@ -178,7 +185,10 @@ function onClick(e) {
     if (o.dataset.k === "region") for (const t of [...F.topic]) if (!DATA.facts.some((f) => topicsIn(f).includes(t))) F.topic.delete(t);
     return render();
   }
-  if (e.target.closest(".aclear,#clear")) { Object.values(F).forEach((s) => s.clear()); P.miscite = P.diff = false; $("#q").value = ""; return render(); }
+  const tip = e.target.closest(".ptag[data-tip]");      // touch: a tap shows the tag's title (hover and focus do it in CSS)
+  document.querySelectorAll(".ptag.on").forEach((t) => { if (t !== tip) t.classList.remove("on"); });
+  if (tip) return tip.classList.toggle("on");
+  if (e.target.closest(".aclear,#clear")) { Object.values(F).forEach((s) => s.clear()); P.miscite = P.diff = P.tl = false; $("#q").value = ""; return render(); }
   // one dropdown open at a time: a click outside closes all, opening one closes the others
   const own = e.target.closest(".dd,.hmenu");
   document.querySelectorAll(".dd[open],.hmenu[open]").forEach((d) => { if (d !== own) d.open = false; });
@@ -240,12 +250,13 @@ function renderFilters(matchQ) {
   pop("posts").innerHTML =
     `<label class="chk"><input type="checkbox" data-p="miscite"${P.miscite ? " checked" : ""}><span>只看有貼文誤引的事實<small>至少一則引用這則事實的貼文被判為錯誤或部分錯誤</small></span></label>` +
     `<label class="chk"><input type="checkbox" data-p="diff"${P.diff ? " checked" : ""}><span>只看貼文說法有出入的事實<small>貼文的寫法和查到的事實不同</small></span></label>` +
+    `<label class="chk"><input type="checkbox" data-p="tl"${P.tl ? " checked" : ""}><span>只看有時間軸的事實<small>要點依日期與發言方排成時間軸</small></span></label>` +
     extHtml("postsFilters");
   EXT.forEach((x) => x.renderFilters && x.renderFilters(API, { opts, pop, counts }));
   for (const dd of document.querySelectorAll(".dd")) {
     const k = dd.dataset.f;
     const own = EXT.map((x) => x.selected && x.selected(k, API)).find(Boolean);       // an extension's dropdown
-    const on = k === "posts" ? [P.miscite && "有誤引", P.diff && "說法有出入", ...EXT.flatMap((x) => x.postsSelected ? x.postsSelected(API) : [])].filter(Boolean)
+    const on = k === "posts" ? [P.miscite && "有誤引", P.diff && "說法有出入", P.tl && "有時間軸", ...EXT.flatMap((x) => x.postsSelected ? x.postsSelected(API) : [])].filter(Boolean)
       : k === "region" ? [...F.region, ...F.topic] : own || [...F[k]];
     dd.classList.toggle("has", on.length > 0);
     dd.querySelector("summary").textContent = on.length ? `${k === "posts" ? "貼文" : LABEL[k]}：${on.join("、")}` : (k === "posts" ? "貼文" : LABEL[k]);
@@ -253,6 +264,7 @@ function renderFilters(matchQ) {
   const pills = Object.entries(F).flatMap(([k, s]) => [...s].map((v) => `<button type="button" class="achip" data-k="${k}" data-v="${esc(v)}">${esc(v)}</button>`))
     .concat(P.miscite ? [`<button type="button" class="achip" data-p="miscite">有貼文誤引</button>`] : [])
     .concat(P.diff ? [`<button type="button" class="achip" data-p="diff">說法有出入</button>`] : [])
+    .concat(P.tl ? [`<button type="button" class="achip" data-p="tl">有時間軸</button>`] : [])
     .concat(EXT.flatMap((x) => x.pills ? x.pills(API) : []));
   $("#active").innerHTML = pills.length ? pills.join("") + `<button type="button" class="aclear">清除全部</button>` : "";
 }
@@ -417,6 +429,87 @@ function changesHtml(list) {
     `</ol><a class="muted" href="corrections.html">全站更正紀錄 ›</a></details>`;
 }
 
+// a point's date in the timeline: 9/9 within the fact's year, with the year otherwise
+function pointDate(d, factDate) {
+  const y = String(factDate || "").slice(0, 4);
+  let m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  // another year's date: the year in its own span, which the timeline's narrow date column puts on a line of its own
+  const yr = (year, sep) => year === y ? "" : `<span class="py">${year}</span><span class="ys">${sep}</span>`;
+  if (m) return `<time datetime="${m[0]}">${yr(m[1], "/")}${+m[2]}/${+m[3]}</time>`;
+  if ((m = String(d || "").match(/^(\d{2})-(\d{2})$/))) return `${+m[1]}/${+m[2]}`;
+  if ((m = String(d || "").match(/^(\d{4})-(\d{2})$/))) return `${yr(m[1], " 年 ")}${+m[2]} 月`;
+  return esc(d || "");
+}
+
+// points: a numbered list, or — once any point says when and who — a timeline of cards on a vertical line: the date
+// and a dot on the line, then a card whose first line says who (role, name, title; a party dot for a person) and whose
+// second line is the text, then its sources with their 存檔 links. 支持方 cards sit left, 質疑方 cards are indented right
+// (point.side), and a point of neither side (a court, a news report) has a pale bar 「其他」. Greyscale
+// only, as for every fact (docs/design-system.md §1.2); point.marks are highlighted with the 提醒 colour. Points are in
+// date order (an MM-DD date is in the fact's year; a month sorts before its days), and points with no date go last,
+// after a 「未標日期」 line.
+function pointsHtml(f) {
+  const pts = f.points || [];
+  if (!pts.length) return "";
+  if (pts.every((p) => typeof p === "string")) return `<ol class="points">${pts.map((x) => `<li>${hl(x)}</li>`).join("")}</ol>`;
+  const dated = (p) => typeof p === "string" ? /^\s*\d{1,4}\s*[-/年月]/.test(p) : !!p.date;
+  const y = String(f.date || "").slice(0, 4);
+  const when = (p) => { const d = typeof p === "string" ? (/^\s*(\d{4}-\d{2}(?:-\d{2})?)\b/.exec(p) || [])[1] || "" : String(p.date || "");
+    return /^\d{2}-\d{2}$/.test(d) && y ? `${y}-${d}` : d; };
+  // a string point whose date is not written YYYY-MM(-DD) keeps its place among the dated ones (sort is stable)
+  const order = [...pts.filter(dated).sort((a, b) => { const x = when(a), z = when(b); return x && z ? (x < z ? -1 : x > z ? 1 : 0) : 0; }),
+    ...pts.filter((p) => !dated(p))];
+  const [left, right] = ["支持方", "質疑方"];
+  const sides = new Set(order.map((p) => p.side).filter((s) => s === left || s === right));
+  const sided = sides.size > 1;                        // one side alone is no contrast: the cards stay as they are
+  const cls = (s) => !sided || !s.role ? "" : s.side === right ? "civ" : s.side === left ? "" : "nside";     // a plain point stays plain
+  const neither = sided && order.some((p) => typeof p !== "string" && p.role && p.side !== left && p.side !== right);
+  const party = (t) => { const m = /（([^）]+)）$/.exec(t.title || ""); return m && PC[m[1]] ? `<span class="pdot" style="--pc:${PC[m[1]]}"></span>` : ""; };
+  const who = (t) => `<span class="pwho${t.public === false ? " priv" : ""}">${party(t)}${hl(t.label)}` +
+    (t.title && t.title !== "機構" ? `<span class="ptitle">${esc(t.title)}</span>` : "") +
+    (t.public === false ? `<span class="ptitle">公開版不顯示</span>` : "") + `</span>`;
+  // the text with each mark's first occurrence highlighted (no overlaps)
+  const text = (p) => {
+    const t = p.text || "", at = [];
+    for (const m of p.marks || []) {
+      const i = t.indexOf(m);
+      if (i >= 0 && !at.some((x) => i < x.i + x.m.length && x.i < i + m.length)) at.push({ i, m });
+    }
+    at.sort((x, y) => x.i - y.i);
+    let out = "", k = 0;
+    for (const { i, m } of at) { out += hl(t.slice(k, i)) + `<span class="pkey">${hl(m)}</span>`; k = i + m.length; }
+    return out + hl(t.slice(k));
+  };
+  // the point's sources (point.src: URLs among the fact's sources), each with its 存檔 link
+  const byUrl = new Map((f.sources || []).map((x) => [x.url, x]));
+  const srcs = (p) => {
+    const list = (p.src || []).map((u) => byUrl.get(u)).filter(Boolean);
+    const name = (x) => x.publisher || srcName(x.url);
+    const twice = (x) => list.filter((y) => name(y) === name(x)).length > 1;     // same outlet twice: tell them apart by date
+    return list.length ? `<div class="psrc">${list.map((x) => `<span class="srcw"><a href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.title || "")}">` +
+      `${esc(name(x))}${twice(x) && x.date ? ` <span class="psd">${pointDate(x.date, f.date)}</span>` : ""}</a>${archLink(x)}</span>`).join("")}</div>` : "";
+  };
+  let last = null;
+  // undated points come after a 「未標日期」 line, so they do not read as happening on the last date
+  const gap = order.findIndex((p) => !dated(p));
+  const rows = order.map((p, i) => {
+    const s = typeof p === "string" ? { text: p } : p;
+    const d = s.date ? pointDate(s.date, f.date) : "";
+    const day = s.date ? when(s) : "";                   // 09-09 and 2026-09-09 are the same day
+    const show = day && day !== last;
+    if (day) last = day;
+    const head = s.role || (s.tags || []).length
+      ? `<div class="ph">${s.role ? `<span class="prole">${hl(s.role)}</span>` : ""}${(s.tags || []).map(who).join("")}</div>` : "";
+    const c = cls(s);
+    return (i === gap && i > 0 ? `<li class="pgap"><span class="pd"></span><div class="pgl">未標日期</div></li>` : "") +
+      `<li${c ? ` class="${c}"` : ""}><span class="pd${show ? " dot" : ""}">${show ? d : ""}</span>` +
+      `<div class="pc${typeof p === "string" || !s.role ? " plain" : ""}">${head}<div class="pt">${typeof p === "string" ? hl(p) : text(s)}</div>${srcs(s)}</div></li>`;
+  }).join("");
+  const legend = sided ? `<div class="plegend"><span><i></i>${left}（靠左）</span><span class="civ"><i></i>${right}（靠右）</span>` +
+    `${neither ? `<span class="nside"><i></i>其他</span>` : ""}</div>` : "";
+  return legend + `<ol class="ptl">${rows}</ol>`;
+}
+
 // the verified fact: statement, points, sources, people
 function factHtml(f) {
   const party = F.party;
@@ -436,7 +529,7 @@ function factHtml(f) {
     `<span>${esc([f.date, f.place].filter(Boolean).join(" · "))}</span>${draft ? `<span class="ai" title="AI 生成：由 AI 查核撰寫，還沒有人逐則查核">尚未經人工查核</span>` : ""}${DATA.mode === "public" && SITE.card_label ? `<span class="cardlabel">${esc(SITE.card_label)}</span>` : ""}${extHtml("cardBadges", f)}</div>` +
     `<h1 class="stmt">${hl(f.text)}</h1>` +
     extHtml("cardNotes", f) +
-    (f.points.length ? `<ol class="points">${f.points.map((x) => `<li>${hl(x)}</li>`).join("")}</ol>` : "") +
+    pointsHtml(f) +
     (f.unverified ? `<div class="unv">未證實：${esc(f.unverified)}</div>` : "") +
     (f.disputed ? `<div class="disp-note"><span class="disp">說法不一</span>${esc(f.disputed)}</div>` : "") +
     `<div class="meta"><span class="lbl">來源</span>${src || (p ? "" : `<span>法規條文</span>`)}</div>${pol}` +

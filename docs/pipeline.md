@@ -42,6 +42,15 @@ API 模式：`factcheck_cli check --view <地區> --max-events 10`（先估價�
 
 **⑥ 寫事實**：報告判的是「貼文說得對不對」；事實寫的是「查證後實際發生了什麼」，一句一件事，每句附來源。先用 `findst` 找有沒有已經寫過的同一件事，再用 `stmt` 寫入（規則在 `twmemokit/tools/stmt.py` 開頭與原則 §8）。
 
+一則事實的要點（`points`）可以是一句話，也可以寫成時間軸：`{"date": "09-09", "role": "校方", "actors": ["名冊裡的名字"], "text": "…"}`。`role` 是發言的一方（校方、家長、主管機關、議員…），`actors` 是 `people.yaml` 裡的人或機構。只要有一個要點是這種寫法，事實頁就把要點依日期排成時間軸，每點一張卡片：第一行是發言方與人名（滑過或點人名會顯示職稱），第二行是內容，下面是這點的來源。`side` 寫 `支持方` 的卡片靠左、`質疑方` 靠右，兩方都不是的（法院、媒體報導、背景）不寫，標成「其他」；只有一方時不分左右。公開版只顯示公眾人物與機構的名字；一般人的標籤拿掉，內文裡的名字換成發言方。已寫好的要點用 `points` 工具轉換：
+
+```bash
+uv run python -m twmemokit.tools.points show <事實 key>      # 列出要點與編號，並建議拆出開頭的日期
+uv run python -m twmemokit.tools.points apply edits.json     # [{"key", "i", "date", "actors", "role", "text", "why"}]；一句拆成多句用 "split": [...]
+```
+
+只改哪一點屬於哪一方用 `{"key", "set_sides": {"<編號>": "支持方" | "質疑方" | ""}, "why"}`，算改格式。工具會檢查數字沒少、`role` 不是空的、`actors` 都在名冊裡，修改前後記在 `timeline/rewrites/points.jsonl`。只把日期移出來、文字沒改時算改格式，不算更正。
+
 **⑦ 檢查**：`lint_text` 要零（會擋輸出的問題）；`--warn` 是要人看的提醒；`--style` 是寫法提醒；`privacy_lint` 是公開版的隱私關卡。改報告一律用 `twmemokit/tools/` 的工具（`report_edit`、`rejudge`、`fix_wording`、`rewrite_sources`、`addev`…），不要直接改 JSON：工具會檢查數字沒少、引號是原文，並留下修改前後；每份報告有修改次數上限（`edit_cap`），到了要人核准。
 
 **⑧ 交叉檢查**：讓另一個模型只依來源全文逐句比對事實。結果只記在報告，不改判定；被標記的由 Claude Code 回到來源原文核對，確定有錯才用工具改。沒有 key 時印「未設定，跳過」。

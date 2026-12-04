@@ -15,13 +15,13 @@
   --accent:#86a6ff;--accent-bg:#222c47;--sel:#20232a;
   --v-true:#48a878;--v-mostly:#5f9f7b;--v-ctx:#d6a224;--v-part:#e07a3a;--v-false:#e05252;--v-na:#5d616a;--v-sample:#3a3e46;
   --kmt:#7d9cf0;--dpp:#4cc283;--tpp:#3cc9c9;--sens:#f06a6a;--warn:#f0c674;--warn-bg:#352c14;--ok:#5ccf8b;--ok-bg:#1d3326;
-  --post-bg:#33261d;--fact-bg:#1d3326;--shadow:none;color-scheme:dark}}
+  --post-bg:#33261d;--fact-bg:#1d3326;--shadow:none;color-scheme:dark;}}
 :root[data-theme="dark"]{
   --bg:#121317;--surface:#1a1c21;--sunk:#16181c;--fg:#e8e8ea;--fg2:#b4b7be;--muted:#80848d;--line:#2a2d34;--line2:#363a42;
   --accent:#86a6ff;--accent-bg:#222c47;--sel:#20232a;
   --v-true:#48a878;--v-mostly:#5f9f7b;--v-ctx:#d6a224;--v-part:#e07a3a;--v-false:#e05252;--v-na:#5d616a;--v-sample:#3a3e46;
   --kmt:#7d9cf0;--dpp:#4cc283;--tpp:#3cc9c9;--sens:#f06a6a;--warn:#f0c674;--warn-bg:#352c14;--ok:#5ccf8b;--ok-bg:#1d3326;
-  --post-bg:#33261d;--fact-bg:#1d3326;--shadow:none;color-scheme:dark}
+  --post-bg:#33261d;--fact-bg:#1d3326;--shadow:none;color-scheme:dark;}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
@@ -134,6 +134,44 @@ mark{background:#ffe066;color:#1a1a1a;border-radius:2px;padding:0 1px}
 .points{margin:12px 0 0;padding:0;list-style:none;counter-reset:p}
 .points li{position:relative;padding:0 0 0 30px;margin:8px 0;font-size:15px;line-height:1.75;color:var(--fg2);counter-increment:p}
 .points li::before{content:counter(p);position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:50%;background:var(--surface);font-size:12px;text-align:center;line-height:20px;color:var(--muted)}
+/* a fact's points as a timeline (structured points): date and dot on a vertical line, then a white card with a grey bar on its left (支持方 dark, 質疑方 light) — who on the
+   first line, the text on the second; 支持方 cards left, 質疑方 cards indented right, 其他 with a pale bar. Greyscale like every fact (design system §1.2) */
+.plegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:14px 0 6px;font-size:12.5px;color:var(--muted)}
+.plegend span{display:inline-flex;align-items:center;gap:6px}
+.plegend{--side-o:color-mix(in srgb,var(--fg2) 45%,var(--muted));--side-c:color-mix(in srgb,var(--muted) 55%,var(--line2))}
+.plegend i{width:2px;height:13px;border-radius:1px;background:var(--side-o)}
+.plegend .civ i{background:var(--side-c)}
+.plegend .nside i{background:var(--line2)}
+.ptl{--dw:44px;--gap:18px;position:relative;margin:8px 0 0;padding:0;list-style:none}
+.ptl::before{content:"";position:absolute;left:calc(var(--dw) + var(--gap) / 2);top:8px;bottom:8px;width:1px;background:var(--line2)}
+.ptl li{display:grid;grid-template-columns:var(--dw) minmax(0,1fr);gap:0 var(--gap);margin:0 0 8px}
+.ptl .pd{position:relative;padding-top:11px;font-size:12.5px;line-height:1.5;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ptl .pgap .pgl{padding:6px 0 2px;font-size:12.5px;color:var(--muted)}
+.ptl .pd .py{display:block}
+.ptl .pd .ys{display:none}
+.ptl .pd.dot::after{content:"";position:absolute;top:15px;right:calc(var(--gap) / -2 - 4px);width:6px;height:6px;border-radius:50%;
+  border:1px solid var(--muted);background:var(--sunk)}
+.ptl{--side-o:color-mix(in srgb,var(--fg2) 45%,var(--muted));--side-c:color-mix(in srgb,var(--muted) 55%,var(--line2))}
+.ptl .pc{min-width:0;padding:9px 14px 10px;border-left:2px solid var(--side-o);border-radius:0;background:var(--surface)}
+.ptl li.civ .pc{border-left-color:var(--side-c)}
+.ptl .pc.plain,.ptl li.nside .pc{border-left-color:var(--line2)}
+.ptl li.civ .pc{margin-left:min(14%,84px)}
+.ptl .ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:2px;font-size:13px;color:var(--fg2)}
+.ptl .prole{padding:0 6px;border-radius:4px;background:var(--sunk);color:var(--fg2);font-size:12px;font-weight:600;line-height:20px}
+.ptl .pdot{display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--pc);vertical-align:1px}
+.ptl .pwho.priv{text-decoration:underline dashed var(--warn);text-underline-offset:3px}
+.ptl .ptitle{margin-left:6px;color:var(--muted);font-size:12px}
+.ptl .pt{font-size:15px;line-height:1.75;color:var(--fg);overflow-wrap:anywhere}
+.ptl .psrc{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:12px}
+.ptl .psrc a:not(.arch){color:var(--fg2);text-decoration:none}
+.ptl .psrc a:not(.arch):hover{text-decoration:underline}
+.ptl .psrc .srcw:has(a.arch){margin-right:0}
+.ptl .psrc .psd{color:var(--muted)}
+.ptl .pkey{padding:0 2px;border-radius:2px;background:var(--warn-bg)}
+@media (max-width:760px){
+  .ptl{--dw:38px;--gap:14px}
+  .ptl li.civ .pc{margin-left:18px}
+}
 .unv{margin-top:10px;font-size:13.5px;color:var(--warn)}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px;font-size:13px;color:var(--muted)}
 .meta .lbl{font-size:12px}

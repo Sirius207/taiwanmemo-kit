@@ -1,0 +1,135 @@
+"""Points of a fact (its timeline): plain strings, or structured objects that say when and who.
+
+    "2026-09-09 校方說明停課安排"                                  # a plain point (older facts)
+    {"date": "09-09", "role": "校方", "actors": ["某某國小"], "text": "說明停課安排"}
+
+`date` is "YYYY-MM-DD", "MM-DD" or ""; `role` is the speaking side in a few characters (校方, 家長, 主管機關…);
+`actors` are names as written in people.yaml (aliases resolve). Optional: `side` (SIDES: 支持方 cards sit left, 質疑方
+cards right; a point of neither side, such as a court or a news report, has none; the older 官方／民間 read as 支持方／質疑方),
+`marks` (phrases of the text to highlight, e.g. the figures two sides give differently) and `src` (URLs of the
+fact's sources that state this point; the page shows them, with their 存檔 link, under the point).
+A fact may mix both forms. The built page payload
+carries structured points as {"date", "role", "tags": [{"label", "title"}], "text"}; every reader of points goes
+through point_text / point_parts / point_strings here, so both forms (and the payload form) work everywhere.
+"""
+from __future__ import annotations
+
+import re
+
+from twmemokit.people import party_at
+
+# a leading date written into a plain point: 2026-09-23 / 2026/9/23 / 09-23 / 9/23 / 9 月 23 日, then a space or 「：」
+_DATE_PREFIX = re.compile(r"^\s*(?:(\d{4})\s*[-/年]\s*)?(\d{1,2})\s*(?:[-/](\d{1,2})[\s：:，,]+|月\s*(\d{1,2})\s*日[\s：:，,]*)")
+# any date token in a text (for telling a format-only conversion from a rewrite)
+DATES = re.compile(r"\d{4}\s*[-/年]\s*\d{1,2}\s*(?:[-/]\s*\d{1,2}|月\s*\d{1,2}\s*日|月)?"   # 2026-09-09, 2026-09, 2026 年 9 月
+                   r"|\d{1,2}\s*(?:[-/]\s*\d{1,2}|月\s*\d{1,2}\s*日)")
+
+
+SIDES = ("支持方", "質疑方")
+_OLD_SIDES = {"官方": "支持方", "民間": "質疑方"}     # the first names of the two sides
+
+
+def is_structured(p) -> bool:
+    return isinstance(p, dict)
+
+
+def point_text(p) -> str:
+    """The point's sentence (a plain point is all sentence)."""
+    return (p.get("text") or "") if isinstance(p, dict) else str(p or "")
+
+
+def point_parts(p) -> dict:
+    """{"date", "role", "actors", "text"} for either form (and for the page payload's {"tags": [{"label"}]})."""
+    if not isinstance(p, dict):
+        return {"date": "", "role": "", "actors": [], "text": str(p or "")}
+    actors = p.get("actors")
+    if actors is None:
+        actors = [t.get("label") or "" for t in p.get("tags") or [] if isinstance(t, dict)]
+    return {"date": str(p.get("date") or ""), "role": p.get("role") or "", "actors": [str(a) for a in actors or []],
+            "text": p.get("text") or "", "side": _OLD_SIDES.get(p.get("side"), p.get("side") or ""), "marks": [str(m) for m in p.get("marks") or [] if m],
+            "src": [str(u) for u in p.get("src") or [] if u]}
+
+
+def point_strings(p) -> list[str]:
+    """Every reader-facing string of a point: text, role and actor names (for search, lint and privacy checks)."""
+    x = point_parts(p)
+    return [s for s in [x["text"], x["role"], *x["actors"]] if s]
+
+
+def point_line(p) -> str:
+    """One line for tools and model prompts: 「09-09 校方（某某國小）：說明停課安排」, or the plain point."""
+    x = point_parts(p)
+    if not isinstance(p, dict):
+        return x["text"]
+    who = x["role"] + (f"（{'、'.join(x['actors'])}）" if x["actors"] else "")
+    head = " ".join(s for s in (x["date"], who) if s)
+    return f"{head}：{x['text']}" if head else x["text"]
+
+
+def points_text(points) -> str:
+    """All of a fact's point strings joined by spaces (search, regex checks)."""
+    return " ".join(s for p in points or [] for s in point_strings(p))
+
+
+def split_date(text: str) -> tuple[str, str]:
+    """(date, rest) when a plain point starts with a date (「09-23 校方說明」 -> ("09-23", "校方說明")); else ("", text).
+    The date comes back as YYYY-MM-DD or MM-DD."""
+    m = _DATE_PREFIX.match(text or "")
+    day = m and (m[3] or m[4])
+    if not m or not (1 <= int(m[2]) <= 12 and 1 <= int(day) <= 31):
+        return "", text or ""
+    md = f"{int(m[2]):02d}-{int(day):02d}"
+    return (f"{m[1]}-{md}" if m[1] else md), text[m.end():].lstrip()
+
+
+def full_date(point_date: str, fact_date: str) -> str:
+    """The point's date with the fact's year when it has none (「09-09」 on a 2026 fact -> 2026-09-09)."""
+    d = str(point_date or "")
+    if re.fullmatch(r"\d{2}-\d{2}", d) and re.match(r"\d{4}", str(fact_date or "")):
+        return f"{str(fact_date)[:4]}-{d}"
+    return d or str(fact_date or "")
+
+
+def actor_title(entry: dict | None, date: str) -> str:
+    """What a tag's tooltip says: a person's role (and party) on that date from people.yaml, or 「機構」."""
+    if not entry:
+        return ""
+    if entry.get("kind") == "機構":
+        return "機構" + (f"（{entry['party']}）" if entry.get("party") else "")
+    party, role = party_at(entry, date)
+    return f"{role}（{party}）" if role and party else role or party or ""
+
+
+def is_public_actor(entry: dict | None, figures: set[str] = frozenset(), name: str = "") -> bool:
+    """May the public page name this actor? Organisations and public figures only (principles §9): a people.yaml
+    entry not marked `exclude` that is a 機構, has a role in its affiliations, or a public-figure account. A name not
+    in people.yaml is treated as a private person."""
+    if not entry or entry.get("exclude"):
+        return False
+    if entry.get("kind") == "機構":
+        return True
+    return name in figures or any((a or {}).get("role") for a in entry.get("affiliations") or [])
+
+
+def payload_point(p, people: dict, alias: dict, fact_date: str, figures: set[str] = frozenset()):
+    """A point as the page payload carries it: plain points stay strings; structured ones become
+    {"date", "role", "tags": [{"label", "title", "public"}], "text", "side", "marks", "src"}. `public` says whether the public page may show
+    the tag (public_payload drops the flag and the private tags)."""
+    if not isinstance(p, dict):
+        return str(p or "")
+    x = point_parts(p)
+    when = full_date(x["date"], fact_date)
+    tags = []
+    for a in x["actors"]:
+        name = alias.get(a, a)
+        entry = people.get(name)
+        tags.append({"label": name, "title": actor_title(entry, when), "public": is_public_actor(entry, figures, name)})
+    return {"date": x["date"], "role": x["role"], "tags": tags, "text": x["text"],
+            "side": x["side"] if x["side"] in SIDES else "", "marks": [m for m in x["marks"] if m in x["text"]],
+            "src": x["src"]}
+
+
+def private_names(points) -> list[str]:
+    """Labels of the actor tags the public page must not show (payload points)."""
+    return [t["label"] for p in points or [] if isinstance(p, dict) for t in p.get("tags") or []
+            if isinstance(t, dict) and not t.get("public") and t.get("label")]

@@ -8,6 +8,7 @@ One matter = one statement: a proposal and its outcome, a plan and its progress,
 Each statement must stand alone: name the budget item / bill / person it is about (no 「此舉」「兩案」「她」 pointing outside the sentence); 預算刪凍 always names agency + item + amount.
 A statement never asserts that something was NOT confirmed (「官方未證實…」): that is the post check's status.
 Type: everything in a bill's life (提案、一讀、逕付二讀、三讀) is 提案; 表決 is only for non-bill votes (人事同意權 etc.).
+Points: plain strings, or timeline points {"date", "role", "actors", "text"} (twmemokit/fact_points.py; convert old ones with twmemokit.tools.points).
 Region: every statement carries region_topics [[地區, 子分類]] from the fact itself, never the post's lane; 子分類 only from the fixed list in twmemokit/topics.py (principles §8.6)."""
 import json, datetime
 from twmemokit import paths
