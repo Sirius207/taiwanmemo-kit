@@ -18,7 +18,7 @@ import re
 
 from twmemokit import profile
 from twmemokit.evidence_tiers import tier_for
-from twmemokit.fact_points import point_parts, points_text, timeline_hint
+from twmemokit.fact_points import hidden_public_hints, point_parts, points_text, timeline_hint
 from twmemokit.terminology import BANNED
 from twmemokit.sensitivity import judicial_text, no_record_text
 
@@ -663,6 +663,8 @@ def warn_payload(payload: dict) -> list[tuple[str, str, str]]:
     without 「據〇〇報導」."""
     out, seen = [], {}
     for f in payload.get("facts") or []:
+        out += [(f.get("key", ""), "隱私：可能是公眾人物，公開版卻不顯示（people.yaml 補職稱）", f"{name}：{why}")
+                for name, why in hidden_public_hints(f)]
         for m in f.get("mentions") or []:
             cv = {c.get("text"): c for c in (m.get("report") or {}).get("claims") or []}
             for c in cv.values():

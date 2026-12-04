@@ -20,6 +20,8 @@ ops:
   explanation    {"i", "new"}                           an explanation whose facts change (wording-only fixes go
                                                         through fix_wording.py instead)
   summary        {"old", "new"}                         the report summary (a changed label is a 改判)
+  link_key       {"sid", "key"}                          a statement about the same matter as a canonical fact (§8.5) links to
+                                                        it and shows its wording; its own text stays in the report
   event_title    {"new"}                                the report's event title, reworded neutrally (wording only;
                                                         refused if the new title still breaks facts_lint.title_issue)
   fact_text      {"key" (canonical, timeline/facts.json) or "sid" (a statement in this report), "new",
@@ -180,6 +182,15 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
             if u not in s.setdefault("evidence", []):
                 s["evidence"].append(u)
         return before, e["new"], (f"寫法：{why}（只改用字）" if e.get("wording") else f"更正事實：{why}"), not e.get("wording")
+    if op == "link_key":                          # the same matter as a canonical fact (§8.5): the statement shows that fact
+        if e["key"] not in canon:
+            raise ValueError(f"no canonical fact {e['key']!r}; write it first (stmt.canon)")
+        s = next(x for x in r["statements"] if str(x.get("id")) == str(e["sid"]))
+        if s.get("key") == e["key"]:
+            raise ValueError("already linked")
+        before = s.get("key") or ""
+        s["key"] = e["key"]
+        return before, e["key"], f"寫法：事實陳述併入同一則事實（{why}）", False
     if op == "event_title":                          # loaded or crime words in the title (§6.0): wording only
         from twmemokit.facts_lint import title_issue
         before = r.get("event_title") or ""
