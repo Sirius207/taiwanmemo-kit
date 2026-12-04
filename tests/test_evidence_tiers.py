@@ -43,3 +43,7 @@ def test_d_tier_source_being_checked_keeps_its_role():
     assert r["claims"][0]["evidence"][0]["role"] == "被查核對象"
     assert not d_only(r["claims"][0]["evidence"])
     assert not d_only(["https://zh.wikipedia.org/wiki/Example"], "維基百科條目「Example」遭提存廢討論")
+    wiki = "https://zh.wikipedia.org/wiki/Example"
+    assert not d_only([wiki], "中文維基百科「Example」條目被提出刪除")       # about the page itself
+    assert d_only([wiki], "某人生於1970年（據維基百科）")                  # citing it is still D-only
+    assert d_only([wiki], "據維基百科條目，某人遭刪除職務")
