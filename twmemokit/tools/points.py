@@ -16,6 +16,10 @@ fact's own sources first (a source the rewritten point rests on that the fact di
 can become several: {"key", "i", "split": [{"date", "actors", "role", "text"}, …], "why"}. Points are numbered from 0
 as `show` prints them; in one file, give a fact's edits from the highest `i` down, since a split shifts the points after it.
 
+New points (a fact written with none, or a later development): {"key", "add": [{piece}, …], "add_evidence": [url]?,
+"why"} appends them; the revision is 「補充：新增要點（…）」 — not on the public 更正紀錄, but it withdraws a report's
+human confirmation.
+
 Which side each point is on, without touching its text: {"key", "set_sides": {"<i>": "支持方" | "質疑方" | ""}, "why"}
 ("" = neither side, such as a court or a news report); wording only, 「寫法：時間軸標明支持方與質疑方（…，只改格式）」.
 
@@ -151,6 +155,24 @@ def set_sides(f: dict, e: dict) -> tuple[object, list, str]:
     return before, after, f"寫法：時間軸標明支持方與質疑方（{why + '，' if why else ''}只改格式）"
 
 
+def add_points(f: dict, e: dict, alias: dict) -> tuple[object, list[dict], str]:
+    """{"key", "add": [{piece}, …], "add_evidence": [url]?, "why"}: new points at the end of the fact's points (the page
+    orders them by date) — a fact written with no points yet, or a later development. A 「補充」, not a correction:
+    the public 更正紀錄 does not list it, but a report's human confirmation is withdrawn (new content).
+    Returns ([], new points, revision note)."""
+    pieces = [_piece(x, alias) for x in e.get("add") or []]
+    if not pieces:
+        raise ValueError("add is empty")
+    have = {point_text(p) for p in f.get("points") or []}
+    if dup := [p["text"] for p in pieces if p["text"] in have]:
+        raise ValueError(f"already a point of the fact: {dup}")
+    f["points"] = list(f.get("points") or []) + pieces
+    for u in e.get("add_evidence") or []:
+        if u not in (f.get("evidence") or []):
+            f.setdefault("evidence", []).append(u)
+    return [], pieces, f"補充：新增要點（{e.get('why') or ''}）"
+
+
 def _statement(r: dict, sid: str) -> dict:
     s = next((x for x in r.get("statements") or [] if str(x.get("id")) == sid), None)
     if s is None:
@@ -174,11 +196,12 @@ def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE
         for e in edits:
             try:
                 if e.get("key") in canon or "#" not in str(e.get("key")):
-                    if "set_sides" in e:
+                    if "set_sides" in e or "add" in e:
                         if e["key"] not in canon:
                             raise ValueError(f"no canonical fact {e['key']!r}")
-                        old, new, note = set_sides(canon[e["key"]], e)
-                        canon[e["key"]]["revisions"] = (canon[e["key"]].get("revisions") or []) + [{"date": now[:10], "note": note}]
+                        f = canon[e["key"]]
+                        old, new, note = set_sides(f, e) if "set_sides" in e else add_points(f, e, alias)
+                        f["revisions"] = (f.get("revisions") or []) + [{"date": now[:10], "note": note}]
                     else:
                         old, new, note = convert(canon, e, alias, now)
                     canon_done = True
@@ -193,9 +216,10 @@ def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE
                         reports[rid] = r
                     r = reports[rid]
                     s = _statement(r, sid)
-                    old, new, note = set_sides(s, e) if "set_sides" in e else edit_points(s, e, alias)
+                    old, new, note = (set_sides(s, e) if "set_sides" in e else add_points(s, e, alias) if "add" in e
+                                      else edit_points(s, e, alias))
                     r["revisions"] = (r.get("revisions") or []) + [{"date": now, "change": f"{sid}：{note}"}]
-                    if note.startswith("更正事實") and r.get("checked_by") == "human-confirmed":     # §8.9
+                    if note.startswith(("更正事實", "補充")) and r.get("checked_by") == "human-confirmed":     # §8.9
                         r["checked_by"] = "ai-draft"
                         r["revisions"].append({"date": now, "change": "撤回人工確認：確認後又修改內容"})
             except (ValueError, KeyError, TypeError, CapReached) as err:

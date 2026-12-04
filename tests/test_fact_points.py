@@ -331,3 +331,14 @@ def test_timeline_hint_for_a_story_over_time_or_several_sides():
     assert timeline_hint(over_time | {"points": [STRUCT]}) == ""                                   # already a timeline
     assert timeline_hint({"date": "2026", "text": "預算 3.5 億元，1.2 萬人受影響。"}) == ""            # numbers are not dates
     assert ("points", "寫法：適合寫成時間軸", timeline_hint(over_time)) in warn_fact(over_time)
+
+
+def test_points_tool_adds_new_points_as_a_supplement(ledger):
+    run, _ = ledger
+    piece = {"date": "09-15", "role": "教育局", "actors": ["青松市教育局"], "text": "教育局公布檢驗報告", "side": "支持方",
+             "src": ["https://news.example/9"]}
+    done, refused, f = run([{"key": "k", "add": [piece], "add_evidence": ["https://news.example/9"], "why": "後續發展"}])
+    assert (done, refused) == (1, 0) and f["points"][-1]["text"] == "教育局公布檢驗報告" and "https://news.example/9" in f["evidence"]
+    assert f["revisions"][-1]["note"] == "補充：新增要點（後續發展）"
+    assert run([{"key": "k", "add": [piece]}])[:2] == (0, 1)                 # the same point twice
+    assert run([{"key": "k", "add": []}])[:2] == (0, 1)
