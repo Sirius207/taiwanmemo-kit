@@ -14,6 +14,7 @@ through point_text / point_parts / point_strings here, so both forms (and the pa
 """
 from __future__ import annotations
 
+import datetime
 import re
 
 from twmemokit.people import party_at
@@ -133,3 +134,44 @@ def private_names(points) -> list[str]:
     """Labels of the actor tags the public page must not show (payload points)."""
     return [t["label"] for p in points or [] if isinstance(p, dict) for t in p.get("tags") or []
             if isinstance(t, dict) and not t.get("public") and t.get("label")]
+
+
+# a date written in a fact's text or points: 2026-09-09 / 2026/9/9 / 2026 年 9 月 9 日 / 09-09 / 9 月 9 日 / 2026-09 / 2026 年 9 月
+_ANY_DATE = re.compile(r"(?<![\d.])(?:(\d{4})\s*[-/年]\s*)?(\d{1,2})\s*(?:[-/]|月)\s*(\d{1,2})(?:\s*日)?(?![\d.])"
+                       r"|(?<![\d.])(\d{4})\s*[-/年]\s*(\d{1,2})(?:\s*月)?(?![\d.\-/])")
+# someone saying something: a side's claim, answer or rebuttal (支持方、質疑方 and the like)
+SAYS = re.compile(r"稱|表示|回應|批評|質疑|指出|反駁|澄清|否認|強調|主張|宣布")
+TIMELINE_DATES, TIMELINE_SPAN_DAYS, TIMELINE_SAYS = 3, 7, 3
+
+
+def fact_dates(f: dict) -> list[datetime.date]:
+    """The distinct dates a fact's text and points mention (a month-only date counts as its first day; an MM-DD date
+    takes the fact's year)."""
+    year = str(f.get("date") or "")[:4]
+    texts = [f.get("text") or ""] + [point_text(p) for p in f.get("points") or []]
+    texts += [point_parts(p)["date"] for p in f.get("points") or [] if isinstance(p, dict)]
+    out = set()
+    for t in texts:
+        for m in _ANY_DATE.finditer(t):
+            y, mo, d = (m[1] or year, m[2], m[3]) if m[2] else (m[4], m[5], "1")
+            try:
+                out.add(datetime.date(int(y), int(mo), int(d)))
+            except (TypeError, ValueError):
+                continue
+    return sorted(out)
+
+
+def timeline_hint(f: dict) -> str:
+    """Why a fact's points would read better as a timeline (twmemokit/tools/points.py), or "" — a fact already written
+    as one gets "". Either the story runs over time (TIMELINE_DATES dates or more, at least TIMELINE_SPAN_DAYS apart)
+    or several sides speak (TIMELINE_SAYS statements or more, or a 說法不一 note) on at least two dates."""
+    if any(isinstance(p, dict) for p in f.get("points") or []):
+        return ""
+    ds = fact_dates(f)
+    span = (ds[-1] - ds[0]).days if len(ds) > 1 else 0
+    if len(ds) >= TIMELINE_DATES and span >= TIMELINE_SPAN_DAYS:
+        return f"內文與要點有 {len(ds)} 個日期、前後 {span} 天"
+    says = len(SAYS.findall((f.get("text") or "") + " " + points_text(f.get("points"))))
+    if len(ds) >= 2 and (says >= TIMELINE_SAYS or f.get("disputed")):
+        return f"{says} 處各方說法（支持方、質疑方）、{len(ds)} 個日期"
+    return ""

@@ -49,7 +49,7 @@ uv run python -m twmemokit.tools.points show <事實 key>      # 列出要點與
 uv run python -m twmemokit.tools.points apply edits.json     # [{"key", "i", "date", "actors", "role", "text", "why"}]；一句拆成多句用 "split": [...]
 ```
 
-只改哪一點屬於哪一方用 `{"key", "set_sides": {"<編號>": "支持方" | "質疑方" | ""}, "why"}`，算改格式。工具會檢查數字沒少、`role` 不是空的、`actors` 都在名冊裡，修改前後記在 `timeline/rewrites/points.jsonl`。只把日期移出來、文字沒改時算改格式，不算更正。
+哪些事實該寫成時間軸見原則 §8.3 第 8 點；`lint_text.py --warn` 的「寫法：適合寫成時間軸」列出還沒寫成時間軸、但內文與要點有 3 個以上日期（前後至少 7 天）或多方說法的事實（`fact_points.timeline_hint`）。只改哪一點屬於哪一方用 `{"key", "set_sides": {"<編號>": "支持方" | "質疑方" | ""}, "why"}`，算改格式。工具會檢查數字沒少、`role` 不是空的、`actors` 都在名冊裡，修改前後記在 `timeline/rewrites/points.jsonl`。只把日期移出來、文字沒改時算改格式，不算更正。
 
 **⑦ 檢查**：`lint_text` 要零（會擋輸出的問題）；`--warn` 是要人看的提醒；`--style` 是寫法提醒；`privacy_lint` 是公開版的隱私關卡。改報告一律用 `twmemokit/tools/` 的工具（`report_edit`、`rejudge`、`fix_wording`、`rewrite_sources`、`addev`…），不要直接改 JSON：工具會檢查數字沒少、引號是原文，並留下修改前後；每份報告有修改次數上限（`edit_cap`），到了要人核准。
 
