@@ -7,7 +7,8 @@ with the before and after in timeline/rewrites/points.jsonl.
 A structured point is {"date": "2026-09-09" | "09-09" | "", "role": "校方", "actors": ["<people.yaml name>", …],
 "text": "…", "side": "官方" | "民間" (optional: left or right card), "marks": ["…"] (optional: phrases of the text to
 highlight, such as the figures the sides give differently), "src": ["<url>", …] (optional: the fact's sources that
-state the point, shown under it with their 存檔 link)} (twmemokit/fact_points.py); the facts page shows a fact with any of them as a timeline. One plain point
+state the point, shown under it with their 存檔 link)}. An entry's "add_evidence": [url, …] adds those URLs to the
+fact's own sources first (a source the rewritten point rests on that the fact did not list yet) (twmemokit/fact_points.py); the facts page shows a fact with any of them as a timeline. One plain point
 can become several: {"key", "i", "split": [{"date", "actors", "role", "text"}, …], "why"}. Points are numbered from 0
 as `show` prints them; in one file, give a fact's edits from the highest `i` down, since a split shifts the points after it.
 
@@ -98,6 +99,9 @@ def convert(canon: dict, e: dict, alias: dict, now: str) -> tuple[object, list[d
     else:
         note = f"更正事實：要點改寫（{why}）"
     f["points"] = pts[:i] + pieces + pts[i + 1:]
+    for u in e.get("add_evidence") or []:                # the source the rewritten point rests on, not yet on the fact
+        if u not in f.setdefault("evidence", []):
+            f["evidence"].append(u)
     f["revisions"] = (f.get("revisions") or []) + [{"date": now[:10], "note": note}]
     return old, pieces, note
 

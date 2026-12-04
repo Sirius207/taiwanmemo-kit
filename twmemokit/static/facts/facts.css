@@ -148,7 +148,7 @@ mark{background:#ffe066;color:#1a1a1a;border-radius:2px;padding:0 1px}
 .ptl .pd.dot::after{content:"";position:absolute;top:15px;right:calc(var(--gap) / -2 - 4px);width:6px;height:6px;border-radius:50%;
   border:1px solid var(--muted);background:var(--sunk)}
 .ptl{--side-o:color-mix(in srgb,var(--fg2) 45%,var(--muted));--side-c:color-mix(in srgb,var(--muted) 55%,var(--line2))}
-.ptl .pc{min-width:0;padding:9px 14px 10px;border-left:2px solid var(--side-o);border-radius:0 12px 12px 0;background:var(--surface)}
+.ptl .pc{min-width:0;padding:9px 14px 10px;border-left:2px solid var(--side-o);border-radius:0;background:var(--surface)}
 .ptl li.civ .pc{border-left-color:var(--side-c)}
 .ptl .pc.plain{border-left-color:var(--line2)}
 .ptl li.civ .pc{margin-left:min(14%,84px)}

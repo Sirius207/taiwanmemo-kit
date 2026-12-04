@@ -174,8 +174,10 @@ def test_points_apply_refuses_a_split_that_drops_a_number(ledger):
 
 def test_points_apply_marks_a_rewrite_as_a_correction(ledger):
     run, _ = ledger
-    *_, f = run([{"key": "k", "i": 0, "date": "09-08", "role": "校方", "actors": [], "text": "校方宣布全校停課 3 天", "why": "依公告"}])
+    *_, f = run([{"key": "k", "i": 0, "date": "09-08", "role": "校方", "actors": [], "text": "校方宣布全校停課 3 天", "why": "依公告",
+                  "src": ["https://news.example/9"], "add_evidence": ["https://news.example/9"]}])
     assert f["revisions"][-1]["note"].startswith("更正事實")
+    assert f["evidence"][-1] == "https://news.example/9" and f["points"][0]["src"] == ["https://news.example/9"]
 
 
 def test_points_show_suggests_a_date_split(ledger, monkeypatch):
@@ -228,3 +230,15 @@ console.log(JSON.stringify({{words: pts.flatMap(pointWords), plain: pointsHtml({
     # a date shows once per day, with a dot on the line; a plain point is a card with no head, and points with no date go last
     assert ">9/9<" in h and h.count(">9/10</time>") == 1 and h.count('class="pd dot"') == 2
     assert h.endswith('<li><span class="pd"></span><div class="pc plain"><div class="pt">舊寫法</div></div></li></ol>')
+
+
+def test_a_source_known_only_by_its_url_takes_the_outlet_name_the_reports_use(tmp_path):
+    from tests.test_facts_data import URL, report, setup
+    from urllib.parse import urlparse
+    other = f"https://news.{urlparse(URL).hostname.removeprefix('www.')}/another-story"     # same site, not in any report
+    canon = {"k1": {"text": "青松市停課爭議", "type": "事件", "date": "2026-09-08", "actors": [],
+                    "points": ["2026-09-08 校方公告停課"], "evidence": [other]}}
+    s = {"id": "s1", "key": "k1", "claims": [0], "evidence": []}
+    out = setup(tmp_path, [report("R1", "P1", "法案-0001", [s])], canon)
+    f = next(x for x in out["facts"] if x["key"] == "k1")
+    assert next(x for x in f["sources"] if x["url"] == other)["publisher"] == "中央社"
