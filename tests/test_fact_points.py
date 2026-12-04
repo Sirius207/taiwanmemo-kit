@@ -49,7 +49,10 @@ def test_payload_normalises_string_and_structured_points(tmp_path):
     assert payload_point("舊寫法的要點", ppl, alias, "2026-09-01") == "舊寫法的要點"
     p = payload_point(STRUCT, ppl, alias, "2026-09-01")
     assert p == {"date": "09-09", "role": "議員", "text": "質詢停課安排",
-                 "tags": [{"label": "林文昊", "title": "市議員（甲黨）", "public": True}]}      # alias resolved, role on the date
+                 "tags": [{"label": "林文昊", "title": "市議員（甲黨）", "public": True}], "side": "", "marks": [], "src": []}   # alias resolved
+    # side and marks pass through; a mark the text doesn't contain is dropped
+    sm = payload_point(STRUCT | {"side": "民間", "marks": ["停課", "不在文中"]}, ppl, alias, "2026")
+    assert sm["side"] == "民間" and sm["marks"] == ["停課"]
     org = payload_point({"role": "教育局", "actors": ["青松市教育局"], "text": "回應"}, ppl, alias, "2026")
     assert org["tags"] == [{"label": "青松市教育局", "title": "機構", "public": True}]
     private = payload_point({"role": "家長", "actors": ["陳一般", "王路人"], "text": "陳一般說明"}, ppl, alias, "2026")
@@ -92,7 +95,7 @@ def test_public_mode_keeps_public_tags_and_drops_private_people(tmp_path):
 
 def test_public_mode_shows_no_tags_on_points_built_elsewhere():
     g = _public([{"key": "K", "text": "t", "points": [{"role": "校方", "actors": ["某人"], "text": "說明"}], "mentions": []}])
-    assert g["points"] == [{"date": "", "role": "校方", "tags": [], "text": "說明"}]
+    assert g["points"] == [{"date": "", "role": "校方", "tags": [], "text": "說明", "side": "", "marks": [], "src": []}]
 
 
 def test_lint_reads_structured_points():
@@ -146,7 +149,8 @@ def test_points_apply_refuses_dropped_numbers_unknown_actors_and_empty_role(ledg
     run, _ = ledger
     assert run([{"key": "k", "i": 0, "date": "09-08", "role": "校方", "actors": [], "text": "校方公告停課", "why": "w"}])[:2] == (0, 1)
     assert run([{"key": "k", "i": 0, "date": "09-08", "role": "校方", "actors": ["某某國小"], "text": "公告停課 3 天", "why": "w"}])[:2] == (0, 1)
-    assert run([{"key": "k", "i": 0, "date": "09-08", "role": "", "actors": [], "text": "公告停課 3 天", "why": "w"}])[:2] == (0, 1)
+    assert run([{"key": "k", "i": 0, "date": "09-08", "role": "", "actors": ["某某國小"], "text": "公告停課 3 天", "why": "w"}])[:2] == (0, 1)
+    assert run([{"key": "k", "i": 0, "date": "09-08", "role": "校方", "actors": [], "text": "校方公告停課 3 天", "src": ["自由時報"], "why": "w"}])[:2] == (0, 1)
     assert run([{"key": "k", "i": 5, "date": "", "role": "校方", "actors": [], "text": "x", "why": "w"}])[:2] == (0, 1)
     *_, f = run([])
     assert f["points"][0] == "09-08 校方公告停課 3 天" and "revisions" not in f      # nothing written
@@ -185,7 +189,7 @@ def _page_functions() -> str:
     import re
     from twmemokit.web import FACTS_DIR
     js = (FACTS_DIR / "facts.js").read_text(encoding="utf-8")
-    parts = [re.search(rf"^const {n} = .*?;$", js, re.M | re.S)[0] for n in ("esc", "pointWords")]
+    parts = [re.search(rf"^const {n} = .*?;$", js, re.M | re.S)[0] for n in ("esc", "pointWords", "PC", "srcName", "archLink")]
     parts.append(re.search(r"^const hl = \(s\) => \{.*?^\};$", js, re.M | re.S)[0])
     parts += [re.search(rf"^function {n}\(.*?^\}}$", js, re.M | re.S)[0] for n in ("pointDate", "pointsHtml")]
     return "let Q = '';\n" + "\n".join(parts)
@@ -200,17 +204,27 @@ def _node(script: str) -> str:
 
 
 def test_page_search_words_and_timeline_markup():
-    pts = [STRUCT | {"tags": [{"label": "林文昊", "title": "市議員（甲黨）"}]},
-           {"date": "2026-09-10", "role": "教育局", "tags": [{"label": "青松市教育局", "title": "機構"}], "text": "回應"},
-           {"date": "", "role": "議員", "tags": [], "text": "再次質詢"}, "舊寫法"]
+    pts = [STRUCT | {"tags": [{"label": "林文昊", "title": "市議員（甲黨）"}], "side": "民間", "marks": ["停課"],
+                     "src": ["https://news.example/1", "https://gone.example/2"]},
+           {"date": "2026-09-10", "role": "教育局", "tags": [{"label": "青松市教育局", "title": "機構"}], "text": "回應", "side": "官方"},
+           "舊寫法", {"date": "2026-09-10", "role": "議員", "tags": [], "text": "再次質詢", "side": "民間"}]
     out = json.loads(_node(_page_functions() + f"""
 const pts = {json.dumps(pts, ensure_ascii=False)};
 console.log(JSON.stringify({{words: pts.flatMap(pointWords), plain: pointsHtml({{points: ["a", "b"], date: "2026-09-08"}}),
-  html: pointsHtml({{points: pts, date: "2026-09-08"}})}}));"""))
+  html: pointsHtml({{points: pts, date: "2026-09-08", sources: [{{url: "https://news.example/1", publisher: "青松日報",
+    archive_url: "https://web.archive.org/x"}}]}})}}));"""))
     assert {"議員", "林文昊", "教育局", "青松市教育局", "回應", "舊寫法"} <= set(out["words"])
     assert out["plain"] == '<ol class="points"><li>a</li><li>b</li></ol>'          # string-only facts render as before
     h = out["html"]
-    assert h.startswith('<ol class="ptl">') and h.count("<li>") == 4
-    assert 'class="prole r1">議員' in h and 'class="prole r2">教育局' in h and h.count(" r1") == 3   # same role, same colour
-    assert 'data-tip="市議員（甲黨）" aria-label="林文昊：市議員（甲黨）"' in h and ">9/9<" in h and ">9/10</time>" in h
-    assert '<li><span class="pd"></span><span class="pw"></span><span class="pt">舊寫法</span></li>' in h
+    # a point's sources sit under it with their 存檔 link; a URL that is not one of the fact's sources is left out
+    assert '<div class="psrc"><span class="srcw"><a href="https://news.example/1"' in h and '>青松日報</a><a class="arch" href="https://web.archive.org/x"' in h
+    assert "gone.example" not in h and h.count('class="psrc"') == 1
+    # 官方 cards left, 民間 cards indented; the legend says which is which (greyscale, no role colours)
+    assert h.startswith('<div class="plegend"><span><i></i>官方（靠左）</span><span class="civ"><i></i>民間（靠右）</span></div><ol class="ptl">') and h.count('<li class="civ">') == 2
+    assert " r1" not in h and "ro1" not in h
+    # the card's first line says who (name and title; an organisation shows no 「機構」), the second the text, marks highlighted
+    assert '<span class="pwho">林文昊<span class="ptitle">市議員（甲黨）</span></span>' in h and "機構" not in h
+    assert '質詢<span class="pkey">停課</span>安排' in h
+    # a date shows once per day, with a dot on the line; a plain point is a card with no head, and points with no date go last
+    assert ">9/9<" in h and h.count(">9/10</time>") == 1 and h.count('class="pd dot"') == 2
+    assert h.endswith('<li><span class="pd"></span><div class="pc plain"><div class="pt">舊寫法</div></div></li></ol>')

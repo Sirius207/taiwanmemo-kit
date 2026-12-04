@@ -8,9 +8,6 @@
   --kmt:#2350b8;--dpp:#1a9550;--tpp:#14a5a5;--other:#8a8d94;
   --warn:#9a6a00;--warn-bg:#fdf3d7;--sens:#b4232a;--ok:#2f855a;--ok-bg:#e8f5ec;
   --post-bg:#fbf1ea;--fact-bg:#e8f5ec;
-  /* who speaks in a fact's timeline (one colour per role): muted, apart from the verdict and party colours */
-  --role1:#4b5a99;--role1-bg:#eceef7;--role2:#8a4b7c;--role2-bg:#f5ecf3;--role3:#87603a;--role3-bg:#f4eee6;
-  --role4:#46697f;--role4-bg:#e9f0f4;--role5:#6b6a2c;--role5-bg:#f1f0e1;--role6:#6a55a0;--role6-bg:#efecf7;
   --shadow:0 1px 2px rgba(20,20,30,.06),0 4px 16px rgba(20,20,30,.05);
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
@@ -18,17 +15,13 @@
   --accent:#86a6ff;--accent-bg:#222c47;--sel:#20232a;
   --v-true:#48a878;--v-mostly:#5f9f7b;--v-ctx:#d6a224;--v-part:#e07a3a;--v-false:#e05252;--v-na:#5d616a;--v-sample:#3a3e46;
   --kmt:#7d9cf0;--dpp:#4cc283;--tpp:#3cc9c9;--sens:#f06a6a;--warn:#f0c674;--warn-bg:#352c14;--ok:#5ccf8b;--ok-bg:#1d3326;
-  --post-bg:#33261d;--fact-bg:#1d3326;--shadow:none;color-scheme:dark;
-  --role1:#a3b0e6;--role1-bg:#23273a;--role2:#d9a2cb;--role2-bg:#33232f;--role3:#d9b48c;--role3-bg:#322a21;
-  --role4:#9cc0d6;--role4-bg:#1f2c34;--role5:#c9c784;--role5-bg:#2c2c1c;--role6:#bba9e8;--role6-bg:#2a2538}}
+  --post-bg:#33261d;--fact-bg:#1d3326;--shadow:none;color-scheme:dark;}}
 :root[data-theme="dark"]{
   --bg:#121317;--surface:#1a1c21;--sunk:#16181c;--fg:#e8e8ea;--fg2:#b4b7be;--muted:#80848d;--line:#2a2d34;--line2:#363a42;
   --accent:#86a6ff;--accent-bg:#222c47;--sel:#20232a;
   --v-true:#48a878;--v-mostly:#5f9f7b;--v-ctx:#d6a224;--v-part:#e07a3a;--v-false:#e05252;--v-na:#5d616a;--v-sample:#3a3e46;
   --kmt:#7d9cf0;--dpp:#4cc283;--tpp:#3cc9c9;--sens:#f06a6a;--warn:#f0c674;--warn-bg:#352c14;--ok:#5ccf8b;--ok-bg:#1d3326;
-  --post-bg:#33261d;--fact-bg:#1d3326;--shadow:none;color-scheme:dark;
-  --role1:#a3b0e6;--role1-bg:#23273a;--role2:#d9a2cb;--role2-bg:#33232f;--role3:#d9b48c;--role3-bg:#322a21;
-  --role4:#9cc0d6;--role4-bg:#1f2c34;--role5:#c9c784;--role5-bg:#2c2c1c;--role6:#bba9e8;--role6-bg:#2a2538}
+  --post-bg:#33261d;--fact-bg:#1d3326;--shadow:none;color-scheme:dark;}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
@@ -141,34 +134,39 @@ mark{background:#ffe066;color:#1a1a1a;border-radius:2px;padding:0 1px}
 .points{margin:12px 0 0;padding:0;list-style:none;counter-reset:p}
 .points li{position:relative;padding:0 0 0 30px;margin:8px 0;font-size:15px;line-height:1.75;color:var(--fg2);counter-increment:p}
 .points li::before{content:counter(p);position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:50%;background:var(--surface);font-size:12px;text-align:center;line-height:20px;color:var(--muted)}
-/* a fact's points as a timeline (structured points): date | role and actors | text; narrow screens stack them */
-.ptl{margin:12px 0 0;padding:0;list-style:none}
-.ptl li{display:grid;grid-template-columns:3.6em 8.5em minmax(0,1fr);gap:4px 10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
-.ptl li:first-child{border-top:0;padding-top:2px}
-.ptl .pd{font-size:12.5px;line-height:26px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.ptl .pw{display:flex;flex-wrap:wrap;gap:4px;min-width:0;padding-top:2px}
-.ptl .pt{font-size:15px;line-height:1.75;color:var(--fg2);min-width:0;overflow-wrap:anywhere}
-.prole,.ptag{--rc:var(--muted);--rb:var(--surface);display:inline-block;max-width:100%;border-radius:4px;padding:0 6px;font:inherit;font-size:12px;line-height:20px;overflow-wrap:anywhere;text-align:left}
-.prole{background:var(--rb);color:var(--rc);font-weight:600}
-.ptag{background:none;color:var(--fg2);border:1px solid var(--rc);line-height:18px}
-.ptag.priv{border-style:dashed}
-.r1{--rc:var(--role1);--rb:var(--role1-bg)}.r2{--rc:var(--role2);--rb:var(--role2-bg)}.r3{--rc:var(--role3);--rb:var(--role3-bg)}
-.r4{--rc:var(--role4);--rb:var(--role4-bg)}.r5{--rc:var(--role5);--rb:var(--role5-bg)}.r6{--rc:var(--role6);--rb:var(--role6-bg)}
-/* a tag's title (職稱, 機構): a small tooltip on hover, keyboard focus or tap (.on, facts.js) */
-button.ptag{position:relative;cursor:help}
-button.ptag:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-button.ptag::after{content:attr(data-tip);display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:3;width:max-content;max-width:14em;
-  padding:3px 8px;border-radius:6px;background:var(--fg);color:var(--bg);font-size:12px;font-weight:400;line-height:1.5;white-space:normal;pointer-events:none}
-button.ptag:hover::after,button.ptag:focus-visible::after,button.ptag.on::after{display:block}
+/* a fact's points as a timeline (structured points): date and dot on a vertical line, then a white card with a grey bar on its left (官方 dark, 民間 light) — who on the
+   first line, the text on the second; 官方 cards left, 民間 cards indented right. Greyscale like every fact (design system §1.2) */
+.plegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:14px 0 6px;font-size:12.5px;color:var(--muted)}
+.plegend span{display:inline-flex;align-items:center;gap:6px}
+.plegend{--side-o:color-mix(in srgb,var(--fg2) 45%,var(--muted));--side-c:color-mix(in srgb,var(--muted) 55%,var(--line2))}
+.plegend i{width:2px;height:13px;border-radius:1px;background:var(--side-o)}
+.plegend .civ i{background:var(--side-c)}
+.ptl{--dw:44px;--gap:18px;position:relative;margin:8px 0 0;padding:0;list-style:none}
+.ptl::before{content:"";position:absolute;left:calc(var(--dw) + var(--gap) / 2);top:8px;bottom:8px;width:1px;background:var(--line2)}
+.ptl li{display:grid;grid-template-columns:var(--dw) minmax(0,1fr);gap:0 var(--gap);margin:0 0 8px}
+.ptl .pd{position:relative;padding-top:11px;font-size:12.5px;line-height:1.5;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ptl .pd.dot::after{content:"";position:absolute;top:15px;right:calc(var(--gap) / -2 - 4px);width:6px;height:6px;border-radius:50%;
+  border:1px solid var(--muted);background:var(--sunk)}
+.ptl{--side-o:color-mix(in srgb,var(--fg2) 45%,var(--muted));--side-c:color-mix(in srgb,var(--muted) 55%,var(--line2))}
+.ptl .pc{min-width:0;padding:9px 14px 10px;border-left:2px solid var(--side-o);border-radius:0 12px 12px 0;background:var(--surface)}
+.ptl li.civ .pc{border-left-color:var(--side-c)}
+.ptl .pc.plain{border-left-color:var(--line2)}
+.ptl li.civ .pc{margin-left:min(14%,84px)}
+.ptl .ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin-bottom:2px;font-size:13px;color:var(--fg2)}
+.ptl .prole{padding:0 6px;border-radius:4px;background:var(--sunk);color:var(--fg2);font-size:12px;font-weight:600;line-height:20px}
+.ptl .pdot{display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--pc);vertical-align:1px}
+.ptl .pwho.priv{text-decoration:underline dashed var(--warn);text-underline-offset:3px}
+.ptl .ptitle{margin-left:6px;color:var(--muted);font-size:12px}
+.ptl .pt{font-size:15px;line-height:1.75;color:var(--fg);overflow-wrap:anywhere}
+.ptl .psrc{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:12px}
+.ptl .psrc a:not(.arch){color:var(--fg2);text-decoration:none}
+.ptl .psrc a:not(.arch):hover{text-decoration:underline}
+.ptl .psrc .srcw:has(a.arch){margin-right:0}
+.ptl .psrc .psd{color:var(--muted)}
+.ptl .pkey{padding:0 2px;border-radius:2px;background:var(--warn-bg)}
 @media (max-width:760px){
-  .ptl li{grid-template-columns:auto minmax(0,1fr);gap:2px 8px}
-  .ptl .pd:empty{display:none}
-  .ptl .pd:empty+.pw{grid-column:1/-1}
-  .ptl .pw:empty{display:none}
-  .ptl .pt{grid-column:1/-1}
-  /* no room for a floating box at the edge: the title opens inside the tag, so nothing scrolls sideways */
-  button.ptag::after{position:static;display:none;width:auto;max-width:none;padding:0;background:none;color:var(--muted)}
-  button.ptag:hover::after,button.ptag:focus-visible::after,button.ptag.on::after{display:inline;content:"・" attr(data-tip)}
+  .ptl{--dw:34px;--gap:14px}
+  .ptl li.civ .pc{margin-left:18px}
 }
 .unv{margin-top:10px;font-size:13.5px;color:var(--warn)}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px;font-size:13px;color:var(--muted)}

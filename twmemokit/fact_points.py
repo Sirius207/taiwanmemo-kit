@@ -4,7 +4,10 @@
     {"date": "09-09", "role": "校方", "actors": ["某某國小"], "text": "說明停課安排"}
 
 `date` is "YYYY-MM-DD", "MM-DD" or ""; `role` is the speaking side in a few characters (校方, 家長, 主管機關…);
-`actors` are names as written in people.yaml (aliases resolve). A fact may mix both forms. The built page payload
+`actors` are names as written in people.yaml (aliases resolve). Optional: `side` (SIDES: 官方 cards sit left, 民間
+cards right) `marks` (phrases of the text to highlight, e.g. the figures two sides give differently) and `src` (URLs of the
+fact's sources that state this point; the page shows them, with their 存檔 link, under the point).
+A fact may mix both forms. The built page payload
 carries structured points as {"date", "role", "tags": [{"label", "title"}], "text"}; every reader of points goes
 through point_text / point_parts / point_strings here, so both forms (and the payload form) work everywhere.
 """
@@ -18,6 +21,9 @@ from twmemokit.people import party_at
 _DATE_PREFIX = re.compile(r"^\s*(?:(\d{4})\s*[-/年]\s*)?(\d{1,2})\s*(?:[-/](\d{1,2})[\s：:，,]+|月\s*(\d{1,2})\s*日[\s：:，,]*)")
 # any date token in a text (for telling a format-only conversion from a rewrite)
 DATES = re.compile(r"(?:\d{4}\s*[-/年]\s*)?\d{1,2}\s*(?:[-/]\s*\d{1,2}|月\s*\d{1,2}\s*日)")
+
+
+SIDES = ("官方", "民間")
 
 
 def is_structured(p) -> bool:
@@ -37,7 +43,8 @@ def point_parts(p) -> dict:
     if actors is None:
         actors = [t.get("label") or "" for t in p.get("tags") or [] if isinstance(t, dict)]
     return {"date": str(p.get("date") or ""), "role": p.get("role") or "", "actors": [str(a) for a in actors or []],
-            "text": p.get("text") or ""}
+            "text": p.get("text") or "", "side": p.get("side") or "", "marks": [str(m) for m in p.get("marks") or [] if m],
+            "src": [str(u) for u in p.get("src") or [] if u]}
 
 
 def point_strings(p) -> list[str]:
@@ -103,7 +110,7 @@ def is_public_actor(entry: dict | None, figures: set[str] = frozenset(), name: s
 
 def payload_point(p, people: dict, alias: dict, fact_date: str, figures: set[str] = frozenset()):
     """A point as the page payload carries it: plain points stay strings; structured ones become
-    {"date", "role", "tags": [{"label", "title", "public"}], "text"}. `public` says whether the public page may show
+    {"date", "role", "tags": [{"label", "title", "public"}], "text", "side", "marks", "src"}. `public` says whether the public page may show
     the tag (public_payload drops the flag and the private tags)."""
     if not isinstance(p, dict):
         return str(p or "")
@@ -114,7 +121,9 @@ def payload_point(p, people: dict, alias: dict, fact_date: str, figures: set[str
         name = alias.get(a, a)
         entry = people.get(name)
         tags.append({"label": name, "title": actor_title(entry, when), "public": is_public_actor(entry, figures, name)})
-    return {"date": x["date"], "role": x["role"], "tags": tags, "text": x["text"]}
+    return {"date": x["date"], "role": x["role"], "tags": tags, "text": x["text"],
+            "side": x["side"] if x["side"] in SIDES else "", "marks": [m for m in x["marks"] if m in x["text"]],
+            "src": x["src"]}
 
 
 def private_names(points) -> list[str]:

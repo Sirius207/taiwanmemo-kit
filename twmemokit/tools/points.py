@@ -5,11 +5,13 @@ with the before and after in timeline/rewrites/points.jsonl.
     uv run python -m twmemokit.tools.points apply FILE.json     # [{"key", "i", "date", "actors", "role", "text", "why"}, …]
 
 A structured point is {"date": "2026-09-09" | "09-09" | "", "role": "校方", "actors": ["<people.yaml name>", …],
-"text": "…"} (twmemokit/fact_points.py); the facts page shows a fact with any of them as a timeline. One plain point
+"text": "…", "side": "官方" | "民間" (optional: left or right card), "marks": ["…"] (optional: phrases of the text to
+highlight, such as the figures the sides give differently), "src": ["<url>", …] (optional: the fact's sources that
+state the point, shown under it with their 存檔 link)} (twmemokit/fact_points.py); the facts page shows a fact with any of them as a timeline. One plain point
 can become several: {"key", "i", "split": [{"date", "actors", "role", "text"}, …], "why"}. Points are numbered from 0
 as `show` prints them; in one file, give a fact's edits from the highest `i` down, since a split shifts the points after it.
 
-Refused: an empty `role`; an actor that is not a name or alias in people.yaml (leave `actors` empty for a point that
+Refused: an empty `role` on a point with actors (a background point with no actors may have none); an actor that is not a name or alias in people.yaml (leave `actors` empty for a point that
 names only the side, 「家長」「校方」); a number in the old point missing from the new text and date (for a split, from
 all the pieces together); an `i` that is not a point of the fact.
 
@@ -27,7 +29,7 @@ import sys
 from pathlib import Path
 
 from twmemokit import paths
-from twmemokit.fact_points import DATES, point_line, point_parts, point_text, split_date
+from twmemokit.fact_points import DATES, SIDES, point_line, point_parts, point_text, split_date
 from twmemokit.locks import save_lock
 from twmemokit.people import load_people
 
@@ -50,15 +52,25 @@ def _bare(t: str) -> str:
 
 def _piece(x: dict, alias: dict) -> dict:
     role = (x.get("role") or "").strip()
-    if not role:
-        raise ValueError("role is empty (the speaking side: 校方, 家長, 主管機關…)")
+    if not role and x.get("actors"):
+        raise ValueError("role is empty (the speaking side: 校方, 家長, 主管機關…); only a background point with no actors may leave it empty")
     unknown = [a for a in x.get("actors") or [] if a not in alias]
     if unknown:
         raise ValueError(f"not in people.yaml (names or aliases): {unknown}; add them to the roster first, or leave actors empty")
     text = (x.get("text") or "").strip()
     if not text:
         raise ValueError("text is empty")
-    return {"date": str(x.get("date") or ""), "role": role, "actors": list(x.get("actors") or []), "text": text}
+    side = x.get("side") or ""
+    if side and side not in SIDES:
+        raise ValueError(f"side must be one of {SIDES} or empty, not {side!r}")
+    marks = [m for m in x.get("marks") or [] if m]
+    if missing := [m for m in marks if m not in text]:
+        raise ValueError(f"marks not in the text: {missing}")
+    src = [u for u in x.get("src") or [] if u]
+    if bad := [u for u in src if not str(u).startswith(("http://", "https://"))]:
+        raise ValueError(f"src must be URLs of the fact's sources: {bad}")
+    out = {"date": str(x.get("date") or ""), "role": role, "actors": list(x.get("actors") or []), "text": text}
+    return out | ({"side": side} if side else {}) | ({"marks": marks} if marks else {}) | ({"src": src} if src else {})
 
 
 def convert(canon: dict, e: dict, alias: dict, now: str) -> tuple[object, list[dict], str]:

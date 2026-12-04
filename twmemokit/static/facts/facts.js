@@ -436,25 +436,56 @@ function pointDate(d, factDate) {
   return esc(d || "");
 }
 
-// points: a numbered list, or — once any point says when and who — a timeline: date | role and actors | text.
-// Each role keeps one colour on the fact (order of first appearance); the colours are a neutral set (--role1…6),
-// never the verdict colours, which belong to posts. A tag's title (職稱, 機構) shows on hover, focus or tap.
+// points: a numbered list, or — once any point says when and who — a timeline of cards on a vertical line: the date
+// and a dot on the line, then a card whose first line says who (role, name, title; a party dot for a person) and whose
+// second line is the text, then its sources with their 存檔 links. 官方 cards sit left, 民間 cards are indented right (point.side). Greyscale only, as for
+// every fact (docs/design-system.md §1.2); point.marks are highlighted with the 提醒 colour. Points with no date go last.
 function pointsHtml(f) {
   const pts = f.points || [];
   if (!pts.length) return "";
   if (pts.every((p) => typeof p === "string")) return `<ol class="points">${pts.map((x) => `<li>${hl(x)}</li>`).join("")}</ol>`;
-  const roles = [...new Set(pts.map((p) => typeof p === "string" ? "" : p.role).filter(Boolean))];
-  const rc = (role) => role ? ` r${roles.indexOf(role) % 6 + 1}` : "";
-  const tag = (t, role) => {
-    const tip = t.title || (t.public === false ? "公開版不顯示" : "");
-    return tip ? `<button type="button" class="ptag${rc(role)}${t.public === false ? " priv" : ""}" data-tip="${esc(tip)}" aria-label="${esc(t.label)}：${esc(tip)}">${hl(t.label)}</button>`
-      : `<span class="ptag${rc(role)}">${hl(t.label)}</span>`;
+  const dated = (p) => typeof p === "string" ? /^\s*\d{1,4}\s*[-/年月]/.test(p) : !!p.date;
+  const order = [...pts.filter(dated), ...pts.filter((p) => !dated(p))];
+  const sides = new Set(order.map((p) => p.side).filter(Boolean));
+  const party = (t) => { const m = /（([^）]+)）$/.exec(t.title || ""); return m && PC[m[1]] ? `<span class="pdot" style="--pc:${PC[m[1]]}"></span>` : ""; };
+  const who = (t) => `<span class="pwho${t.public === false ? " priv" : ""}">${party(t)}${hl(t.label)}` +
+    (t.title && t.title !== "機構" ? `<span class="ptitle">${esc(t.title)}</span>` : "") +
+    (t.public === false ? `<span class="ptitle">公開版不顯示</span>` : "") + `</span>`;
+  // the text with each mark's first occurrence highlighted (no overlaps)
+  const text = (p) => {
+    const t = p.text || "", at = [];
+    for (const m of p.marks || []) {
+      const i = t.indexOf(m);
+      if (i >= 0 && !at.some((x) => i < x.i + x.m.length && x.i < i + m.length)) at.push({ i, m });
+    }
+    at.sort((x, y) => x.i - y.i);
+    let out = "", k = 0;
+    for (const { i, m } of at) { out += hl(t.slice(k, i)) + `<span class="pkey">${hl(m)}</span>`; k = i + m.length; }
+    return out + hl(t.slice(k));
   };
-  return `<ol class="ptl">${pts.map((p) => typeof p === "string"
-    ? `<li><span class="pd"></span><span class="pw"></span><span class="pt">${hl(p)}</span></li>`
-    : `<li><span class="pd">${pointDate(p.date, f.date)}</span><span class="pw">` +
-      (p.role ? `<span class="prole${rc(p.role)}">${hl(p.role)}</span>` : "") + (p.tags || []).map((t) => tag(t, p.role)).join("") +
-      `</span><span class="pt">${hl(p.text)}</span></li>`).join("")}</ol>`;
+  // the point's sources (point.src: URLs among the fact's sources), each with its 存檔 link
+  const byUrl = new Map((f.sources || []).map((x) => [x.url, x]));
+  const srcs = (p) => {
+    const list = (p.src || []).map((u) => byUrl.get(u)).filter(Boolean);
+    const name = (x) => x.publisher || srcName(x.url);
+    const twice = (x) => list.filter((y) => name(y) === name(x)).length > 1;     // same outlet twice: tell them apart by date
+    return list.length ? `<div class="psrc">${list.map((x) => `<span class="srcw"><a href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.title || "")}">` +
+      `${esc(name(x))}${twice(x) && x.date ? ` <span class="psd">${pointDate(x.date, f.date)}</span>` : ""}</a>${archLink(x)}</span>`).join("")}</div>` : "";
+  };
+  let last = null;
+  const rows = order.map((p) => {
+    const s = typeof p === "string" ? { text: p } : p;
+    const d = s.date ? pointDate(s.date, f.date) : "";
+    const day = d.replace(/<[^>]*>/g, "");               // 09-09 and 2026-09-09 are the same day
+    const show = day && day !== last;
+    if (day) last = day;
+    const head = s.role || (s.tags || []).length
+      ? `<div class="ph">${s.role ? `<span class="prole">${hl(s.role)}</span>` : ""}${(s.tags || []).map(who).join("")}</div>` : "";
+    return `<li${s.side === "民間" ? ` class="civ"` : ""}><span class="pd${show ? " dot" : ""}">${show ? d : ""}</span>` +
+      `<div class="pc${typeof p === "string" || !s.role ? " plain" : ""}">${head}<div class="pt">${typeof p === "string" ? hl(p) : text(s)}</div>${srcs(s)}</div></li>`;
+  }).join("");
+  const legend = sides.size > 1 ? `<div class="plegend"><span><i></i>官方（靠左）</span><span class="civ"><i></i>民間（靠右）</span></div>` : "";
+  return legend + `<ol class="ptl">${rows}</ol>`;
 }
 
 // the verified fact: statement, points, sources, people

@@ -689,7 +689,9 @@ def public_point(p, clean, fclean):
     role = fclean(p.get("role") or "")
     tags = [{"label": clean(t.get("label") or ""), "title": clean(t.get("title") or "")} for t in p.get("tags") or []
             if isinstance(t, dict) and t.get("public") is True and t.get("label") and clean(t["label"]) == t["label"]]
-    return {"date": str(p.get("date") or ""), "role": role, "tags": tags, "text": fclean(p.get("text") or "", role or "〇〇〇")}
+    text = fclean(p.get("text") or "", role or "〇〇〇")
+    return {"date": str(p.get("date") or ""), "role": role, "tags": tags, "text": text, "side": p.get("side") or "",
+            "marks": [m for m in (fclean(m) for m in p.get("marks") or []) if m and m in text], "src": list(p.get("src") or [])}
 
 
 def _bigrams(t: str) -> set[str]:
