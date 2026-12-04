@@ -18,7 +18,7 @@ import re
 
 from twmemokit import profile
 from twmemokit.evidence_tiers import tier_for
-from twmemokit.fact_points import point_parts, points_text
+from twmemokit.fact_points import point_parts, points_text, timeline_hint
 from twmemokit.terminology import BANNED
 from twmemokit.sensitivity import judicial_text, no_record_text
 
@@ -315,9 +315,12 @@ def style_report(r: dict) -> list[tuple[str, str, str]]:
 
 
 def warn_fact(f: dict) -> list[tuple[str, str, str]]:
-    return [(field, w, t) for field, t in [("text", f.get("text"))] + [(f"points[{j}]{part}", t) for j, p in enumerate(f.get("points") or [])
-                                                                      for part, t in _point_fields(p)]
-            if isinstance(t, str) for w in warnings(t)]
+    out = [(field, w, t) for field, t in [("text", f.get("text"))] + [(f"points[{j}]{part}", t) for j, p in enumerate(f.get("points") or [])
+                                                                     for part, t in _point_fields(p)]
+           if isinstance(t, str) for w in warnings(t)]
+    if hint := timeline_hint(f):            # a story over time or several sides: write the points as a timeline (tools/points.py)
+        out.append(("points", "寫法：適合寫成時間軸", hint))
+    return out
 
 
 def lint_payload(payload: dict) -> list[tuple[str, str, str]]:
@@ -614,6 +617,8 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
         u = QUOTED.sub("", t) if isinstance(t, str) else ""
         if u and not field.endswith(".text") and CRIME.search(u) and not STAGE.search(u) and not CRIME_SAID.search(u):
             out.append((field, "用語：罪名沒寫案件階段", t))
+    out += [(f"{s.get('id')}.points", "寫法：適合寫成時間軸", h) for s in r.get("statements") or []
+            if not s.get("key") and (h := timeline_hint(s))]
     out += [(f"claims[{i}].verdict", "判定：一方說法", c.get("text") or "")
             for i, c in enumerate(r.get("claims") or []) if one_side_claim(c)]
     out += [(f"claims[{i}].verdict", "判定：司法沒有 A 級來源", c.get("text") or "")

@@ -317,3 +317,17 @@ console.log(JSON.stringify(pointsHtml({{points: {json.dumps(p, ensure_ascii=Fals
     assert h.count("未標日期") == 1 and h.index("未標日期") < h.index(">丁</div>")         # undated points sit under their own line
     one = page([pts[0], pts[2]])                                       # one side alone: no legend, no side classes
     assert "plegend" not in one and "nside" not in one
+
+
+def test_timeline_hint_for_a_story_over_time_or_several_sides():
+    from twmemokit.fact_points import fact_dates, timeline_hint
+    over_time = {"date": "2026-09-08", "text": "青松市停課爭議的經過：", "points": [
+        "2025-12 教育局公告午餐改由公開招標", "09-08 校方公告停課 3 天", "9 月 20 日議會質詢"]}
+    assert [d.isoformat() for d in fact_dates(over_time)] == ["2025-12-01", "2026-09-08", "2026-09-20"]
+    assert timeline_hint(over_time).startswith("內文與要點有 3 個日期")
+    sides = {"date": "2026-09-08", "text": "校方 09-08 稱停課是預防，議員林文昊 09-09 質疑檢驗太慢，教育局回應會檢討。", "points": []}
+    assert "各方說法" in timeline_hint(sides)
+    assert timeline_hint({"date": "2026-09-08", "text": "校方 09-08 公告停課 3 天，預計 09-10 復課。"}) == ""     # 2 dates, one side
+    assert timeline_hint(over_time | {"points": [STRUCT]}) == ""                                   # already a timeline
+    assert timeline_hint({"date": "2026", "text": "預算 3.5 億元，1.2 萬人受影響。"}) == ""            # numbers are not dates
+    assert ("points", "寫法：適合寫成時間軸", timeline_hint(over_time)) in warn_fact(over_time)
