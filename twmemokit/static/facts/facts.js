@@ -495,7 +495,7 @@ function pointsHtml(f) {
   const rows = order.map((p, i) => {
     const s = typeof p === "string" ? { text: p } : p;
     const d = s.date ? pointDate(s.date, f.date) : "";
-    const day = d.replace(/<[^>]*>/g, "");               // 09-09 and 2026-09-09 are the same day
+    const day = s.date ? when(s) : "";                   // 09-09 and 2026-09-09 are the same day
     const show = day && day !== last;
     if (day) last = day;
     const head = s.role || (s.tags || []).length
