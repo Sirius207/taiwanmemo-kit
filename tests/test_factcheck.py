@@ -328,3 +328,51 @@ def test_cli_save_uses_shared_finalize(tmp_path, monkeypatch):
     assert r["fetches"] == [{"url": "https://x", "ok": True, "error": None}]
     line = json.loads((tmp_path / fc.COSTS_FILE).read_text().splitlines()[-1])
     assert line["via"] == "claude-code" and line["cost_usd"] == 0
+
+
+def _cli_save(tmp_path, monkeypatch, **report):
+    from twmemokit import factcheck_cli as cli
+    from twmemokit.posts import Post
+    rec = lambda pid: Post(pid, f"https://t/{pid}", "a", "2026-10-16", "政治", "", "")
+    monkeypatch.setattr(cli, "open_store", lambda cfg: NS(get=rec))
+    f = tmp_path / "r.json"
+    f.write_text(json.dumps({**REPLY, "post_ids": ["P1", "P2"], **report}, ensure_ascii=False))
+    return cli.save(NS(index_db="x"), f, root=tmp_path)
+
+
+def test_cli_save_keeps_said(tmp_path, monkeypatch):
+    r = _cli_save(tmp_path, monkeypatch, post_verdicts=[
+        {"post_id": "P1", "verdict_tag": "錯誤", "note": "n", "said": "  虛構市長說預算砍半 "},
+        {"post_id": "P2", "verdict_tag": "事件屬實", "note": "", "said": "   "}])         # blank: left out
+    assert r["post_verdicts"] == {
+        "P1": {"verdict_tag": "錯誤", "color": "red", "note": "n", "said": "虛構市長說預算砍半"},
+        "P2": {"verdict_tag": "事件屬實", "color": "green", "note": ""}}
+    assert fc.load_report(r["report_id"], tmp_path)["post_verdicts"]["P1"]["said"] == "虛構市長說預算砍半"
+
+
+def test_cli_save_accepts_saved_dict_form(tmp_path, monkeypatch):
+    r = _cli_save(tmp_path, monkeypatch, post_verdicts={
+        "P1": {"verdict_tag": "缺乏脈絡", "color": "gray", "note": "n", "said": "某區要蓋焚化爐"},
+        "P2": {"verdict_tag": "事件屬實", "note": ""}})
+    assert r["post_verdicts"] == {
+        "P1": {"verdict_tag": "缺乏脈絡", "color": "orange", "note": "n", "said": "某區要蓋焚化爐"},
+        "P2": {"verdict_tag": "事件屬實", "color": "green", "note": ""}}
+
+
+def test_post_verdicts_bad_entries_warn_and_bad_type_raises(caplog):
+    got = fc.clean_post_verdicts({"P1": {"verdict_tag": "亂寫"}, "OTHER": {"verdict_tag": "錯誤"}}, ["P1", "P2"])
+    assert got == {}
+    assert "'亂寫'" in caplog.text and "'OTHER'" in caplog.text
+    with pytest.raises(ValueError, match="post_verdicts"):
+        fc.clean_post_verdicts("P1 錯誤", ["P1", "P2"])
+
+
+def test_cli_save_rejects_bad_main_tag(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit, match="'大概對'.*事件屬實"):
+        _cli_save(tmp_path, monkeypatch, verdict_tag="大概對")
+    assert fc.load_report(fc.report_id(["P1", "P2"]), tmp_path) is None          # nothing saved
+
+
+def test_api_bad_main_tag_is_warned(tmp_path, caplog):
+    r = fc.run_check([POST], client=FakeClient(text_msg({**REPLY, "verdict_tag": "大概對"})), root=tmp_path)
+    assert r["verdict_tag"] == "無法確認" and "'大概對'" in caplog.text

@@ -437,12 +437,33 @@ def spaced(text: str) -> str:
 
 
 def clean_post_verdicts(raw, post_ids: list[str]) -> dict[str, dict]:
-    """{post_id: {verdict_tag, color, note}} for this check's posts; bad entries dropped."""
+    """{post_id: {verdict_tag, color, note, said?}} for this check's posts, the form saved reports
+    and report_edit use. Takes the OUTPUT_SPEC list [{post_id, verdict_tag, note, said?}] or that
+    saved dict form; entries for other posts or with a tag outside VERDICT_TAGS are dropped with a
+    warning. `said` (what the post itself claims) is kept when it is a non-empty string."""
+    if raw is None:
+        return {}
+    if isinstance(raw, dict):
+        raw = [{**v, "post_id": pid} if isinstance(v, dict) else v for pid, v in raw.items()]
+    if not isinstance(raw, list):
+        raise ValueError(f"post_verdicts must be a list or a {{post_id: {{...}}}} dict, got {type(raw).__name__}")
     out = {}
-    for v in raw if isinstance(raw, list) else []:
-        if isinstance(v, dict) and v.get("post_id") in post_ids and v.get("verdict_tag") in VERDICT_TAGS:
-            out[v["post_id"]] = {"verdict_tag": v["verdict_tag"], "color": VERDICT_TAGS[v["verdict_tag"]],
-                                 "note": spaced(str(v.get("note") or ""))}
+    for v in raw:
+        if not isinstance(v, dict):
+            log.warning("factcheck: post_verdicts entry is not an object, dropped: %r", v)
+            continue
+        pid, tag = v.get("post_id"), v.get("verdict_tag")
+        if pid not in post_ids:
+            log.warning("factcheck: post_verdicts entry for %r, not a post of this check, dropped", pid)
+            continue
+        if tag not in VERDICT_TAGS:
+            log.warning("factcheck: post_verdicts[%s] verdict_tag %r is not a main tag (%s), dropped",
+                        pid, tag, "、".join(VERDICT_TAGS))
+            continue
+        out[pid] = {"verdict_tag": tag, "color": VERDICT_TAGS[tag], "note": spaced(str(v.get("note") or ""))}
+        said = v.get("said")
+        if isinstance(said, str) and said.strip():
+            out[pid]["said"] = said.strip()
     return out
 
 
@@ -465,7 +486,8 @@ def clean(data: dict) -> dict:
     data = strip_cites(data)
     verdict = data.get("verdict_tag")
     if verdict not in VERDICT_TAGS:
-        log.warning("factcheck: unknown verdict tag %r -> 無法確認", verdict)
+        log.warning("factcheck: verdict_tag %r is not a main tag (%s); saved as 無法確認",
+                    verdict, "、".join(VERDICT_TAGS))
         verdict = "無法確認"
     tags = [t for t in dict.fromkeys(data.get("tags") or []) if t in OTHER_TAGS][:MAX_TAGS]
     claims = [c for c in data.get("claims") or [] if isinstance(c, dict)]

@@ -130,6 +130,9 @@ def save(cfg, path: Path, root: Path = fc.FACTCHECK_DIR) -> dict:
     pids = data.get("post_ids")
     if not isinstance(pids, list) or not pids:
         raise SystemExit("post_ids missing")
+    tag = data.get("verdict_tag")
+    if tag not in fc.VERDICT_TAGS:       # the API path falls back to 無法確認; here the file can be fixed
+        raise SystemExit(f"verdict_tag {tag!r} is not a main tag; use one of: {'、'.join(fc.VERDICT_TAGS)}")
     store = open_store(cfg)
     posts = []
     for pid in pids:
