@@ -10,6 +10,7 @@ Finds 「<黨><職稱><人名>」 phrases (e.g. 乙黨台北市議員王曉雯) 
 import collections, json, re, sys
 
 from twmemokit import paths
+from twmemokit.fact_points import points_text
 from twmemokit.people import PEOPLE_PATH, load_people
 ROOT = paths.ROOT
 
@@ -29,7 +30,7 @@ def facts():
     """(key, date, text) for every canonical fact and every report statement."""
     C = json.loads((paths.FACTS).read_text(encoding="utf-8")) if paths.FACTS.exists() else {}
     for k, v in C.items():
-        yield k, v.get("date", ""), " ".join([v.get("text", "")] + list(v.get("points") or []))
+        yield k, v.get("date", ""), " ".join([v.get("text", ""), points_text(v.get("points"))])
     for p in sorted((paths.FACTCHECKS).glob("*.json")):
         try:
             r = json.loads(p.read_text(encoding="utf-8"))
@@ -41,7 +42,7 @@ def facts():
         for s in r.get("statements") or []:
             if s.get("key") or not s.get("text"):
                 continue
-            yield f"{rid}#{s.get('id')}", s.get("date", ""), " ".join([s["text"]] + list(s.get("points") or []))
+            yield f"{rid}#{s.get('id')}", s.get("date", ""), " ".join([s["text"], points_text(s.get("points"))])
 
 
 def labelled(text: str, names: list[str]):

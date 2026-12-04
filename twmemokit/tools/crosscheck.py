@@ -17,6 +17,7 @@ from pathlib import Path
 
 from twmemokit import keys, paths, polite, settings
 from twmemokit.evidence_tiers import D_DOMAINS
+from twmemokit.fact_points import point_line
 from twmemokit.locks import save_lock
 
 CACHE = paths.TIMELINE / "gemini" / "src_cache"      # shared by both models (first written by the Gemini run)
@@ -126,7 +127,7 @@ def readable_sources(f: dict) -> list[tuple[dict, str]]:
 
 def fact_body(f: dict, sources: list[tuple[dict, str]] = ()) -> str:
     """The fact (statement and points) and its source excerpts, as the models read them."""
-    body = f"【事實】\n標題：{f['text']}\n" + "".join(f"要點{i}：{p}\n" for i, p in enumerate(f["points"], 1))
+    body = f"【事實】\n標題：{f['text']}\n" + "".join(f"要點{i}：{point_line(p)}\n" for i, p in enumerate(f["points"], 1))
     for i, (s, t) in enumerate(sources, 1):
         body += f"\n【來源{i}】{s.get('publisher','')}《{s.get('title','')}》{s.get('date','')}\n{t[:MAX_CHARS]}\n"
     return body

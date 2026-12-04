@@ -18,6 +18,7 @@ import re
 
 from twmemokit import profile
 from twmemokit.evidence_tiers import tier_for
+from twmemokit.fact_points import point_parts, points_text
 from twmemokit.terminology import BANNED
 from twmemokit.sensitivity import judicial_text, no_record_text
 
@@ -224,7 +225,8 @@ def lint_report(r: dict) -> list[tuple[str, str, str]]:
         if d_only(s.get("evidence") or [], s.get("text")) and not s.get("unverified"):   # 部分證實 says what is unsupported
             out.append((f"{s.get('id')}.evidence", "D級當判定依據", s.get("text") or ""))
         for j, p in enumerate(s.get("points") or []):
-            add(f"{s.get('id')}.points[{j}]", p)
+            for part, t in _point_fields(p):
+                add(f"{s.get('id')}.points[{j}]{part}", t)
         for d in s.get("differs") or []:
             for k, v in (d.items() if isinstance(d, dict) else [("post", d)]):
                 add(f"{s.get('id')}.differs.{k}", v)
@@ -247,16 +249,25 @@ DISPUTE_TEXT = re.compile(r"說法不一|各方說法不同|數字不一|另有�
                           r"|[一二三四五六七八九十兩]或[一二三四五六七八九十]")
 
 
+def _point_fields(p) -> list[tuple[str, str]]:
+    """(field suffix, text) of a point's reader-facing strings: a plain point is its text; a structured one
+    (twmemokit/fact_points.py) has .text, .role and .actors[k]."""
+    if not isinstance(p, dict):
+        return [("", p if isinstance(p, str) else str(p or ""))]
+    x = point_parts(p)
+    return [(".text", x["text"]), (".role", x["role"])] + [(f".actors[{k}]", a) for k, a in enumerate(x["actors"])]
+
+
 def disputed_issue(f: dict) -> bool:
     """Text says the figures differ, but the fact is not marked 說法不一 (or marked without saying how)."""
-    body = " ".join([f.get("text") or ""] + list(f.get("points") or []))
+    body = " ".join([f.get("text") or "", points_text(f.get("points"))])
     return bool(DISPUTE_TEXT.search(QUOTED.sub("", body))) and not (f.get("disputed") or "").strip()
 
 
 def lint_fact(f: dict) -> list[tuple[str, str, str]]:
     out = [("text", rule, f.get("text") or "") for rule in lint(f.get("text") or "")]
     for j, p in enumerate(f.get("points") or []):
-        out.extend((f"points[{j}]", rule, p) for rule in lint(p))
+        out.extend((f"points[{j}]{part}", rule, t) for part, t in _point_fields(p) for rule in lint(t))
     if disputed_issue(f):
         out.append(("disputed", "說法不一未標示", f.get("text") or ""))
     out.extend(("disputed", rule, f["disputed"]) for rule in lint(f.get("disputed") or ""))
@@ -304,7 +315,8 @@ def style_report(r: dict) -> list[tuple[str, str, str]]:
 
 
 def warn_fact(f: dict) -> list[tuple[str, str, str]]:
-    return [(field, w, t) for field, t in [("text", f.get("text"))] + [(f"points[{j}]", p) for j, p in enumerate(f.get("points") or [])]
+    return [(field, w, t) for field, t in [("text", f.get("text"))] + [(f"points[{j}]{part}", t) for j, p in enumerate(f.get("points") or [])
+                                                                      for part, t in _point_fields(p)]
             if isinstance(t, str) for w in warnings(t)]
 
 
