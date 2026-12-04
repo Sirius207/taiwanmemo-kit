@@ -44,7 +44,7 @@ import sys
 from pathlib import Path
 
 from twmemokit import paths
-from twmemokit.fact_points import DATES, SIDES, point_line, point_parts, point_text, split_date
+from twmemokit.fact_points import DATES, SIDES, is_public_actor, point_line, point_parts, point_text, split_date
 from twmemokit.locks import save_lock
 from twmemokit.people import load_people
 from twmemokit.tools.edit_cap import CapReached, check
@@ -185,7 +185,7 @@ def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE
     """Apply the entries in FILE.json; returns (done, refused)."""
     edits = json.loads(Path(path).read_text(encoding="utf-8"))
     fc_dir = Path(fc_dir or paths.FACTCHECKS)
-    alias = load_people(people_path)[1]
+    people, alias = load_people(people_path)[:2]
     now = datetime.datetime.now().isoformat(timespec="seconds")
     done = refused = 0
     Path(log_path).parent.mkdir(parents=True, exist_ok=True)
@@ -230,6 +230,10 @@ def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE
             log.write(json.dumps({"date": now, "key": e["key"], "i": e.get("i"), "why": e.get("why") or "",
                                   "before": old, "after": new, "note": note}, ensure_ascii=False) + "\n")
             print("ok", e["key"], e.get("i", ""), note[:60])
+            for x in new if isinstance(new, list) else []:     # a tag the public page will hide: no role in people.yaml
+                for a in (x.get("actors") or []) if isinstance(x, dict) else []:
+                    if not is_public_actor(people.get(alias.get(a, a)), name=alias.get(a, a)):
+                        print("  NOTE not public:", a, "— no role in people.yaml; the public page hides this tag")
         if canon_done:
             Path(canon_path).write_text(json.dumps(canon, ensure_ascii=False, indent=2), encoding="utf-8")
         for rid, r in reports.items():

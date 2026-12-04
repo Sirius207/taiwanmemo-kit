@@ -342,3 +342,22 @@ def test_points_tool_adds_new_points_as_a_supplement(ledger):
     assert f["revisions"][-1]["note"] == "補充：新增要點（後續發展）"
     assert run([{"key": "k", "add": [piece]}])[:2] == (0, 1)                 # the same point twice
     assert run([{"key": "k", "add": []}])[:2] == (0, 1)
+
+
+def test_a_hidden_tag_with_a_public_title_is_flagged():
+    from twmemokit.fact_points import hidden_public_hints
+    from twmemokit.facts_lint import warn_payload
+    f = {"key": "k", "points": [
+        {"date": "09-09", "role": "市議員", "tags": [{"label": "林文昊", "public": False}], "text": "議員林文昊質詢"},
+        {"date": "09-10", "role": "家長", "tags": [{"label": "陳一般", "public": False}], "text": "家長陳一般說明"},
+        {"date": "09-11", "role": "教育局", "tags": [{"label": "王小華", "public": False}], "text": "教育局長王小華回應"},
+        {"date": "09-12", "role": "議員", "tags": [{"label": "林文昊", "public": True}], "text": "再質詢"}]}
+    hints = dict(hidden_public_hints(f))
+    assert set(hints) == {"林文昊", "王小華"} and "議員" in hints["林文昊"] and "局長" in hints["王小華"]   # 家長 is not a title
+    assert ("k", "隱私：可能是公眾人物，公開版卻不顯示（people.yaml 補職稱）", f"林文昊：{hints['林文昊']}") in warn_payload({"facts": [f]})
+
+
+def test_points_tool_notes_an_actor_the_public_page_will_hide(ledger, capsys):
+    run, _ = ledger
+    run([{"key": "k", "i": 0, "date": "09-08", "role": "家長", "actors": ["陳一般"], "text": "校方公告停課 3 天"}])
+    assert "NOTE not public: 陳一般" in capsys.readouterr().out

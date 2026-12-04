@@ -175,3 +175,27 @@ def timeline_hint(f: dict) -> str:
     if len(ds) >= 2 and (says >= TIMELINE_SAYS or f.get("disputed")):
         return f"{says} 處各方說法（支持方、質疑方）、{len(ds)} 個日期"
     return ""
+
+
+# a title before a name, or a point's role, that marks a public figure (官員、民代、參選人、公眾人物)
+PUBLIC_TITLE = re.compile(r"立委|議員|市長|縣長|鄉長|鎮長|部長|主委|局長|署長|處長|院長|總統|發言人|參選人|主席|秘書長|總召|"
+                          r"董事長|總裁|理事長|司令|將領|大使|檢察長|藝人|主播|主持人|專家|教授|作家|網紅|網路名人")
+
+
+def hidden_public_hints(f: dict) -> list[tuple[str, str]]:
+    """(name, why) for actor tags the public page hides (people.yaml has no role for them) on a payload fact whose
+    point calls them by a public title — likely a public figure whose people.yaml entry is still an empty draft."""
+    out = []
+    for p in f.get("points") or []:
+        if not isinstance(p, dict):
+            continue
+        for t in p.get("tags") or []:
+            name = t.get("label") or ""
+            if t.get("public") is not False or not name:
+                continue
+            text = p.get("text") or ""
+            at = text.find(name)
+            near = text[max(0, at - 15):at] if at >= 0 else ""
+            if m := PUBLIC_TITLE.search(p.get("role") or "") or PUBLIC_TITLE.search(near):
+                out.append((name, f"要點稱「{m.group(0)}」（{(p.get('role') or '').strip() or near.strip()}）"))
+    return list(dict.fromkeys(out))
