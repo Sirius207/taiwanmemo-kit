@@ -21,8 +21,18 @@
 uv run python -m twmemokit.kb init 台北 --region 台北          # cite=facts：台北的事實；分類＝台北的子分類；待查線索
 uv run python -m twmemokit.kb init 房屋 --category 租房-裝潢   # cite=posts：posts.jsonl 裡這個分類的貼文
 uv run python -m twmemokit.kb sources 台北                     # 重新讀來源與線索；新來源出現在「待整理」，條目不動
+uv run python -m twmemokit.kb update 台北 --llm claude-code    # 模型步驟：待整理的來源分到條目、一頁一頁改寫（見下）
 uv run python -m twmemokit.kb build 台北                       # 檢查引用與連結，寫出 kb/台北/index.html
 ```
+
+### update：模型步驟
+
+1. 第一輪（`kb-assign`）：待整理的來源每 20 則一題，連同條目清單，請模型回答每則放進哪個條目、要不要開新條目、哪些略過。答案存在 `plan.json`，之後重跑不會重問。
+2. 第二輪（`kb-write`）：每個要更新的條目一題：現在的條目、新來源全文、寫作規則（完整原則讀 profile 的 `principles.md`）；模型回整頁。
+3. 寫入前檢查：有 frontmatter、原本的出處都還在、新來源都有引用、沒引用不存在的來源或待查線索。不通過就不寫，印出原因，改好答案再跑一次。
+4. 舊版存 `.history/`，每次修改記在 `updates.jsonl`；略過的來源記在 `skipped.json`，離開待整理，列在待整理頁的「略過」。
+
+Claude Code 模式（`--llm claude-code`）用自己的 Claude 訂閱方案；跑完回答 `llm_tasks/` 的題目再跑同一個指令，通常三輪。API 模式要 `ANTHROPIC_API_KEY`，會先印預估用量，加 `--yes` 才會花錢。一輪的題目全部回答完再重跑：先寫入的條目會改變後面題目的內容。
 
 `build` 在引用了不存在的來源、或引用了待查線索時回傳 1。
 
@@ -35,6 +45,8 @@ uv run python -m twmemokit.kb build 台北                       # 檢查引用�
 | `book.json` | 書名、`cite`（`facts` 或 `posts`）、來源（`facts`、`posts`、`timeline_posts`）、`leads`（只有 `facts`）、指南順序、分類順序 |
 | `sources.json` | 可以引用的來源：`label`（引用標籤上的字）、`date`、`url`、`title`（滑過顯示）、`no_text` |
 | `leads.json` | 只有 `cite=facts`：還沒查核的事件（待查線索），不能引用 |
+| `plan.json`、`skipped.json` | `update` 的分配結果與略過的來源 |
+| `.history/`、`updates.jsonl` | `update` 改寫前的舊版與修改紀錄 |
 | `guides/<slug>.md` | 指南：照閱讀順序串起條目，`home` 是首頁 |
 | `concepts/<slug>.md` | 條目：一頁一件事，新來源進來時只更新相關條目 |
 | `index.html` | `build` 產生 |

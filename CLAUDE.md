@@ -76,7 +76,7 @@ uv run pytest -q
 | 檢查 | `twmemokit.tools.lint_text`、`twmemokit.tools.privacy_lint` |
 | 本機頁面 | `uv run python -m twmemokit.web --port 5001` |
 | 輸出 | `uv run python -m twmemokit.facts_export [--mode public]` |
-| 知識庫 | `uv run python -m twmemokit.kb init|sources|build <書名>`（說明在 `docs/kb.md`；書在資料資料夾 `kb/`，不 commit、不上傳）。建書前先問使用者 `--cite`：公共事務用 `facts`（只引用事實，貼文只當待查線索），生活類可用 `posts` |
+| 知識庫 | `uv run python -m twmemokit.kb init|sources|update|build <書名>`（`update` 用 `--llm claude-code`）（說明在 `docs/kb.md`；書在資料資料夾 `kb/`，不 commit、不上傳）。建書前先問使用者 `--cite`：公共事務用 `facts`（只引用事實，貼文只當待查線索），生活類可用 `posts` |
 
 ## 改程式
 

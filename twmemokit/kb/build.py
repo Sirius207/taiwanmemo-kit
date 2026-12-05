@@ -65,6 +65,12 @@ def load_book(folder: Path) -> tuple[dict, dict, dict, dict | None]:
     return book, sources, pages, leads
 
 
+def load_skipped(folder: Path) -> dict[str, str]:
+    """Sources `update` decided not to use ({id: reason}); they stay citable but leave 待整理."""
+    f = folder / "skipped.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+
 def _generated(slug, title, summary, md, category="維護"):
     return {"slug": slug, "kind": "generated", "title": title, "category": category, "summary": summary,
             "updated": "", "md": md, "sources": cites(md), "meta": {"n": 0, "from": "", "to": ""},
@@ -90,7 +96,8 @@ def _leads_page(leads: dict) -> str:
     return "\n".join(out)
 
 
-def assemble(book: dict, sources: dict, pages: dict, leads: dict | None = None) -> tuple[dict, Report]:
+def assemble(book: dict, sources: dict, pages: dict, leads: dict | None = None,
+             skipped: dict | None = None) -> tuple[dict, Report]:
     """All pages (written and generated) with citations, backlinks and related pages filled in."""
     rep = Report(pages=len(pages), sources=len(sources), leads=len(leads or {}))
     cited_by, wanted, backlinks = defaultdict(list), defaultdict(list), defaultdict(list)
@@ -134,12 +141,15 @@ def assemble(book: dict, sources: dict, pages: dict, leads: dict | None = None) 
         gen.append(_generated(f"cat:{cat}", cat, f"這個分類有 {len(rows)} 個條目。", md, category=cat))
     rep.stray = sorted({p["category"] for p in concepts} - set(book.get("categories", [])))
 
-    rep.inbox = [i for i, s in sources.items() if not cited_by.get(i) and not s.get("no_text")]
+    skipped = {i: r for i, r in (skipped or {}).items() if i in sources and not cited_by.get(i)}
+    rep.inbox = [i for i, s in sources.items() if not cited_by.get(i) and not s.get("no_text") and i not in skipped]
     rep.inbox.sort(key=lambda i: (sources[i].get("captured") or sources[i].get("date") or ""), reverse=True)
     md = "還沒有被任何條目引用的來源。整理時把它們放進既有條目，或開新條目。\n\n" + (
         "| 日期 | 來源 |\n|---|---|\n" + "\n".join(f"| {sources[i].get('date', '')} | {_src_cell(sources, i)} |"
                                          for i in rep.inbox)
-        if rep.inbox else "目前沒有。每一則來源都至少被一個條目引用。")
+        if rep.inbox else "目前沒有。每一則來源都已引用或略過。") + (
+        "\n\n## 略過\n\n整理時判斷不放進條目的來源（skipped.json）。\n\n| 來源 | 原因 |\n|---|---|\n" + "\n".join(
+            f"| {_src_cell(sources, i)} | {r} |" for i, r in skipped.items()) if skipped else "")
     gen.append(_generated("_inbox", "待整理", f"{len(rep.inbox)} 則來源還沒被引用。", md))
 
     if leads is not None:
@@ -185,7 +195,8 @@ def assemble(book: dict, sources: dict, pages: dict, leads: dict | None = None) 
 
 
 def render(book: dict, sources: dict, all_pages: dict, template: Path = TEMPLATE) -> str:
-    data = {"book": book, "pages": all_pages, "sources": sources, "maint": [m for m in MAINT if m in all_pages]}
+    slim = {i: {k: v for k, v in s.items() if k != "text"} for i, s in sources.items()}   # full text is for the model
+    data = {"book": book, "pages": all_pages, "sources": slim, "maint": [m for m in MAINT if m in all_pages]}
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     title = book.get("title", "")
     return (template.read_text(encoding="utf-8")
@@ -195,6 +206,6 @@ def render(book: dict, sources: dict, all_pages: dict, template: Path = TEMPLATE
 
 def build(folder: Path) -> Report:
     book, sources, pages, leads = load_book(folder)
-    all_pages, rep = assemble(book, sources, pages, leads)
+    all_pages, rep = assemble(book, sources, pages, leads, load_skipped(folder))
     (folder / "index.html").write_text(render(book, sources, all_pages), encoding="utf-8")
     return rep

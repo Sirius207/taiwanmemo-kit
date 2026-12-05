@@ -19,5 +19,6 @@ Cite mode, chosen at `init` (book.json "cite"):
     uv run python -m twmemokit.kb init <name> --region 台北   # cite facts (default for a region)
     uv run python -m twmemokit.kb init <name> --category 房屋 # cite posts (default for a category)
     uv run python -m twmemokit.kb sources <name>              # refresh sources.json, keep the pages
+    uv run python -m twmemokit.kb update <name> --llm claude-code   # model step: 待整理 → pages (twmemokit/kb/update.py)
     uv run python -m twmemokit.kb build <name>                # check citations and links, write index.html
 """

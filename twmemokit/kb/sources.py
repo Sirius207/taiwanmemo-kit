@@ -31,6 +31,18 @@ def _url(evidence) -> str:
     return ""
 
 
+def _fact_text(f: dict) -> str:
+    """The fact and its points, for the model that writes pages (not shown on the page)."""
+    lines = [str(f.get("text", ""))]
+    for p in f.get("points") or []:
+        if isinstance(p, dict):
+            who = " ".join(x for x in (p.get("date", ""), p.get("role", "")) if x)
+            lines.append(f"- {who}：{p.get('text', '')}" if who else f"- {p.get('text', '')}")
+        else:
+            lines.append(f"- {p}")
+    return "\n".join(x for x in lines if x.strip())
+
+
 def from_facts(facts_path: Path, region: str, topics: list[str] | None = None) -> dict[str, dict]:
     """Facts with a [region, topic] pair for `region` (and one of `topics`, if given), keyed by fact key."""
     facts = json.loads(Path(facts_path).read_text(encoding="utf-8"))
@@ -42,7 +54,8 @@ def from_facts(facts_path: Path, region: str, topics: list[str] | None = None) -
             continue
         out[key] = {"label": str(f.get("date") or "事實"), "date": str(f.get("date") or ""),
                     "url": _url(f.get("evidence")), "title": _short(f.get("text", "")),
-                    "topics": mine, "status": f.get("status", ""), "captured": "", "no_text": False}
+                    "text": _fact_text(f), "topics": mine, "status": f.get("status", ""),
+                    "captured": "", "no_text": False}
     return out
 
 
@@ -54,7 +67,8 @@ def from_posts(posts_path: Path, category: str | None = None) -> dict[str, dict]
             continue
         text = p.caption or p.ocr_text
         out[p.post_id] = {"label": f"@{p.username}" if p.username else p.post_id, "date": p.posted_at[:10],
-                          "url": p.url, "title": _short(text), "captured": "", "no_text": not text.strip()}
+                          "url": p.url, "title": _short(text), "text": text, "captured": "",
+                          "no_text": not text.strip()}
     return out
 
 
@@ -70,7 +84,7 @@ def _post_source(p: dict, event: dict) -> dict:
     author = p.get("author") or ""
     return {"label": f"@{author}" if author else p["post_id"], "date": str(p.get("posted_at") or "")[:10],
             "url": p.get("url", ""), "title": _short(p.get("title") or p.get("text") or event.get("title", "")),
-            "captured": "", "no_text": not str(p.get("text") or "").strip()}
+            "text": str(p.get("text") or ""), "captured": "", "no_text": not str(p.get("text") or "").strip()}
 
 
 def from_timeline_posts(cfg, view: str) -> dict[str, dict]:

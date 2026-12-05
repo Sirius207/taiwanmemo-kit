@@ -6,7 +6,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from twmemokit import paths, taxonomy
+from twmemokit import llm_tasks, paths, profile, taxonomy
 from twmemokit.config import load_config
 from twmemokit.kb import sources as kb_sources
 from twmemokit.kb.build import build
@@ -113,6 +113,27 @@ def cmd_sources(a) -> int:
     return 0
 
 
+def principles_path() -> str:
+    """Where the writing rules are, for the prompt (the session reads the file; it is too long to paste)."""
+    return str(paths.PRINCIPLES if paths.PRINCIPLES.exists() else profile.folder() / "principles.md")
+
+
+def cmd_update(a) -> int:
+    from twmemokit.kb.update import run
+    if a.llm:
+        llm_tasks.use(a.llm)
+    d = folder(a.name)
+    r = run(d, principles_path(), yes=a.yes, batch=a.batch)
+    print(f"{d}: assigned {r['assigned']}, skipped {r['skipped']}, pages written {r['written']}")
+    for e in r["errors"]:
+        print(f"  ! {e}")
+    if r["waiting"]:
+        print(f"  {r['waiting']} Claude Code task(s) waiting in {llm_tasks.TASKS_DIR}/ — answer them, then run again")
+    elif not r["errors"]:
+        print("  done; run `build` to check and write index.html")
+    return 1 if r["errors"] else 0
+
+
 def cmd_build(a) -> int:
     d = folder(a.name)
     rep = build(d)
@@ -144,6 +165,12 @@ def main(argv=None) -> int:
     p = sub.add_parser("sources", help="refresh sources.json; pages are kept")
     p.add_argument("name")
     p.set_defaults(fn=cmd_sources)
+    p = sub.add_parser("update", help="model step: put sources from 待整理 into pages (one page rewrite at a time)")
+    p.add_argument("name")
+    p.add_argument("--llm", choices=["api", llm_tasks.CLAUDE_CODE])
+    p.add_argument("--yes", action="store_true", help="API mode only: agree to spend on the API")
+    p.add_argument("--batch", type=int, default=20, help="sources per assignment prompt")
+    p.set_defaults(fn=cmd_update)
     p = sub.add_parser("build", help="check citations and links, write index.html")
     p.add_argument("name")
     p.set_defaults(fn=cmd_build)
