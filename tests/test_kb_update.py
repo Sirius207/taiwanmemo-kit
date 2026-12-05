@@ -147,3 +147,23 @@ def test_batches_one_at_a_time_and_new_pages_can_link_each_other(tmp_path, cc):
     assert r["waiting"] == 2                                              # all assigned: now the rewrites
     prompts = {p.read_text().split("條目 `")[1].split("`")[0]: p.read_text() for p in llm_tasks.pending(cc)}
     assert "[[park]] 公園改建" in prompts["cost"] and "[[cost]] 拆除經費" in prompts["park"]
+
+
+def test_all_answered_rewrites_are_written_in_one_run(tmp_path, cc):
+    book = tmp_path / "book"
+    make_book(book)
+    run(book, "principles.md")
+    answer(cc, "kb-assign", lambda t: json.dumps({
+        "assign": [{"source": "bridge-cost", "page": "cost"}, {"source": "park-2026", "page": "park"},
+                   {"source": "noise", "page": "noise-page"}],
+        "new": [{"slug": s, "title": s, "category": "交通與建設", "summary": s} for s in ("cost", "park", "noise-page")]}))
+    r = run(book, "principles.md")
+    assert r["waiting"] == 3
+
+    def write(t):
+        slug = t.split("條目 `")[1].split("`")[0]
+        sid = {"cost": "bridge-cost", "park": "park-2026", "noise-page": "noise"}[slug]
+        return f"---\ntitle: {slug}\ncategory: 交通與建設\nsummary: {slug}\nupdated: 2026-01-03\n---\n內容〔{sid}〕。"
+    answer(cc, "kb-write", write)
+    r = run(book, "principles.md")
+    assert r["written"] == 3 and r["waiting"] == 0 and r["errors"] == []     # not one page per run

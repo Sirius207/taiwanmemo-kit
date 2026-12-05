@@ -212,13 +212,14 @@ def run(folder: Path, principles: str, yes: bool = False, batch: int = BATCH) ->
         if i in sources:
             by_page.setdefault(page, []).append(i)
     hist = folder / ".history"
-    snapshot = dict(pages)                 # every prompt of this run sees the same pages, so answers still match
+    snapshot = dict(pages)                 # every prompt of this run sees the same pages and planned pages, so
+    planned = dict(plan["new"])            # writing one page mid-run does not change the others' prompts
     for slug, new_ids in sorted(by_page.items()):
         p = pages.get(slug)
         old_ids = [i for i in cites(p["md"]) if i in sources] if p else []
         try:
-            raw = _ask(write_prompt(book, snapshot, sources, slug, new_ids, plan["new"].get(slug), principles,
-                                    plan["new"]), "kb-write", client)
+            raw = _ask(write_prompt(book, snapshot, sources, slug, new_ids, planned.get(slug), principles,
+                                    planned), "kb-write", client)
         except llm_tasks.Pending as e:
             out["waiting"] += len(e.ids)
             out["tasks"] += e.ids
