@@ -43,19 +43,22 @@ def _fact_text(f: dict) -> str:
     return "\n".join(x for x in lines if x.strip())
 
 
-def from_facts(facts_path: Path, region: str, topics: list[str] | None = None) -> dict[str, dict]:
-    """Facts with a [region, topic] pair for `region` (and one of `topics`, if given), keyed by fact key."""
+def from_facts(facts_path: Path, region: str | list[str], topics: list[str] | None = None) -> dict[str, dict]:
+    """Facts with a [region, topic] pair for `region` — one region, or several for a book of small cities — (and
+    one of `topics`, if given), keyed by fact key. `where` ("台南／食安") tells the model where each fact belongs."""
+    regions = [region] if isinstance(region, str) else list(region)
     facts = json.loads(Path(facts_path).read_text(encoding="utf-8"))
     out = {}
     for key, f in facts.items():
         pairs = [tuple(p) for p in f.get("region_topics") or [] if len(p) == 2]
-        mine = [t for r, t in pairs if r == region and (not topics or t in topics)]
+        mine = [(r, t) for r, t in pairs if r in regions and (not topics or t in topics)]
         if not mine:
             continue
         out[key] = {"label": str(f.get("date") or "事實"), "date": str(f.get("date") or ""),
                     "url": _url(f.get("evidence")), "title": _short(f.get("text", "")),
-                    "text": _fact_text(f), "topics": mine, "status": f.get("status", ""),
-                    "captured": "", "no_text": False}
+                    "text": _fact_text(f), "topics": list(dict.fromkeys(t for _, t in mine)),
+                    "where": "、".join(dict.fromkeys(f"{r}／{t}" for r, t in mine)),
+                    "status": f.get("status", ""), "captured": "", "no_text": False}
     return out
 
 
@@ -109,7 +112,17 @@ def events_to_leads(events: list[dict], checked: set[str]) -> dict[str, dict]:
     return out
 
 
-def pending_leads(cfg, view: str) -> dict[str, dict]:
-    """待查線索 for cite mode `facts`: timeline events of the view not yet fact-checked. Never citable."""
+def pending_leads(cfg, view: str | list[str]) -> dict[str, dict]:
+    """待查線索 for cite mode `facts`: timeline events of the view(s) not yet fact-checked. Never citable.
+    With several views (a book of small cities), a region without a timeline is skipped."""
     from twmemokit import factcheck as fc
-    return events_to_leads(_timeline_events(cfg, view), set(fc.summaries()))
+    checked = set(fc.summaries())
+    if isinstance(view, str):
+        return events_to_leads(_timeline_events(cfg, view), checked)
+    out = {}
+    for v in view:
+        try:
+            out.update(events_to_leads(_timeline_events(cfg, v), checked))
+        except SystemExit:
+            continue
+    return out

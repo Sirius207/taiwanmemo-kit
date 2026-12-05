@@ -45,7 +45,8 @@ def _ask(prompt: str, kind: str, client) -> str:
 
 
 def _source_block(i: str, s: dict) -> str:
-    return f"[{i}] {s.get('date', '')} {s.get('label', '')}\n{s.get('text') or s.get('title', '')}"
+    where = f"（{s['where']}）" if s.get("where") else ""
+    return f"[{i}] {s.get('date', '')} {s.get('label', '')}{where}\n{s.get('text') or s.get('title', '')}"
 
 
 def _page_list(pages: dict, planned: dict | None = None) -> str:
