@@ -17,6 +17,7 @@ people.yaml
 timeline/
 exports/
 llm_tasks/
+/kb/
 logs/
 attachments/
 my-memo/

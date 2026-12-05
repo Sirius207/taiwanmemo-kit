@@ -24,6 +24,7 @@
 | `tools/facts/privacy-ok.txt` | `privacy_ok` | 隱私檢查看過、確定沒問題的例外：`<key>  <規則>  # 原因` | 你 | 可以 |
 | `tools/facts/takedown-log.jsonl` | `takedown_log` | 隱藏與下架的紀錄 | `takedown` | 不用 |
 | `exports/` | `exports` | 輸出的網頁、`check-list.md` | `facts_export` | 不用（每次重新產生） |
+| `kb/<書名>/` | `kb` | 知識庫：`book.json`、`sources.json`、`guides/`、`concepts/`、`index.html`（`docs/kb.md`） | `kb init`、`kb sources`、`kb build`；條目由 Claude Code 或你寫 | 寫條目 |
 | `logs/` | `logs_dir` | 執行紀錄 | 程式 | 不用 |
 
 `docs/factcheck-principles.md`（`paths.principles`）：如果你有一份完整的原則要取代 profile 的，放在這裡；沒有的話用 profile 的原則（見 `twmemokit/profile.py`）。

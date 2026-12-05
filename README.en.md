@@ -20,6 +20,10 @@ A personal tool that turns the social-media posts you save into **event timeline
 
 ![Layout of the timeline: regions on the left, events in one column per sub-topic in the middle, roundup posts on the right](docs/images/timeline-preview.png)
 
+**Knowledge base**
+
+![Layout of a knowledge-base book: guides, entries grouped by sub-topic and maintenance pages on the left; in the middle one entry with its summary, what happened, each side's account and the sources; below it, the entries that link here](docs/images/kb-preview.png)
+
 <sub>Layout previews; the content is drawn as grey bars. The interface is in Traditional Chinese.</sub>
 
 Every day there are countless posts about public affairs: what public figures said and did, what happened in each city and county. This tool turns the posts you have saved into a record that is sourced and easy to find again:
@@ -139,6 +143,16 @@ uv run python -m twmemokit.facts_export --mode public   # public: exports/my-mem
 
 The public version leaves out post links, accounts and unverified claims. It asks you first; it stops on privacy or link-check findings, and lists the facts to read first in `exports/check-list.md`.
 
+### 8. Knowledge base (optional)
+
+```bash
+uv run python -m twmemokit.kb init 台北 --region 台北              # cite checked facts; events not checked yet are listed as leads
+uv run python -m twmemokit.kb update 台北 --llm claude-code        # put facts into entries, rewrite one page at a time; answer llm_tasks/, run again
+uv run python -m twmemokit.kb build 台北                           # check sources and links, write kb/台北/index.html
+```
+
+One entry per ongoing matter, entries link each other, every sentence has its source. For personal topics, `--cite posts` cites the posts directly. See `docs/kb.md`.
+
 ## Where the data lives
 
 | File | Contents |
@@ -148,6 +162,7 @@ The public version leaves out post links, accounts and unverified claims. It ask
 | `posts.jsonl`, `classes.jsonl` | Imported posts and their classification |
 | `timeline/` | Events, fact-check reports, facts |
 | `exports/` | Exported websites |
+| `kb/` | Knowledge-base books |
 
 This is your data: `.gitignore` already excludes it — never commit it to a public repo.
 
@@ -159,6 +174,7 @@ This is your data: `.gitignore` already excludes it — never commit it to a pub
 - `docs/input-format.md`: the standard post format and importers
 - `docs/data-layout.md`: where each data file is, who writes it, whether you may edit it
 - `docs/modes.md`: personal and public versions
+- `docs/kb.md`: knowledge base (facts or posts → linked entries)
 - `docs/report-form.md`: an error-report form
 - `.claude/skills/`: Claude Code skills (`memo-setup`, `memo-import`, `memo-factcheck`, `memo-export` …) — in Claude Code just say 「開始」「匯入」「查核」「輸出」 (start, import, fact-check, export)
 
