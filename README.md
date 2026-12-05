@@ -20,6 +20,10 @@
 
 ![時間軸的版面示意：左邊是地區，中間依子分類分欄排出事件，右邊是彙整貼文](docs/images/timeline-preview.png)
 
+**知識庫**
+
+![知識庫的版面示意：左邊是指南、依子分類分組的條目與維護頁，中間是一個條目的結論、經過、各家說法與出處，下方是連到這頁的其他條目](docs/images/kb-preview.png)
+
 <sub>版面示意，內容以灰色線條代替。</sub>
 
 社群上每天都有大量關於公共事務的貼文：公眾人物說了什麼、做過什麼，各縣市發生了什麼。這個工具把收藏下來的貼文整理成查得到來源、之後找得回來的紀錄：
@@ -139,6 +143,16 @@ uv run python -m twmemokit.facts_export --mode public   # 公開版：exports/my
 
 公開版不含貼文連結、帳號與未證實的說法。輸出前會先問你；隱私檢查或連結檢查有問題就停下來，並在 `exports/check-list.md` 列出最需要先讀的事實。
 
+### 8. 整理成知識庫（選用）
+
+```bash
+uv run python -m twmemokit.kb init 台北 --region 台北              # 引用已查核的事實；還沒查核的事件列為「待查線索」
+uv run python -m twmemokit.kb update 台北 --llm claude-code        # 把事實分到條目、一頁一頁改寫；回答 llm_tasks/ 的題目再跑一次
+uv run python -m twmemokit.kb build 台北                           # 檢查出處與連結，寫出 kb/台北/index.html
+```
+
+一個條目寫一件持續發展的事，各條目互相連結、每句附出處。生活類的主題可以用 `--cite posts` 直接引用貼文。說明在 `docs/kb.md`。
+
 ## 資料放哪裡
 
 | 檔案 | 內容 |
@@ -148,6 +162,7 @@ uv run python -m twmemokit.facts_export --mode public   # 公開版：exports/my
 | `posts.jsonl`、`classes.jsonl` | 匯入的貼文與分類 |
 | `timeline/` | 事件、查核報告、事實 |
 | `exports/` | 輸出的網頁 |
+| `kb/` | 知識庫的書 |
 
 這些都是你的資料，`.gitignore` 已經排除，不要 commit 到公開的 repo。
 
@@ -159,6 +174,7 @@ uv run python -m twmemokit.facts_export --mode public   # 公開版：exports/my
 - `docs/input-format.md`：貼文的標準格式與匯入器
 - `docs/data-layout.md`：資料檔案在哪、誰寫、能不能手改
 - `docs/modes.md`：個人版與公開版
+- `docs/kb.md`：知識庫（事實或貼文 → 互相連結的條目）
 - `docs/report-form.md`：錯誤回報表單
 - `.claude/skills/`：給 Claude Code 的 skills（`memo-setup`、`memo-import`、`memo-factcheck`、`memo-export`…），在 Claude Code 裡直接說「開始」「匯入」「查核」「輸出」就會用到
 
