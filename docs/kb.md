@@ -49,7 +49,7 @@ Claude Code 模式（`--llm claude-code`）用自己的 Claude 訂閱方案；�
 | `.history/`、`updates.jsonl` | `update` 改寫前的舊版與修改紀錄 |
 | `guides/<slug>.md` | 指南：照閱讀順序串起條目，`home` 是首頁 |
 | `concepts/<slug>.md` | 條目：一頁一件事，新來源進來時只更新相關條目 |
-| `index.html` | `build` 產生 |
+| `index.html`、`data.js`、`kb.js`、`marked.min.js` | `build` 產生；頁面不用 CDN、沒有內嵌 script，在嚴格的 CSP 下也能開，離線也能看 |
 
 ## 條目怎麼寫
 

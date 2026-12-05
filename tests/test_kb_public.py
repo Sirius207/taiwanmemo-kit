@@ -42,8 +42,9 @@ BRIDGE = ("天橋拆除", "拆除〔bridge-2026〕；居民王小明與議員甲
                      "https://www.threads.com/@someone_private/post/X1。\n\n見 [[secret]]。\n\n## 相關\n\n- [[secret]]：同一件事\n- [[home]]：首頁\n")
 
 
-def data_of(html):
-    return json.loads(re.search(r"const DATA = (\{.*?\});\n", html, re.S).group(1))
+def data_of(files):
+    assert "<script>" not in files["index.html"] and 'src="data.js"' in files["index.html"]   # strict CSP: no inline script
+    return json.loads(files["data.js"].removeprefix("window.KB_DATA = ").rstrip().rstrip(";"))
 
 
 def test_public_book_cleans_text_links_facts_and_leaves_out_internal_pages(tmp_path):
@@ -65,7 +66,7 @@ def test_public_book_cleans_text_links_facts_and_leaves_out_internal_pages(tmp_p
     assert "_wanted" not in d["pages"] and "_conflicts" in d["pages"] and "cat:交通與建設" in d["pages"]
     assert d["book"] == {"title": "測試市", "cite": "facts", "guides": ["home"], "categories": ["交通與建設"],
                          "mode": "public", "facts_url": "../../"}      # no source spec or exclude list
-    assert "@someone" not in html                                       # leads never reach the public page
+    assert "@someone" not in "".join(html.values())                     # leads never reach the public page
 
 
 def test_a_page_citing_a_hidden_fact_stops_the_build(tmp_path):

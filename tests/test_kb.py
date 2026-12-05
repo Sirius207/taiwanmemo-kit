@@ -66,7 +66,9 @@ def test_uncited_source_goes_to_inbox_and_html_is_written(tmp_path):
     rep = build(tmp_path)
     assert rep.ok and set(rep.inbox) == {"bridge-cost", "park-2026"}
     html = (tmp_path / "index.html").read_text()
-    assert "<title>測試市</title>" in html and "/*__DATA__*/" not in html and '"天橋拆除"' in html
+    assert "<title>測試市</title>" in html and "<script>" not in html and "cdn." not in html   # strict CSP, no CDN
+    assert '"天橋拆除"' in (tmp_path / "data.js").read_text()
+    assert (tmp_path / "kb.js").exists() and (tmp_path / "marked.min.js").exists()
 
 
 def test_sources_from_facts_filters_region_and_topic(tmp_path):
