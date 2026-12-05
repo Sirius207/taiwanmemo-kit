@@ -173,3 +173,26 @@ def test_cite_mode_defaults_and_posts_for_a_region(tmp_path, monkeypatch, capsys
         raise AssertionError("facts without a region should stop")
     except SystemExit as e:
         assert "--region" in str(e)
+
+
+def test_one_book_of_several_small_regions(tmp_path, monkeypatch):
+    facts = {"a": {"text": "甲市修路", "date": "2026-03", "region_topics": [["甲市", "交通與建設"]]},
+             "b": {"text": "乙縣食安", "date": "2026-04", "region_topics": [["乙縣", "食安"], ["中央", "食安"]]},
+             "c": {"text": "丙市的事", "date": "2026-05", "region_topics": [["丙市", "教育"]]}}
+    (tmp_path / "facts.json").write_text(json.dumps(facts, ensure_ascii=False))
+    monkeypatch.setattr(paths, "KB", tmp_path / "kb")
+    monkeypatch.setattr(paths, "FACTS", tmp_path / "facts.json")
+    monkeypatch.setattr(cli, "load_config", lambda: None)
+    seen = {}
+    monkeypatch.setattr(kb_sources, "pending_leads", lambda cfg, views: seen.setdefault("views", views) and {})
+    assert cli.main(["init", "其他", "--region", "甲市", "--region", "乙縣"]) == 0
+    book = json.loads((tmp_path / "kb/其他/book.json").read_text())
+    assert book["categories"] == ["甲市", "乙縣"] and book["source"] == {"kind": "facts", "regions": ["甲市", "乙縣"]}
+    assert book["leads"]["views"] == ["台灣/地方/甲市", "台灣/地方/乙縣"] == seen["views"]
+    src = json.loads((tmp_path / "kb/其他/sources.json").read_text())
+    assert set(src) == {"a", "b"} and src["b"]["where"] == "乙縣／食安"      # 中央 is not one of this book's regions
+    try:
+        cli.main(["init", "x", "--region", "甲市", "--region", "乙縣", "--cite", "posts"])
+        raise AssertionError("several regions need cite facts")
+    except SystemExit as e:
+        assert "--cite facts" in str(e)

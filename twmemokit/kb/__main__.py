@@ -30,7 +30,7 @@ def folder(name: str) -> Path:
 def collect(spec: dict) -> dict:
     kind = spec.get("kind")
     if kind == "facts":
-        return kb_sources.from_facts(paths.FACTS, spec["region"], spec.get("topics"))
+        return kb_sources.from_facts(paths.FACTS, spec.get("regions") or spec["region"], spec.get("topics"))
     if kind == "posts":
         return kb_sources.from_posts(paths.POSTS, spec.get("category"))
     if kind == "timeline_posts":
@@ -42,7 +42,7 @@ def collect_leads(spec: dict | None) -> dict | None:
     if not spec:
         return None
     if spec.get("kind") == "pending_events":
-        return kb_sources.pending_leads(load_config(), spec["view"])
+        return kb_sources.pending_leads(load_config(), spec.get("views") or spec["view"])
     raise SystemExit(f"unknown leads kind: {spec.get('kind')!r} (pending_events)")
 
 
@@ -65,11 +65,18 @@ def cmd_init(a) -> int:
     if cite == "facts" and not a.region:
         raise SystemExit("--cite facts needs --region (facts are tagged by region)")
     leads = None
-    if a.region:
-        view = taxonomy.region_id(a.region)
-        cats = [t for t in taxonomy.lanes(a.region) if t != taxonomy.OTHER_LANE]
+    if a.region and len(a.region) > 1:     # a book of several small regions: the regions are its categories
+        if cite != "facts":
+            raise SystemExit("several --region work with --cite facts only")
+        cats = list(dict.fromkeys(a.region))
+        spec = {"kind": "facts", "regions": cats}
+        leads = {"kind": "pending_events", "views": [taxonomy.region_id(r) for r in cats]}
+    elif a.region:
+        region = a.region[0]
+        view = taxonomy.region_id(region)
+        cats = [t for t in taxonomy.lanes(region) if t != taxonomy.OTHER_LANE]
         if cite == "facts":
-            spec, leads = {"kind": "facts", "region": a.region}, {"kind": "pending_events", "view": view}
+            spec, leads = {"kind": "facts", "region": region}, {"kind": "pending_events", "view": view}
         else:
             spec = {"kind": "timeline_posts", "view": view}
     else:
@@ -203,7 +210,9 @@ def main(argv=None) -> int:
     p = sub.add_parser("init", help="new book: book.json, sources.json, guides/home.md")
     p.add_argument("name")
     g = p.add_mutually_exclusive_group(required=True)
-    g.add_argument("--region", help="a taxonomy region; categories = its sub-topics")
+    g.add_argument("--region", action="append",
+                   help="a taxonomy region; categories = its sub-topics. Repeat it for one book of several small "
+                        "regions (e.g. 其他縣市); the regions are then its categories")
     g.add_argument("--category", help="a collector category of posts.jsonl (cite mode posts)")
     p.add_argument("--cite", choices=sorted(CITE_HELP),
                    help="facts: cite checked facts only (default with --region); posts: cite posts directly")
