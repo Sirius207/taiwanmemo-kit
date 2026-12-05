@@ -55,21 +55,23 @@ Claude Code 模式（`--llm claude-code`）用自己的 Claude 訂閱方案；�
 
 ```markdown
 ---
-title: 行人遮陽傘
+title: 站前天橋拆除
 category: 交通與建設
 summary: 一句話：這頁的結論。
 updated: 2026-12-05
 ---
-## 錢
+## 經過
 
-信義區 8 支合計約 5,957 萬元〔taipei-sunshade-umbrellas〕。見 [[robot-dog-inspection]]。
+某市 2026-03 拆除站前天橋〔ex-bridge-removal〕。見 [[ex-station-plaza]]。
 
 ## 各家說法
 
 | 誰 | 說法 |
 |---|---|
+| 議員甲 | 拆除經費 1,000 萬元偏高〔ex-bridge-cost〕 |
+| 市府 | 依法編列〔ex-bridge-cost〕 |
 
-> **時效**：啟用時程以 2026-12 新工處說法為準〔taipei-sunshade-missing-page〕。
+> **時效**：完工日期以 2026-04 市府說法為準〔ex-bridge-cost〕。
 ```
 
 - `〔來源ID〕` 或 `〔ID1,ID2〕`：引用。事實用事實的 key，貼文用貼文 ID。
