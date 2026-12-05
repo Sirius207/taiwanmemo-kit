@@ -2,7 +2,7 @@
 
 把已查核的事實（`facts.json`）或收藏的貼文（`posts.jsonl`）整理成一本 GitBook 風格的書：一個條目寫一件事，各條目互相連結，每句話附出處。
 
-書放在資料資料夾的 `kb/<書名>/`，**不要 commit**（`.gitignore` 與 pre-commit 的 `no-user-data` 會擋）。目前只有個人版：輸出的 `index.html` 給自己看，不要上傳。
+書放在資料資料夾的 `kb/<書名>/`，**不要 commit**（`.gitignore` 與 pre-commit 的 `no-user-data` 會擋）。`build` 寫出的 `index.html` 是個人版，給自己看、不要上傳；要給別人看用公開版（見下）。
 
 ## 先選引用方式
 
@@ -78,6 +78,23 @@ updated: 2026-12-05
 - `[[slug]]` 或 `[[slug|文字]]`：連到其他條目（Obsidian 也認得）。連到不存在的條目會列在「待寫條目」。
 - `## 各家說法`：不同來源說法不同時用；會列進「說法不一致」。寫法照 profile 的原則：不同立場用同一把尺，說法標明是誰說的。
 - `> **時效**：…`：之後可能改變的資訊；會列進「有時效的資訊」。
+
+## 公開版
+
+只給 `cite=facts` 的書。哪些事實能公開由事實帳本決定：用 `facts_export --mode public` 寫出的 `data/facts.json`，不在裡面的事實就是公開版隱藏的。
+
+```bash
+uv run python -m twmemokit.kb build 台北 --mode public --facts exports/my-memo-public/data/facts.json --check   # 只檢查，不寫檔
+uv run python -m twmemokit.kb build 台北 --mode public --facts exports/my-memo-public/data/facts.json \
+    --out exports/my-memo-public/kb/台北 --facts-url ../../                                                   # 先問再寫
+```
+
+- 條目引用到公開版隱藏的事實就停下來：改寫那頁，或把它列進 `book.json` 的 `public_exclude`（連到它的地方只留連結文字，不露出條目名稱）。
+- 條目文字套用公開版的遮蔽（`public-redact.txt`）；事實要點上標為一般人的姓名改成〇〇〇；個人帳號改成「作者」；不留 Threads 連結。
+- 引用連到事實帳本上的那則事實（`<facts-url>#f=<公開代號>`），不連內部的 key。
+- 不放待整理、待查線索、待寫條目、內容未存、最近更新。
+- 條目跑和事實帳本一樣的隱私檢查（`privacy_lint`，例外清單也一樣）；有問題就停下來。
+- 輸出前會先問；確定要輸出才加 `--yes`。
 
 ## 自動產生的頁面
 

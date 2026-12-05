@@ -6,7 +6,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from twmemokit import llm_tasks, paths, profile, taxonomy
+from twmemokit import keys, llm_tasks, paths, profile, taxonomy
 from twmemokit.config import load_config
 from twmemokit.kb import sources as kb_sources
 from twmemokit.kb.build import build
@@ -134,8 +134,54 @@ def cmd_update(a) -> int:
     return 1 if r["errors"] else 0
 
 
+PUBLIC_CONFIRM = """知識庫公開版的內容會被別人看到。
+- 只放 cite=facts 的書；條目引用到公開版隱藏的事實就停下來（或在 book.json 的 public_exclude 排除那頁）。
+- 已套用公開版的遮蔽（public-redact.txt）、一般人姓名改成〇〇〇、個人帳號改成「作者」，並跑隱私檢查。
+- 條目是 AI 依事實整理的，可能有錯；發布後，內容的責任在發布者。
+繼續輸出？"""
+
+
+def cmd_build_public(a, d: Path) -> int:
+    from twmemokit import facts_data
+    from twmemokit.kb.public import build_public
+    from twmemokit.people import load_people
+    from twmemokit.tools import privacy_lint
+    if not a.facts:
+        raise SystemExit("--mode public needs --facts <public facts.json> (facts_export --mode public writes it)")
+    if not a.check and not keys.confirm(PUBLIC_CONFIRM, a.yes):
+        raise SystemExit("not exported")
+    people = load_people(paths.PEOPLE)[0] if paths.PEOPLE.exists() else {}
+    internal = json.loads(paths.FACTS.read_text(encoding="utf-8")) if paths.FACTS.exists() else {}
+    allow = privacy_lint.load_allow()
+
+    def scan(payload):
+        return [h for h in privacy_lint.scan(payload) + privacy_lint.poll_scan(payload) if (h[0], h[1]) not in allow]
+    html, rep = build_public(d, Path(a.facts), internal, facts_data.load_redact(paths.REDACT),
+                             facts_data.public_accounts(people), a.facts_url, scan)
+    if rep.refused:
+        print(rep.refused)
+    for slug, ids in rep.blocked.items():
+        print(f"  {slug} cites facts hidden on the public page: {', '.join(ids)} — rewrite it or add it to public_exclude")
+    for key, rule, snip in rep.privacy:
+        print(f"  privacy [{rule}] {key}: …{snip}…")
+    if html is None:
+        print("public version not written")
+        return 1
+    left = f"; left out: {', '.join(rep.excluded)}" if rep.excluded else ""
+    if a.check:
+        print(f"public check passed: {rep.pages} pages, {rep.sources} public facts{left} (nothing written)")
+        return 0
+    out = Path(a.out) if a.out else paths.EXPORTS / "kb" / a.name
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "index.html").write_text(html, encoding="utf-8")
+    print(f"{out}/index.html: {rep.pages} pages, {rep.sources} public facts{left}")
+    return 0
+
+
 def cmd_build(a) -> int:
     d = folder(a.name)
+    if a.mode == "public":
+        return cmd_build_public(a, d)
     rep = build(d)
     print(f"{d}/index.html: {rep.pages} pages, {rep.sources} sources, inbox={len(rep.inbox)} "
           f"wanted={len(rep.wanted)} unknown={len(rep.unknown)}")
@@ -173,6 +219,12 @@ def main(argv=None) -> int:
     p.set_defaults(fn=cmd_update)
     p = sub.add_parser("build", help="check citations and links, write index.html")
     p.add_argument("name")
+    p.add_argument("--mode", choices=["personal", "public"], default="personal")
+    p.add_argument("--facts", help="public: the public facts page's data/facts.json")
+    p.add_argument("--out", help="public: output folder (default exports/kb/<name>)")
+    p.add_argument("--facts-url", default="../../", help="public: where the facts page is, from the book's page")
+    p.add_argument("--yes", action="store_true", help="public: skip the question (after reading it)")
+    p.add_argument("--check", action="store_true", help="public: run every check, write nothing (no question)")
     p.set_defaults(fn=cmd_build)
     a = ap.parse_args(argv)
     return a.fn(a)
