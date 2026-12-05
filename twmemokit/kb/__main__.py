@@ -128,7 +128,9 @@ def cmd_update(a) -> int:
     for e in r["errors"]:
         print(f"  ! {e}")
     if r["waiting"]:
-        print(f"  {r['waiting']} Claude Code task(s) waiting in {llm_tasks.TASKS_DIR}/ — answer them, then run again")
+        print(f"  {r['waiting']} Claude Code task(s) for this book — answer them all, then run again:")
+        for tid in r["tasks"]:
+            print(f"    {llm_tasks.TASKS_DIR / (tid + '.prompt.md')}")
     elif not r["errors"]:
         print("  done; run `build` to check and write index.html")
     return 1 if r["errors"] else 0

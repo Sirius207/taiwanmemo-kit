@@ -3,10 +3,12 @@
     uv run python -m twmemokit.kb update <name> --llm claude-code   # prompts go to llm_tasks/; answer, run again
     uv run python -m twmemokit.kb update <name> --yes               # API mode (ANTHROPIC_API_KEY; costs money)
 
-Round 1 (kb-assign): the waiting sources and the page list go to the model in batches; it answers which page each
-source belongs to, which new pages to open, and which sources to skip. Answers are kept in plan.json, so a source is
+Round 1 (kb-assign): the waiting sources and the page list go to the model one batch at a time (the next batch is
+asked only after this one is answered, so it sees the pages this one opens); it answers which page each source
+belongs to, which new pages to open, and which sources to skip. Answers are kept in plan.json, so a source is
 assigned once even when the inbox changes between runs.
-Round 2 (kb-write): one prompt per page that gets sources: the page as it is, the new sources in full, the rules; the
+Round 2 (kb-write), once every source is assigned: one prompt per page that gets sources: the page as it is, the new
+sources in full, the rules, and every page it may link to (including new pages written in the same round); the
 model returns the whole page. Before it is written: frontmatter present, every old citation kept, every new source
 cited, nothing cited that is unknown or a lead. The old page goes to .history/, the change to updates.jsonl.
 Skipped sources go to skipped.json and leave 待整理.
@@ -46,12 +48,14 @@ def _source_block(i: str, s: dict) -> str:
     return f"[{i}] {s.get('date', '')} {s.get('label', '')}\n{s.get('text') or s.get('title', '')}"
 
 
-def _page_list(pages: dict) -> str:
-    return "\n".join(f"- {p['slug']} | {p['title']} | {p['category']} | {p['summary']}"
-                     for p in pages.values() if p["kind"] == "concept")
+def _page_list(pages: dict, planned: dict | None = None) -> str:
+    rows = [f"- {p['slug']} | {p['title']} | {p['category']} | {p['summary']}" for p in pages.values() if p["kind"] == "concept"]
+    rows += [f"- {s} | {m.get('title', '')} | {m.get('category', '')} | {m.get('summary', '')}（新條目，這次會寫）"
+             for s, m in (planned or {}).items() if s not in pages]
+    return "\n".join(rows)
 
 
-def assign_prompt(book: dict, pages: dict, batch: list[tuple[str, dict]]) -> str:
+def assign_prompt(book: dict, pages: dict, batch: list[tuple[str, dict]], planned: dict | None = None) -> str:
     cats = "、".join(book.get("categories", [])) or "（沒有固定分類，可以新開）"
     return f"""你在整理知識庫「{book.get('title', '')}」（引用方式：{book.get('cite', 'facts')}）。
 把下面每一則來源放進一個既有條目，或開新條目；跟這本書無關、或只是重複既有內容的，列為略過。
@@ -60,7 +64,7 @@ def assign_prompt(book: dict, pages: dict, batch: list[tuple[str, dict]]) -> str
 分類：{cats}
 
 既有條目（slug | 標題 | 分類 | 一句話）：
-{_page_list(pages) or '（還沒有）'}
+{_page_list(pages, planned) or '（還沒有）'}
 
 來源：
 {chr(10).join(_source_block(i, s) for i, s in batch)}
@@ -73,7 +77,7 @@ def assign_prompt(book: dict, pages: dict, batch: list[tuple[str, dict]]) -> str
 
 
 def write_prompt(book: dict, pages: dict, sources: dict, slug: str, new_ids: list[str], new_meta: dict | None,
-                 principles: str) -> str:
+                 principles: str, planned: dict | None = None) -> str:
     p = pages.get(slug)
     if p:
         current = (ROOT_FMT.format(title=p["title"], category=p["category"], summary=p["summary"],
@@ -83,7 +87,9 @@ def write_prompt(book: dict, pages: dict, sources: dict, slug: str, new_ids: lis
         m = new_meta or {"title": slug, "category": "", "summary": ""}
         current = f"（新條目）title: {m['title']}；category: {m['category']}；summary: {m['summary']}"
         old_ids = []
-    others = "\n".join(f"- [[{q['slug']}]] {q['title']}" for q in pages.values() if q["slug"] != slug)
+    others = "\n".join([f"- [[{q['slug']}]] {q['title']}" for q in pages.values() if q["slug"] != slug] +
+                       [f"- [[{s}]] {m.get('title', '')}（新條目，這次會寫）" for s, m in (planned or {}).items()
+                        if s != slug and s not in pages])
     known = "\n".join(f"- {i}：{sources[i].get('title', '')}" for i in old_ids)
     return f"""你在更新知識庫「{book.get('title', '')}」的條目 `{slug}`。把新來源寫進去，回傳整頁（含 frontmatter）。
 
@@ -161,7 +167,7 @@ def run(folder: Path, principles: str, yes: bool = False, batch: int = BATCH) ->
     skipped = load_skipped(folder)
     _, rep = assemble(book, sources, dict(pages), leads, skipped)
     plan = _load(folder / "plan.json", {"assign": {}, "new": {}})
-    out = {"assigned": 0, "skipped": 0, "written": 0, "waiting": 0, "errors": []}
+    out = {"assigned": 0, "skipped": 0, "written": 0, "waiting": 0, "errors": [], "tasks": []}
 
     todo = [i for i in rep.inbox if i not in plan["assign"] and i not in skipped]
     client = None
@@ -173,13 +179,15 @@ def run(folder: Path, principles: str, yes: bool = False, batch: int = BATCH) ->
             return out
         client = keys.anthropic("知識庫整理")
 
-    for k in range(0, len(todo), batch):
+    for k in range(0, len(todo), batch):     # one batch at a time: the next one sees the pages this one opens
         part = [(i, sources[i]) for i in todo[k:k + batch]]
         try:
-            got = parse_assign(_ask(assign_prompt(book, pages, part), "kb-assign", client), [i for i, _ in part])
+            got = parse_assign(_ask(assign_prompt(book, pages, part, plan["new"]), "kb-assign", client),
+                               [i for i, _ in part])
         except llm_tasks.Pending as e:
             out["waiting"] += len(e.ids)
-            continue
+            out["tasks"] += e.ids
+            break
         except (json.JSONDecodeError, AttributeError) as e:
             out["errors"].append(f"kb-assign 回覆不是預期的 JSON：{e}")
             continue
@@ -195,6 +203,9 @@ def run(folder: Path, principles: str, yes: bool = False, batch: int = BATCH) ->
     _save(folder / "plan.json", plan)
     _save(folder / "skipped.json", skipped)
 
+    if out["waiting"]:                       # assignment not finished: no rewrites yet, so pages can link each other
+        _save(folder / "plan.json", plan)
+        return out
     by_page: dict[str, list[str]] = {}
     for i, page in plan["assign"].items():
         if i in sources:
@@ -205,10 +216,11 @@ def run(folder: Path, principles: str, yes: bool = False, batch: int = BATCH) ->
         p = pages.get(slug)
         old_ids = [i for i in cites(p["md"]) if i in sources] if p else []
         try:
-            raw = _ask(write_prompt(book, snapshot, sources, slug, new_ids, plan["new"].get(slug), principles),
-                       "kb-write", client)
+            raw = _ask(write_prompt(book, snapshot, sources, slug, new_ids, plan["new"].get(slug), principles,
+                                    plan["new"]), "kb-write", client)
         except llm_tasks.Pending as e:
             out["waiting"] += len(e.ids)
+            out["tasks"] += e.ids
             continue
         text = strip_fence(raw) if raw.strip().startswith("```") else raw.strip()
         problems = check_page(text, old_ids, new_ids, sources, leads)

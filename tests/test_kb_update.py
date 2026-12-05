@@ -109,7 +109,7 @@ def test_api_mode_needs_yes(tmp_path, monkeypatch, capsys):
     book = tmp_path / "book"
     make_book(book)
     r = run(book, "principles.md")
-    assert r == {"assigned": 0, "skipped": 0, "written": 0, "waiting": 0, "errors": []}
+    assert r == {"assigned": 0, "skipped": 0, "written": 0, "waiting": 0, "errors": [], "tasks": []}
     assert "--yes" in capsys.readouterr().out
 
 
@@ -121,3 +121,29 @@ def test_parse_assign_keeps_only_this_batch():
 
 def test_check_page_needs_frontmatter():
     assert check_page("沒有頭", [], [], SOURCES, None) == ["沒有 frontmatter（title、category）"]
+
+
+def test_batches_one_at_a_time_and_new_pages_can_link_each_other(tmp_path, cc):
+    book = tmp_path / "book"
+    make_book(book)
+    replies = {   # batch of one source each, newest first: noise, park-2026, bridge-cost
+        "[noise]": {"skip": [{"source": "noise", "reason": "別的城市"}]},
+        "[park-2026]": {"assign": [{"source": "park-2026", "page": "park"}],
+                        "new": [{"slug": "park", "title": "公園改建", "category": "環境與綠地", "summary": "公園。"}]},
+        "[bridge-cost]": {"assign": [{"source": "bridge-cost", "page": "cost"}],
+                          "new": [{"slug": "cost", "title": "拆除經費", "category": "交通與建設", "summary": "經費。"}]},
+    }
+
+    def reply(text):
+        return json.dumps(next(v for k, v in replies.items() if k in text.split("來源：", 1)[1]), ensure_ascii=False)
+    seen = []
+    for _ in range(3):
+        r = run(book, "principles.md", batch=1)
+        assert r["waiting"] == 1 and len(r["tasks"]) == 1                 # only one batch is asked per run
+        seen += [p.read_text() for p in llm_tasks.pending(cc)]
+        answer(cc, "kb-assign", reply)
+    assert "park | 公園改建" in seen[2] and "新條目" in seen[2]          # the third batch sees the page the second opened
+    r = run(book, "principles.md", batch=1)
+    assert r["waiting"] == 2                                              # all assigned: now the rewrites
+    prompts = {p.read_text().split("條目 `")[1].split("`")[0]: p.read_text() for p in llm_tasks.pending(cc)}
+    assert "[[park]] 公園改建" in prompts["cost"] and "[[cost]] 拆除經費" in prompts["park"]
