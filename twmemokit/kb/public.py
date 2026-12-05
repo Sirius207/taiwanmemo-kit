@@ -14,6 +14,7 @@ What is public is decided by the facts page, not here: a fact is public when it 
 """
 from __future__ import annotations
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -84,7 +85,12 @@ def build_public(folder: Path, public_path: Path, internal: dict, redact, accoun
             continue
         names = hidden_names(internal, cites(p["md"]))
         kept[slug] = {**p, **{k: clean_text(p[k], redact, names, accounts) for k in ("md", "title", "summary")}}
-    for p in kept.values():                # a link to a left-out page: its link text, never its slug or title
+    gone = re.compile(r"^\s*[-*] \[\[([^\]|]+)(?:\|[^\]]+)?\]\][：:，,\s].*$|^\s*[-*] \[\[([^\]|]+)(?:\|[^\]]+)?\]\]\s*$", re.M)
+    for p in kept.values():
+        # a list item that starts with a link to a left-out page (a 相關 entry) goes; any other such link keeps only
+        # its link text, never the page's slug or title
+        p["md"] = gone.sub(lambda m: m.group(0) if (m.group(1) or m.group(2)).strip() in kept else "", p["md"])
+        p["md"] = re.sub(r"\n{3,}", "\n\n", p["md"])
         p["md"] = LINK.sub(lambda m: m.group(0) if m.group(1).strip() in kept else (m.group(2) or "（未公開條目）"), p["md"])
 
     src = {k: {"label": s.get("date") or "事實", "date": s.get("date", ""), "url": f"{facts_url}#f={pk[k]}",

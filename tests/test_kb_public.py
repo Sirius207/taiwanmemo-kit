@@ -39,7 +39,7 @@ def make(d, pages, book_extra=None, cite="facts"):
 
 
 BRIDGE = ("天橋拆除", "拆除〔bridge-2026〕；居民王小明與議員甲質疑經費〔bridge-cost〕，@someone_private 轉貼 "
-                     "https://www.threads.com/@someone_private/post/X1。\n\n見 [[secret]]。")
+                     "https://www.threads.com/@someone_private/post/X1。\n\n見 [[secret]]。\n\n## 相關\n\n- [[secret]]：同一件事\n- [[home]]：首頁\n")
 
 
 def data_of(html):
@@ -58,6 +58,7 @@ def test_public_book_cleans_text_links_facts_and_leaves_out_internal_pages(tmp_p
     assert "議員甲" not in md and "某議員" in md                       # public-redact.txt
     assert "@someone_private" not in md and "threads.com" not in md    # personal handle, Threads link
     assert "[[secret]]" not in md and "secret" not in md and "見 （未公開條目）。" in md   # never the slug
+    assert "同一件事" not in md and "- [[home]]：首頁" in md             # a 相關 entry to a left-out page goes
     assert set(d["sources"]) == {"bridge-2026", "bridge-cost"}
     assert d["sources"]["bridge-2026"]["url"] == f"../../#f={public_key('f', 'bridge-2026')}"
     assert "secret" not in d["pages"] and "_leads" not in d["pages"] and "_inbox" not in d["pages"]
