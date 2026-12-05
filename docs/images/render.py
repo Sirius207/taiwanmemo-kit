@@ -12,7 +12,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch()
     page = browser.new_page(viewport={"width": 1088, "height": 1400}, device_scale_factor=2)
     page.goto((HERE / "previews.html").as_uri())
-    for fig, name in (("#facts", "facts-preview.png"), ("#timeline", "timeline-preview.png")):
+    for fig, name in (("#facts", "facts-preview.png"), ("#timeline", "timeline-preview.png"), ("#kb", "kb-preview.png")):
         page.locator(f"{fig} .win").screenshot(path=str(HERE / name))
         print("wrote", HERE / name)
     browser.close()

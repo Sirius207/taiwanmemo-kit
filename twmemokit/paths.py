@@ -74,5 +74,6 @@ SKIP = path("skip", "tools/facts/skip.txt")
 TAKEDOWN_LOG = path("takedown_log", "tools/facts/takedown-log.jsonl")
 EXPORTS = path("exports", "exports")
 LLM_TASKS = path("llm_tasks", "llm_tasks")
+KB = path("kb", "kb")                          # knowledge-base books, one folder each (twmemokit/kb)
 QA_HISTORY = path("qa_history", "qa_history.db")   # read by a site's extension, not the kit
 ENV_FILE = path("env", ".env")

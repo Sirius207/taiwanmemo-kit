@@ -8,6 +8,7 @@
 
 - `docs/architecture.md`：架構圖（資料流、模組、擴充點）。改程式前先看。
 - `docs/how-it-works.md`：一則虛構貼文走過每一步，以及拆主張、下判定的順序。
+- `docs/kb.md`：知識庫（事實或貼文 → GitBook 風格的書）。
 - `docs/pipeline.md`：每一步的指令、輸入輸出、哪步用模型、哪步要人判斷。其他文件：`docs/input-format.md`（貼文格式）、`docs/data-layout.md`（資料檔案）、`docs/modes.md`（個人版與公開版）、`docs/report-form.md`（錯誤回報）。
 - `twmemokit/profiles/<profile>/principles.md`：查核與寫作的規則（`config.yaml` 的 `profile:`，預設 `taiwan_politics`）。你寫給讀者的文字都照這份原則。`uv run python -m twmemokit.factcheck_cli rules` 會印出原則與報告格式。
 - 沒有 `config.yaml`：跑 skill `memo-setup`。
@@ -75,6 +76,7 @@ uv run pytest -q
 | 檢查 | `twmemokit.tools.lint_text`、`twmemokit.tools.privacy_lint` |
 | 本機頁面 | `uv run python -m twmemokit.web --port 5001` |
 | 輸出 | `uv run python -m twmemokit.facts_export [--mode public]` |
+| 知識庫 | `uv run python -m twmemokit.kb init|sources|update|build <書名>`（`update` 用 `--llm claude-code`）（說明在 `docs/kb.md`；書在資料資料夾 `kb/`，不 commit；個人版不上傳，公開版用 `build --mode public`，跟事實帳本公開版一樣先轉述確認、不要自己加 `--yes`）。建書前先問使用者 `--cite`：公共事務用 `facts`（只引用事實，貼文只當待查線索），生活類可用 `posts` |
 
 ## 改程式
 
