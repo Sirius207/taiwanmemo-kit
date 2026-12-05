@@ -87,7 +87,7 @@ def test_assign_then_write_then_build(tmp_path, cc):
 
     rep = build(book)
     assert rep.ok and rep.inbox == []                                     # noise was skipped, the rest is cited
-    assert "別的城市" in (book / "index.html").read_text()                 # 略過 is listed with its reason
+    assert "別的城市" in (book / "data.js").read_text()                    # 略過 is listed with its reason
 
 
 def test_a_bad_rewrite_is_not_written(tmp_path, cc):

@@ -194,18 +194,29 @@ def assemble(book: dict, sources: dict, pages: dict, leads: dict | None = None,
     return {p["slug"]: p for p in list(pages.values()) + gen}, rep
 
 
-def render(book: dict, sources: dict, all_pages: dict, template: Path = TEMPLATE) -> str:
+STATIC = ("kb.js", "marked.min.js")     # copied next to index.html; data.js is written per book
+
+
+def render(book: dict, sources: dict, all_pages: dict, template: Path = TEMPLATE) -> dict[str, str]:
+    """The site's files: index.html (no inline script, so a strict CSP allows it), data.js, kb.js, marked.min.js."""
     slim = {i: {k: v for k, v in s.items() if k != "text"} for i, s in sources.items()}   # full text is for the model
     data = {"book": book, "pages": all_pages, "sources": slim, "maint": [m for m in MAINT if m in all_pages]}
-    blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
-    title = book.get("title", "")
-    return (template.read_text(encoding="utf-8")
-            .replace("/*__DATA__*/null", blob)
-            .replace("__TITLE__", title.replace("<", "&lt;")))
+    title = book.get("title", "").replace("&", "&amp;").replace("<", "&lt;")
+    files = {"index.html": template.read_text(encoding="utf-8").replace("__TITLE__", title),
+             "data.js": "window.KB_DATA = " + json.dumps(data, ensure_ascii=False) + ";\n"}
+    for name in STATIC:
+        files[name] = (template.parent / name).read_text(encoding="utf-8")
+    return files
+
+
+def write_site(out: Path, files: dict[str, str]) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        (out / name).write_text(text, encoding="utf-8")
 
 
 def build(folder: Path) -> Report:
     book, sources, pages, leads = load_book(folder)
     all_pages, rep = assemble(book, sources, pages, leads, load_skipped(folder))
-    (folder / "index.html").write_text(render(book, sources, all_pages), encoding="utf-8")
+    write_site(folder, render(book, sources, all_pages))
     return rep

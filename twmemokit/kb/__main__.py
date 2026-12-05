@@ -9,7 +9,7 @@ from pathlib import Path
 from twmemokit import keys, llm_tasks, paths, profile, taxonomy
 from twmemokit.config import load_config
 from twmemokit.kb import sources as kb_sources
-from twmemokit.kb.build import build
+from twmemokit.kb.build import build, write_site
 
 HOME = """---
 title: {title}
@@ -158,7 +158,7 @@ def cmd_build_public(a, d: Path) -> int:
 
     def scan(payload):
         return [h for h in privacy_lint.scan(payload) + privacy_lint.poll_scan(payload) if (h[0], h[1]) not in allow]
-    html, rep = build_public(d, Path(a.facts), internal, facts_data.load_redact(paths.REDACT),
+    files, rep = build_public(d, Path(a.facts), internal, facts_data.load_redact(paths.REDACT),
                              facts_data.public_accounts(people), a.facts_url, scan)
     if rep.refused:
         print(rep.refused)
@@ -166,7 +166,7 @@ def cmd_build_public(a, d: Path) -> int:
         print(f"  {slug} cites facts hidden on the public page: {', '.join(ids)} — rewrite it or add it to public_exclude")
     for key, rule, snip in rep.privacy:
         print(f"  privacy [{rule}] {key}: …{snip}…")
-    if html is None:
+    if files is None:
         print("public version not written")
         return 1
     left = f"; left out: {', '.join(rep.excluded)}" if rep.excluded else ""
@@ -174,8 +174,7 @@ def cmd_build_public(a, d: Path) -> int:
         print(f"public check passed: {rep.pages} pages, {rep.sources} public facts{left} (nothing written)")
         return 0
     out = Path(a.out) if a.out else paths.EXPORTS / "kb" / a.name
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "index.html").write_text(html, encoding="utf-8")
+    write_site(out, files)
     print(f"{out}/index.html: {rep.pages} pages, {rep.sources} public facts{left}")
     return 0
 
