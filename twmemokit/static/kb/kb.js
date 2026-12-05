@@ -96,6 +96,8 @@ function route(){
   document.querySelector('.brand small').textContent = BOOK.mode === 'public' ? '知識庫' : '個人知識庫';
   const back = document.getElementById('factsLink');
   if (BOOK.facts_url && back) { back.href = BOOK.facts_url; back.hidden = false; }
+  const shelf = document.getElementById('shelfLink');
+  if (BOOK.shelf_url && shelf) { shelf.href = BOOK.shelf_url; shelf.hidden = false; }
   document.getElementById('side').classList.remove('open');
   document.title = (p.slug === 'home' ? '' : p.title + ' · ') + BOOK.title;
   if (anchor) document.getElementById(anchor)?.scrollIntoView(); else window.scrollTo(0, 0);

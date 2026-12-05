@@ -51,7 +51,8 @@ def test_public_book_cleans_text_links_facts_and_leaves_out_internal_pages(tmp_p
     pub = make(tmp_path, {"bridge": BRIDGE, "secret": ("秘密", "隱藏的事〔hidden-fact〕。")},
                {"public_exclude": ["secret"]})
     redact = [(re.compile("議員甲"), "某議員")]
-    html, rep = build_public(tmp_path, pub, INTERNAL, redact, accounts=set(), facts_url="../../", scan=lambda p: [])
+    html, rep = build_public(tmp_path, pub, INTERNAL, redact, accounts=set(), facts_url="../../", scan=lambda p: [],
+                             shelf_url="../")
     assert rep.ok and rep.excluded == ["secret"] and rep.pages == 2 and rep.sources == 2
     d = data_of(html)
     md = d["pages"]["bridge"]["md"]
@@ -65,7 +66,7 @@ def test_public_book_cleans_text_links_facts_and_leaves_out_internal_pages(tmp_p
     assert "secret" not in d["pages"] and "_leads" not in d["pages"] and "_inbox" not in d["pages"]
     assert "_wanted" not in d["pages"] and "_conflicts" in d["pages"] and "cat:交通與建設" in d["pages"]
     assert d["book"] == {"title": "測試市", "cite": "facts", "guides": ["home"], "categories": ["交通與建設"],
-                         "mode": "public", "facts_url": "../../"}      # no source spec or exclude list
+                         "mode": "public", "facts_url": "../../", "shelf_url": "../"}   # no source spec or exclude list
     assert "@someone" not in "".join(html.values())                     # leads never reach the public page
 
 
