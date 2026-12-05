@@ -23,6 +23,7 @@ a{color:var(--accent)}
 .brand small{font-weight:400;color:var(--fg2);margin-left:6px}
 .toplink{font-size:14px;color:var(--fg2);text-decoration:none;white-space:nowrap;margin-left:auto}
 .toplink:hover{color:var(--accent)}
+.toplink + .toplink{margin-left:14px}
 .toplink + .search{margin-left:0}
 .search{flex:1;max-width:440px;position:relative;margin-left:auto}
 .search input{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg2);color:var(--fg);font:inherit;font-size:14px}
@@ -100,6 +101,7 @@ a.wl.missing{color:var(--missing);border-bottom-style:dashed}
 <div class="topbar">
   <button class="menu-btn" id="menuBtn" aria-label="目錄">☰</button>
   <a class="brand" href="#home">__TITLE__<small>個人知識庫</small></a>
+  <a id="shelfLink" class="toplink" hidden>所有知識庫</a>
   <a id="factsLink" class="toplink" hidden>事實帳本</a>
   <div class="search"><input id="q" placeholder="搜尋…" autocomplete="off"><div class="results" id="results"></div></div>
 </div>

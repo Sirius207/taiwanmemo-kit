@@ -43,6 +43,7 @@
 
 ### 修正
 
+- 2026-12-05 知識庫公開版：從一本書回到所有書的清單沒有連結；`--shelf-url` 在頁首加「所有知識庫」。
 - 2026-12-05 知識庫的頁面在嚴格的 Content-Security-Policy（`script-src 'self'`）下打不開：Markdown 套件不再從 CDN 載入（改附在 kit，marked 12.0.2，MIT），頁面程式與資料改成同站的 `kb.js`、`data.js`，`index.html` 不再有內嵌 script。
 - 2026-12-05 一則通訊社稿件被另一家媒體轉載時，兩家都寫出來。
 - 2026-12-04 查核報告：保留貼文判定 `said`、接受物件格式的 `post_verdicts`、拒絕不合格的主要標籤。

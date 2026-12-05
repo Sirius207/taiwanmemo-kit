@@ -86,12 +86,12 @@ updated: 2026-12-05
 ```bash
 uv run python -m twmemokit.kb build 台北 --mode public --facts exports/my-memo-public/data/facts.json --check   # 只檢查，不寫檔
 uv run python -m twmemokit.kb build 台北 --mode public --facts exports/my-memo-public/data/facts.json \
-    --out exports/my-memo-public/kb/台北 --facts-url ../../                                                   # 先問再寫
+    --out exports/my-memo-public/kb/台北 --facts-url ../../ --shelf-url ../                                   # 先問再寫
 ```
 
 - 條目引用到公開版隱藏的事實就停下來：改寫那頁，或把它列進 `book.json` 的 `public_exclude`（連到它的地方只留連結文字，不露出條目名稱）。
 - 條目文字套用公開版的遮蔽（`public-redact.txt`）；事實要點上標為一般人的姓名改成〇〇〇；個人帳號改成「作者」；不留 Threads 連結。
-- 引用連到事實帳本上的那則事實（`<facts-url>#f=<公開代號>`），不連內部的 key。
+- 引用連到事實帳本上的那則事實（`<facts-url>#f=<公開代號>`），不連內部的 key。頁首有「事實帳本」連結；有 `--shelf-url`（列出所有書的頁面）時另有「所有知識庫」連結。
 - 不放待整理、待查線索、待寫條目、內容未存、最近更新。
 - 條目跑和事實帳本一樣的隱私檢查（`privacy_lint`，例外清單也一樣）；有問題就停下來。
 - 輸出前會先問；確定要輸出才加 `--yes`。

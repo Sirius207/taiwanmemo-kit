@@ -61,7 +61,7 @@ def clean_text(text: str, redact, names: list[str], accounts: set[str]) -> str:
 
 
 def build_public(folder: Path, public_path: Path, internal: dict, redact, accounts: set[str],
-                 facts_url: str = "../../", scan=None) -> tuple[str | None, PublicReport]:
+                 facts_url: str = "../../", scan=None, shelf_url: str | None = None) -> tuple[str | None, PublicReport]:
     """(files, report); files ({name: text}, see build.render) is None when the report is not ok. `scan(payload) -> [(key, rule, snippet)]` is
     privacy_lint's check (passed in so tests can stub it)."""
     book, sources, pages, _leads = load_book(folder)
@@ -110,4 +110,5 @@ def build_public(folder: Path, public_path: Path, internal: dict, redact, accoun
         p["related"] = [b for b in p["related"] if b in out]
     rep.pages, rep.sources = len(kept), len(src)
     shown = {k: v for k, v in book.items() if k in ("title", "cite", "guides", "categories")}   # not the source spec
-    return render({**shown, "mode": "public", "facts_url": facts_url}, src, out), rep
+    links = {"facts_url": facts_url, **({"shelf_url": shelf_url} if shelf_url else {})}
+    return render({**shown, "mode": "public", **links}, src, out), rep

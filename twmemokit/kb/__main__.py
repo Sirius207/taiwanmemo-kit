@@ -159,7 +159,7 @@ def cmd_build_public(a, d: Path) -> int:
     def scan(payload):
         return [h for h in privacy_lint.scan(payload) + privacy_lint.poll_scan(payload) if (h[0], h[1]) not in allow]
     files, rep = build_public(d, Path(a.facts), internal, facts_data.load_redact(paths.REDACT),
-                             facts_data.public_accounts(people), a.facts_url, scan)
+                             facts_data.public_accounts(people), a.facts_url, scan, a.shelf_url)
     if rep.refused:
         print(rep.refused)
     for slug, ids in rep.blocked.items():
@@ -224,6 +224,7 @@ def main(argv=None) -> int:
     p.add_argument("--facts", help="public: the public facts page's data/facts.json")
     p.add_argument("--out", help="public: output folder (default exports/kb/<name>)")
     p.add_argument("--facts-url", default="../../", help="public: where the facts page is, from the book's page")
+    p.add_argument("--shelf-url", help="public: a page listing all books (e.g. ../), linked as 所有知識庫")
     p.add_argument("--yes", action="store_true", help="public: skip the question (after reading it)")
     p.add_argument("--check", action="store_true", help="public: run every check, write nothing (no question)")
     p.set_defaults(fn=cmd_build)
