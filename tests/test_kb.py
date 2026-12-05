@@ -43,7 +43,8 @@ def test_build_checks_and_generated_pages(tmp_path):
                    "拆除〔bridge-2026〕，經費〔bridge-cost〕。\n\n## 各家說法\n\n> **時效**：經費以 2026-04 為準。\n\n見 [[park]]、[[tunnel]]。"),
         "park": ("concepts", "公園改建", "環境與綠地", "改建〔park-2026,ghost-id〕，也拆天橋〔bridge-2026,bridge-cost〕。"),
     }, SOURCES)
-    book, sources, pages = load_book(tmp_path)
+    book, sources, pages, leads = load_book(tmp_path)
+    assert leads is None
     allp, rep = assemble(book, sources, pages)
 
     assert rep.unknown == [("park", "ghost-id")] and not rep.ok
@@ -104,10 +105,14 @@ def test_cli_init_sources_build(tmp_path, monkeypatch):
     (tmp_path / "facts.json").write_text(json.dumps(facts, ensure_ascii=False))
     monkeypatch.setattr(paths, "KB", tmp_path / "kb")
     monkeypatch.setattr(paths, "FACTS", tmp_path / "facts.json")
+    monkeypatch.setattr(cli, "load_config", lambda: None)
+    monkeypatch.setattr(kb_sources, "pending_leads", lambda cfg, view: LEADS)
 
     assert cli.main(["init", "測試", "--region", "台北"]) == 0
     book = json.loads((tmp_path / "kb/測試/book.json").read_text())
-    assert book["source"] == {"kind": "facts", "region": "台北"} and "交通與建設" in book["categories"]
+    assert book["cite"] == "facts" and book["source"] == {"kind": "facts", "region": "台北"}
+    assert book["leads"] == {"kind": "pending_events", "view": "台灣/地方/台北"} and "交通與建設" in book["categories"]
+    assert json.loads((tmp_path / "kb/測試/leads.json").read_text()) == LEADS
     assert cli.main(["init", "測試", "--region", "台北"]) == 1           # does not overwrite
 
     facts["b"] = {"text": "新的事實", "date": "2026-05", "region_topics": [["台北", "交通與建設"]]}
@@ -117,3 +122,52 @@ def test_cli_init_sources_build(tmp_path, monkeypatch):
 
     assert cli.main(["build", "測試"]) == 0
     assert (tmp_path / "kb/測試/index.html").exists()
+
+
+LEADS = {"台北-0001": {"title": "測試市路樹倒塌", "date": "2026-10-23", "lane": "環境與綠地", "summary": "颱風後路樹倒",
+                       "posts": [{"label": "@demo_user", "url": "https://www.threads.com/@demo_user/post/AAA111"}]}}
+
+
+def test_leads_are_listed_but_never_citable(tmp_path):
+    write_book(tmp_path, {"home": ("guides", "測試市", "首頁", "首頁"),
+                          "trees": ("concepts", "路樹", "交通與建設", "倒塌〔台北-0001〕，拆除〔bridge-2026〕。")},
+               {"bridge-2026": SOURCES["bridge-2026"]})
+    (tmp_path / "leads.json").write_text(json.dumps(LEADS, ensure_ascii=False))
+    rep = build(tmp_path)
+    assert rep.cited_leads == [("trees", "台北-0001")] and rep.unknown == [] and not rep.ok
+    book, sources, pages, leads = load_book(tmp_path)
+    allp, _ = assemble(book, sources, pages, leads)
+    md = allp["_leads"]["md"]
+    assert "## 環境與綠地" in md and "測試市路樹倒塌" in md and "@demo_user" in md and "不能引用" in md
+
+
+def test_events_to_leads_skips_fully_checked_events():
+    events = [{"id": "e1", "title": "已查", "lane": "食安", "posts": [{"post_id": "p1", "author": "a"}]},
+              {"id": "e2", "title": "部分沒查", "lane": "食安",
+               "posts": [{"post_id": "p1", "author": "a"}, {"post_id": "p2", "author": "b", "url": "u"}]}]
+    leads = kb_sources.events_to_leads(events, checked={"p1"})
+    assert list(leads) == ["e2"] and leads["e2"]["posts"][1] == {"label": "@b", "url": "u"}
+
+
+def test_cite_mode_defaults_and_posts_for_a_region(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(paths, "KB", tmp_path / "kb")
+    monkeypatch.setattr(paths, "POSTS", tmp_path / "posts.jsonl")
+    monkeypatch.setattr(cli, "load_config", lambda: None)
+    monkeypatch.setattr(kb_sources, "from_timeline_posts",
+                        lambda cfg, view: {"AAA111": {"label": "@demo_user", "date": "2026-03-01", "url": "u",
+                                                      "title": "貼文", "captured": "", "no_text": False}})
+    (tmp_path / "posts.jsonl").write_text("")
+    assert cli.main(["init", "房屋", "--category", "房屋"]) == 0
+    assert json.loads((tmp_path / "kb/房屋/book.json").read_text())["cite"] == "posts"
+    assert not (tmp_path / "kb/房屋/leads.json").exists() and "預設" in capsys.readouterr().out
+
+    assert cli.main(["init", "寬鬆台北", "--region", "台北", "--cite", "posts"]) == 0
+    book = json.loads((tmp_path / "kb/寬鬆台北/book.json").read_text())
+    assert book["cite"] == "posts" and book["source"] == {"kind": "timeline_posts", "view": "台灣/地方/台北"}
+    assert "leads" not in book and "AAA111" in json.loads((tmp_path / "kb/寬鬆台北/sources.json").read_text())
+
+    try:
+        cli.main(["init", "x", "--category", "房屋", "--cite", "facts"])
+        raise AssertionError("facts without a region should stop")
+    except SystemExit as e:
+        assert "--region" in str(e)

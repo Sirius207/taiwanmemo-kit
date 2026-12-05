@@ -51,6 +51,7 @@ aside.right a:hover{color:var(--accent)}
 .crumb a:hover{color:var(--accent)}
 article h1{font-size:30px;line-height:1.3;margin:0 0 12px}
 .summary{margin:0 0 10px;padding:12px 16px;border-left:4px solid var(--accent);background:var(--accent-bg);border-radius:0 6px 6px 0;font-weight:500}
+.notice{font-size:13px;color:var(--fg2);background:var(--bg2);border:1px dashed var(--line);border-radius:6px;padding:6px 12px;margin:0 0 10px}
 .metastrip{font-size:13px;color:var(--fg2);margin-bottom:22px;display:flex;flex-wrap:wrap;gap:4px 14px}
 article h2{font-size:21px;margin:34px 0 10px;padding-top:4px}
 article h3{font-size:17px;margin:24px 0 8px}
@@ -108,7 +109,7 @@ a.wl.missing{color:var(--missing);border-bottom-style:dashed}
 <script>
 const DATA = /*__DATA__*/null;
 const S = DATA.sources, P = DATA.pages, BOOK = DATA.book;
-const ID_RE = /〔([A-Za-z0-9_\-,]+)〕/g, LINK_RE = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
+const ID_RE = /〔([^〔〕\s]+)〕/g, LINK_RE = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
 const MAINT = DATA.maint;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const href = slug => '#' + encodeURIComponent(slug);
@@ -143,6 +144,7 @@ function render(p){
   else crumb = p.slug.startsWith('cat:') ? '分類' : '維護';
   let html = `<div class="crumb">${crumb}</div><h1>${esc(p.title)}</h1>`;
   if (p.summary) html += `<div class="summary">${esc(p.summary)}</div>`;
+  if (BOOK.cite === 'posts' && p.kind !== 'generated') html += `<div class="notice">這本引用的是貼文的說法，不是查核過的事實。數字與規定以官方資料為準。</div>`;
   const ms = [];
   if (p.meta.n) ms.push(`${p.meta.n} 則來源`);
   if (p.meta.from) ms.push(p.meta.from === p.meta.to ? p.meta.from : `${p.meta.from} – ${p.meta.to}`);

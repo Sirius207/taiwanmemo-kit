@@ -1,9 +1,10 @@
 """Read a book folder, check it, and render it to one HTML file.
 
-Checks: every citation names a known source (`unknown`), every [[link]] names a page (`wanted`),
-every page's category is in book.json (`stray`). Sources no page cites go to 待整理.
-Generated pages: one index per category, 待整理, 內容未存, 說法不一致 (pages with a "## 各家說法"
-section), 有時效的資訊 (`> **時效**：…` notes), 待寫條目, 最近更新, 所有來源.
+Checks: every citation names a known source (`unknown`) and not a lead (`cited_leads`: unchecked, never
+citable), every [[link]] names a page (`wanted`), every page's category is in book.json (`stray`).
+Sources no page cites go to 待整理.
+Generated pages: one index per category, 待整理, 待查線索 (leads.json, by sub-topic), 內容未存, 說法不一致
+(pages with a "## 各家說法" section), 有時效的資訊 (`> **時效**：…` notes), 待寫條目, 最近更新, 所有來源.
 """
 from __future__ import annotations
 import json
@@ -12,13 +13,13 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-CITE = re.compile(r"〔([A-Za-z0-9_\-:.]+(?:,[A-Za-z0-9_\-:.]+)*)〕")
+CITE = re.compile(r"〔([^〔〕\s]+)〕")            # 〔id〕 or 〔id1,id2〕; ids may be fact keys, post ids or event ids
 LINK = re.compile(r"\[\[([^\]|]+)(?:\|([^\]]+))?\]\]")
 TIMELY = re.compile(r"^> \*\*時效\*\*[：:]\s*(.+)$", re.M)
 FRONT = re.compile(r"---\n(.*?)\n---\n(.*)", re.S)
 CONFLICTS = re.compile(r"^## 各家說法", re.M)
 TEMPLATE = Path(__file__).resolve().parent.parent / "static" / "kb" / "template.html"
-MAINT = ["_recent", "_inbox", "_wanted", "_conflicts", "_timely", "_notext", "_sources"]
+MAINT = ["_recent", "_inbox", "_leads", "_wanted", "_conflicts", "_timely", "_notext", "_sources"]
 
 
 @dataclass
@@ -29,10 +30,12 @@ class Report:
     wanted: dict[str, list[str]] = field(default_factory=dict)
     stray: list[str] = field(default_factory=list)
     inbox: list[str] = field(default_factory=list)
+    cited_leads: list[tuple[str, str]] = field(default_factory=list)
+    leads: int = 0
 
     @property
     def ok(self) -> bool:
-        return not self.unknown
+        return not self.unknown and not self.cited_leads
 
 
 def read_page(path: Path, kind: str) -> dict:
@@ -49,15 +52,17 @@ def cites(md: str) -> list[str]:
     return list(dict.fromkeys(i for g in CITE.findall(md) for i in g.split(",")))
 
 
-def load_book(folder: Path) -> tuple[dict, dict, dict]:
+def load_book(folder: Path) -> tuple[dict, dict, dict, dict | None]:
     book = json.loads((folder / "book.json").read_text(encoding="utf-8"))
     sources = json.loads((folder / "sources.json").read_text(encoding="utf-8"))
+    lf = folder / "leads.json"
+    leads = json.loads(lf.read_text(encoding="utf-8")) if lf.exists() else None
     pages = {}
     for kind, sub in (("guide", "guides"), ("concept", "concepts")):
         for f in sorted((folder / sub).glob("*.md")):
             p = read_page(f, kind)
             pages[p["slug"]] = p
-    return book, sources, pages
+    return book, sources, pages, leads
 
 
 def _generated(slug, title, summary, md, category="維護"):
@@ -71,15 +76,31 @@ def _src_cell(sources: dict, i: str) -> str:
     return f"[{s.get('title') or i}]({s['url']})" if s.get("url") else (s.get("title") or i)
 
 
-def assemble(book: dict, sources: dict, pages: dict) -> tuple[dict, Report]:
+def _leads_page(leads: dict) -> str:
+    by_lane: dict[str, list] = defaultdict(list)
+    for i, e in leads.items():
+        by_lane[e.get("lane") or "其他"].append((i, e))
+    out = ["還沒查核的事件。這裡只列出來讓你知道，**不能引用**：查核過、寫成事實之後，才放進條目。"]
+    for lane in sorted(by_lane):
+        out.append(f"\n## {lane}\n\n| 日期 | 事件 | 貼文 |\n|---|---|---|")
+        for i, e in sorted(by_lane[lane], key=lambda x: x[1].get("date", ""), reverse=True):
+            posts = "、".join(f"[{p['label']}]({p['url']})" if p.get("url") else p["label"] for p in e.get("posts", []))
+            what = e.get("title", i) + (f"<br>{e['summary']}" if e.get("summary") else "")
+            out.append(f"| {e.get('date', '')} | {what} | {posts or '—'} |")
+    return "\n".join(out)
+
+
+def assemble(book: dict, sources: dict, pages: dict, leads: dict | None = None) -> tuple[dict, Report]:
     """All pages (written and generated) with citations, backlinks and related pages filled in."""
-    rep = Report(pages=len(pages), sources=len(sources))
+    rep = Report(pages=len(pages), sources=len(sources), leads=len(leads or {}))
     cited_by, wanted, backlinks = defaultdict(list), defaultdict(list), defaultdict(list)
     for p in pages.values():
         p["sources"] = cites(p["md"])
         for i in p["sources"]:
             if i in sources:
                 cited_by[i].append(p["slug"])
+            elif leads and i in leads:
+                rep.cited_leads.append((p["slug"], i))
             else:
                 rep.unknown.append((p["slug"], i))
         for target, _ in LINK.findall(p["md"]):
@@ -121,6 +142,9 @@ def assemble(book: dict, sources: dict, pages: dict) -> tuple[dict, Report]:
         if rep.inbox else "目前沒有。每一則來源都至少被一個條目引用。")
     gen.append(_generated("_inbox", "待整理", f"{len(rep.inbox)} 則來源還沒被引用。", md))
 
+    if leads is not None:
+        gen.append(_generated("_leads", "待查線索", f"{len(leads)} 件還沒查核，不能引用。", _leads_page(leads)))
+
     notext = [i for i, s in sources.items() if s.get("no_text")]
     md = "沒有存到文字的來源（只有圖片或影片）。補上文字後就能整理進條目。\n\n| 來源 | 被引用於 |\n|---|---|\n" + "\n".join(
         f"| {_src_cell(sources, i)} | {'、'.join(link(s) for s in cited_by.get(i, [])) or '—'} |" for i in notext)
@@ -161,7 +185,7 @@ def assemble(book: dict, sources: dict, pages: dict) -> tuple[dict, Report]:
 
 
 def render(book: dict, sources: dict, all_pages: dict, template: Path = TEMPLATE) -> str:
-    data = {"book": book, "pages": all_pages, "sources": sources, "maint": MAINT}
+    data = {"book": book, "pages": all_pages, "sources": sources, "maint": [m for m in MAINT if m in all_pages]}
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     title = book.get("title", "")
     return (template.read_text(encoding="utf-8")
@@ -170,7 +194,7 @@ def render(book: dict, sources: dict, all_pages: dict, template: Path = TEMPLATE
 
 
 def build(folder: Path) -> Report:
-    book, sources, pages = load_book(folder)
-    all_pages, rep = assemble(book, sources, pages)
+    book, sources, pages, leads = load_book(folder)
+    all_pages, rep = assemble(book, sources, pages, leads)
     (folder / "index.html").write_text(render(book, sources, all_pages), encoding="utf-8")
     return rep
