@@ -1,0 +1,11 @@
+{
+  "name": "taiwanmemo-kit",
+  "displayName": "Taiwan Memo Kit",
+  "version": "0.1.0",
+  "description": "把收藏的公共事務貼文整理成事件時間軸、查核報告與事實帳本（Claude Code 裡完成，不需要 API key）。Turn saved public-affairs posts into an event timeline, fact-check reports and a sourced facts page.",
+  "author": { "name": "Sirius207" },
+  "homepage": "https://github.com/Sirius207/taiwanmemo-kit",
+  "repository": "https://github.com/Sirius207/taiwanmemo-kit",
+  "license": "MIT AND CC-BY-SA-4.0",
+  "keywords": ["fact-check", "timeline", "taiwan", "public-affairs", "journalism"]
+}

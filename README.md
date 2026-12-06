@@ -51,6 +51,19 @@
 
 需要 Python 3.13 與 [uv](https://docs.astral.sh/uv/)。
 
+### 用 Claude Code plugin（不用 clone）
+
+在 Claude Code 裡：
+
+```
+/plugin marketplace add Sirius207/taiwanmemo-kit
+/plugin install taiwanmemo-kit@taiwanmemo-kit
+```
+
+然後開一個空資料夾當資料夾，在那裡開 Claude Code，說「開始」（或 `/taiwanmemo-kit:memo-setup`）：它會裝好 `twmemo` 指令、複製設定範例和資料夾的 `CLAUDE.md`。之後的步驟都用說的（「匯入」「跑下一批」「查核」「輸出」），指令是 `twmemo <模組> …`，例如 `twmemo factcheck_cli pending`。plugin 更新後再說一次「設定」，讓 `twmemo` 跟著更新。
+
+### 從原始碼
+
 ```bash
 git clone https://github.com/Sirius207/taiwanmemo-kit.git
 cd taiwanmemo-kit
@@ -176,7 +189,7 @@ uv run python -m twmemokit.kb build 台北                           # 檢查出
 - `docs/modes.md`：個人版與公開版
 - `docs/kb.md`：知識庫（事實或貼文 → 互相連結的條目）
 - `docs/report-form.md`：錯誤回報表單
-- `.claude/skills/`：給 Claude Code 的 skills（`memo-setup`、`memo-import`、`memo-factcheck`、`memo-export`…），在 Claude Code 裡直接說「開始」「匯入」「查核」「輸出」就會用到
+- `skills/`：給 Claude Code 的 skills（也是 plugin，見「安裝」）（`memo-setup`、`memo-import`、`memo-factcheck`、`memo-export`…），在 Claude Code 裡直接說「開始」「匯入」「查核」「輸出」就會用到
 
 ## 參與貢獻
 
