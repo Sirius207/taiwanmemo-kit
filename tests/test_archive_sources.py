@@ -82,3 +82,34 @@ def test_social_posts_are_never_sent_to_archive_org():
         assert SOCIAL.search(u), u
     for u in ("https://www.cna.com.tw/news/1", "https://www.example.gov.tw/x", "https://www.netflix.com/title/1"):
         assert not SOCIAL.search(u), u
+
+
+def test_status_file_counts_server_errors_while_a_run_goes(tmp_path, monkeypatch, capsys):
+    import os
+    urls = ["a.example/1", "b.example/2", "c.example/3"]
+    out = tmp_path / "results.json"
+    monkeypatch.setattr(arc, "_status_file", None)                          # restored after the test: no status file
+    arc.status_start(out, len(urls))
+    run(tmp_path, monkeypatch, urls, {urls[0]: "https://web.archive.org/web/1/a"},
+        {urls[1]: ("", "save failed: HTTP 503"), urls[2]: ("", "save failed: service-unavailable")})
+    st = json.loads(out.with_suffix(".status.json").read_text())
+    assert st["checked"] == 3 and st["existing"] == 1 and st["save_failed"] == 2 and st["pid"] == os.getpid()
+    assert st["errors"] == {"HTTP 503": 2}                                     # 「service-unavailable」 is a 503 too
+    assert [e["url"] for e in st["last_errors"]] == urls[1:]
+    assert "archive.org HTTP 503 (save)" in capsys.readouterr().out            # each 5xx is printed as it happens
+    shown = arc.show_status(out)
+    assert shown.startswith("running") and "server errors (5xx): 2" in shown and "HTTP 503 ×2" in shown
+
+
+def test_status_says_when_a_run_ended_without_finishing(tmp_path):
+    out = tmp_path / "results.json"
+    out.with_suffix(".status.json").write_text(json.dumps({"state": "running", "pid": 999999999, "errors": {}}))
+    assert arc.show_status(out).startswith("ended without finishing")
+    assert arc.show_status(tmp_path / "none.json").startswith("no status file")
+
+
+def test_error_kinds():
+    assert arc._kind("save failed: HTTP 520") == "HTTP 520"
+    assert arc._kind("save failed: gateway-timeout") == "HTTP 504"
+    assert arc._kind("save failed: TimeoutError: timed out") == "timeout"
+    assert arc._kind("save failed: error:unknown") == "other"
