@@ -51,6 +51,19 @@ The whole flow runs inside [Claude Code](https://claude.com/claude-code) **witho
 
 Requires Python 3.13 and [uv](https://docs.astral.sh/uv/).
 
+### As a Claude Code plugin (no clone)
+
+In Claude Code:
+
+```
+/plugin marketplace add Sirius207/taiwanmemo-kit
+/plugin install taiwanmemo-kit@taiwanmemo-kit
+```
+
+Then open Claude Code in an empty folder for your data and say 「開始」 (or `/taiwanmemo-kit:memo-setup`): it installs the `twmemo` command and copies the example settings and the folder's `CLAUDE.md`. Every later step is a request (import, next batch, fact-check, export); the commands are `twmemo <module> …`, e.g. `twmemo factcheck_cli pending`. After the plugin updates, run setup again so `twmemo` follows.
+
+### From source
+
 ```bash
 git clone https://github.com/Sirius207/taiwanmemo-kit.git
 cd taiwanmemo-kit
@@ -176,7 +189,7 @@ This is your data: `.gitignore` already excludes it — never commit it to a pub
 - `docs/modes.md`: personal and public versions
 - `docs/kb.md`: knowledge base (facts or posts → linked entries)
 - `docs/report-form.md`: an error-report form
-- `.claude/skills/`: Claude Code skills (`memo-setup`, `memo-import`, `memo-factcheck`, `memo-export` …) — in Claude Code just say 「開始」「匯入」「查核」「輸出」 (start, import, fact-check, export)
+- `skills/`: Claude Code skills (also a plugin; see Install) (`memo-setup`, `memo-import`, `memo-factcheck`, `memo-export` …) — in Claude Code just say 「開始」「匯入」「查核」「輸出」 (start, import, fact-check, export)
 
 ## Contributing
 

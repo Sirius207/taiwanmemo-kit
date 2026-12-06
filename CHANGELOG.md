@@ -8,6 +8,9 @@
 
 ### 新增
 
+- 2026-12-06 Claude Code plugin：repo 同時是 plugin 與它自己的 marketplace（`.claude-plugin/`），`/plugin marketplace add Sirius207/taiwanmemo-kit` 後就能在任何資料夾用，不用 clone。skills 從 `.claude/skills/` 搬到 `skills/`（`.claude/skills` 留一個連過去的捷徑）。
+  - `twmemo` 指令（`twmemokit/cli.py`）：`twmemo <模組> …` 跑任何 kit 模組，另有 `where`、`examples`、`python`、`list`、`version`；skills 都改用它，不再假設目前資料夾是 kit 的 clone。
+  - `memo-setup` 會安裝 `twmemo`（`uv tool install`，plugin 更新後比對版本重裝），並把 `examples/CLAUDE.example.md` 複製成資料夾的 `CLAUDE.md`，讓資料、隱私、查核、輸出的規則在 plugin 使用者的資料夾也會被讀到。範例檔一起打包進 wheel。
 - 2026-12-06 `archive_sources --status <結果檔>`：跑存檔時可隨時查進度與 archive.org 的錯誤（HTTP 5xx、520、429、逾時各幾次、最近 20 筆），工具邊跑邊寫 `<結果檔>.status.json`，每個 5xx 也當下印出。
 - 2026-12-05 知識庫（`twmemokit.kb`）：把事實或貼文整理成 GitBook 風格的書，一個條目寫一件事、互相連結、每句附出處（`docs/kb.md`）。
   - `init`／`sources`／`build`：檢查引用與連結，自動產生分類索引、待整理、待寫條目、說法不一致、有時效的資訊、最近更新、所有來源。

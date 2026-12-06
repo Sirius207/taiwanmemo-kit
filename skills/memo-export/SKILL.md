@@ -9,14 +9,14 @@ description: Export the facts page — the personal version by default; the publ
 
 ## 個人版（預設）
 ```bash
-uv run python -m twmemokit.facts_export
+twmemo facts_export
 ```
 輸出在 `exports/my-memo-private/`。告訴使用者：個人版含貼文連結與作者帳號，**不要上傳**。
 
 ## 公開版（使用者明確說要公開時才做）
 1. 先跑 `memo-check`；`lint_text` 不是零就先修。
 2. 跑一次**不加 `--yes`** 的指令，讓它產生 `exports/check-list.md` 並印出確認說明：
-   `uv run python -m twmemokit.facts_export --mode public`
+   `twmemo facts_export --mode public`
    （沒有終端機時它會停在「加 --yes 再跑」，這是正常的。）
 3. 把確認說明**原文轉述給使用者**：會輸出幾則、敏感度 5／4 分各幾則、`check-list.md` 先看哪些、可以先跑 `memo-review-panel`、AI 可能有錯而發布的責任在發布者。
 4. **等使用者明確同意**，才加 `--yes` 再跑一次。

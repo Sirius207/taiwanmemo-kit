@@ -11,8 +11,8 @@ description: Answer the Claude Code tasks waiting in llm_tasks/ (classification,
 ## 步驟
 1. 跑指令（使用者要的那一步）：
    ```bash
-   uv run python -m twmemokit.classify --llm claude-code
-   uv run python -m twmemokit.timeline_build --llm claude-code
+   twmemo classify --llm claude-code
+   twmemo timeline_build --llm claude-code
    ```
 2. 列出還沒有答案的題目：`ls llm_tasks/*.prompt.md`，對照有沒有同名的 `.response.md`。
 3. 每一題：讀 `.prompt.md`，**照題目要求的格式**回答（通常是 JSON），寫進 `<id>.response.md`。

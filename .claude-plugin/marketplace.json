@@ -1,0 +1,12 @@
+{
+  "name": "taiwanmemo-kit",
+  "owner": { "name": "Sirius207" },
+  "description": "Taiwan Memo Kit 的 Claude Code plugin。",
+  "plugins": [
+    {
+      "name": "taiwanmemo-kit",
+      "source": "./",
+      "description": "把收藏的公共事務貼文整理成事件時間軸、查核報告與事實帳本。"
+    }
+  ]
+}

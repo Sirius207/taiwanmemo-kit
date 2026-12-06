@@ -96,7 +96,11 @@ uv run pytest -q
 
 ## Skills
 
-每個 skill 的步驟與護欄在 `.claude/skills/<名稱>/SKILL.md`。
+每個 skill 的步驟與護欄在 `skills/<名稱>/SKILL.md`（`.claude/skills` 是連到它的捷徑）。這個 repo 同時是 Claude Code plugin 與它自己的 marketplace（`.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json`）。
+
+- skill 裡的指令一律寫 `twmemo <模組> …`（`twmemokit/cli.py`），不寫 `uv run python -m …`：plugin 使用者在自己的資料資料夾裡，沒有 kit 的 clone。檔案位置寫 `$(twmemo where)/…`，範例檔寫 `$(twmemo examples)/…`。
+- 改了資料資料夾要遵守的規則（上面「資料在哪」到「輸出」）時，同步改 `examples/CLAUDE.example.md`：`memo-setup` 會把它複製成 plugin 使用者資料夾裡的 `CLAUDE.md`。
+- 改版時 `pyproject.toml` 與 `.claude-plugin/plugin.json` 的 `version` 一起改（`tests/test_plugin.py` 會檢查）。
 
 | skill | 使用者會這樣說 | 做什麼 |
 |---|---|---|

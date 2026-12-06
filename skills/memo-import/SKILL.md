@@ -17,9 +17,9 @@ description: Import the user's saved posts into posts.jsonl with the right impor
 ## 步驟
 1. 執行：
    ```bash
-   uv run python -m twmemokit.importers jsonl <檔案>
-   uv run python -m twmemokit.importers csv <檔案> --map url=<欄> text=<欄> created_at=<欄> author=<欄>
-   uv run python -m twmemokit.importers links <檔案>
+   twmemo importers jsonl <檔案>
+   twmemo importers csv <檔案> --map url=<欄> text=<欄> created_at=<欄> author=<欄>
+   twmemo importers links <檔案>
    ```
 2. 被擋下的行：照訊息說缺什麼，請使用者補，不要自己編內容或日期。
 3. 使用者直接貼內文時：寫成 jsonl 的一行（`url`、`author`、`text`、`created_at`、`source` 照實填）存成暫存檔再匯入。
