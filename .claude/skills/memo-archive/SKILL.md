@@ -14,6 +14,9 @@ description: Find Internet Archive (archive.org) copies of the sources and write
 2. 全部：
    `uv run python -m twmemokit.tools.archive_sources --all --out <資料夾>/exports/archive.json`
    可以中斷，再跑會從 `.pending.json` 接續；`--minutes 30` 限制時間。
+   跑的時候隨時查進度與 archive.org 的錯誤（HTTP 500／502／503／504／520、429、逾時，各幾次與最近幾筆）：
+   `uv run python -m twmemokit.tools.archive_sources --status <結果檔>`（讀 `<結果檔>.status.json`；每個 5xx 也會當下印出）。
+   一直遇到 5xx 或 520 是 archive.org 那邊的問題，停下來晚點再跑，不要一直重試。
 3. 寫回報告：`uv run python -m twmemokit.tools.archive_sources --apply <結果檔>`
 
 ## 護欄

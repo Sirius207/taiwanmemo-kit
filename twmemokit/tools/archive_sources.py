@@ -6,7 +6,12 @@ into the reports as archive_url, shown beside each source as 「存檔」.
     uv run python -m twmemokit.tools.archive_sources --sample 50 --out <results.json>
     uv run python -m twmemokit.tools.archive_sources --apply <results.json>              # write archive_url into reports
 
-Lookups and captures are rate-limited and resumable (<results>.pending.json); 429s back off.
+    uv run python -m twmemokit.tools.archive_sources --status <results.json>           # how a run is going (or went)
+
+Lookups and captures are rate-limited and resumable (<results>.pending.json); 429s back off. While it runs, the tool
+keeps <results>.status.json up to date: counts so far, and every archive.org error by kind (HTTP 500, 502, 503, 504,
+520, 429, timeouts…) with the last ones — so a run in the background can be checked for server errors at any time,
+and each 5xx is also printed as it happens.
 """
 from __future__ import annotations
 import argparse, json, random, re, sys, threading, time
@@ -119,12 +124,96 @@ class RateLimited(Exception):
 
 _limited = {"n": 0, "total": 0}                             # 429s in a row, and in all, across all requests
 
+# the run's progress for --status (<results>.status.json): written after every outcome, read by another process
+STATUS: dict = {}
+_status_file: Path | None = None
+_status_lock = threading.Lock()
+
+
+def _kind(how: str) -> str:
+    """An error's kind for the counts: 「HTTP 503」 for any status code, else a short name."""
+    m = re.search(r"HTTP (\d{3})", how)
+    if m:
+        return f"HTTP {m.group(1)}"
+    for word, kind in (("service-unavailable", "HTTP 503"), ("bad-gateway", "HTTP 502"), ("gateway-timeout", "HTTP 504"),
+                       ("Timeout", "timeout"), ("timed out", "timeout"), ("rate limited", "429"), ("URLError", "network")):
+        if word in how:
+            return kind
+    return "other"
+
+
+def _status_save() -> None:
+    if _status_file is None:
+        return
+    STATUS["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    tmp = _status_file.with_suffix(".tmp")
+    tmp.write_text(json.dumps(STATUS, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(_status_file)
+
+
+def status_start(out: Path, todo: int) -> None:
+    global _status_file
+    _status_file = out.with_suffix(".status.json")
+    STATUS.clear()
+    STATUS.update({"pid": __import__("os").getpid(), "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "state": "running",
+                   "phase": "lookup", "todo": todo, "checked": 0, "existing": 0, "saved": 0, "save_failed": 0,
+                   "errors": {}, "last_errors": [], "stopped": ""})
+    _status_save()
+
+
+def note(**counts) -> None:
+    """Add to the run's counters (checked=1, saved=1…) or set fields (phase=…, state=…, stopped=…)."""
+    with _status_lock:
+        for k, v in counts.items():
+            STATUS[k] = STATUS.get(k, 0) + v if isinstance(v, int) and not isinstance(v, bool) and k != "todo" else v
+        _status_save()
+
+
+def note_error(how: str, url: str = "", stage: str = "") -> None:
+    """Count one archive.org error by kind and keep the last 20; a 5xx is also printed at once."""
+    kind = _kind(how)
+    with _status_lock:
+        STATUS.setdefault("errors", {})[kind] = STATUS.get("errors", {}).get(kind, 0) + 1
+        STATUS.setdefault("last_errors", []).append({"time": time.strftime("%H:%M:%S"), "stage": stage, "kind": kind,
+                                                    "how": how[:80], "url": url[:120]})
+        STATUS["last_errors"] = STATUS["last_errors"][-20:]
+        _status_save()
+    if kind.startswith("HTTP 5"):
+        print(f"  archive.org {kind} ({stage}): {url[:70]}", flush=True)
+
+
+def show_status(results_file: Path) -> str:
+    """A few lines on the run that writes results_file: running or not, counts, and the server errors."""
+    f = Path(results_file).with_suffix(".status.json")
+    if not f.exists():
+        return f"no status file ({f.name}): the run started before status files existed, or never ran"
+    st = json.loads(f.read_text(encoding="utf-8"))
+    alive = st.get("state") == "running"
+    if alive:
+        try:
+            __import__("os").kill(int(st.get("pid") or 0), 0)
+        except (OSError, ValueError):
+            alive = False
+    state = "running" if alive else ("ended without finishing (killed?)" if st.get("state") == "running" else st.get("state"))
+    errs = st.get("errors") or {}
+    five = sum(n for k, n in errs.items() if k.startswith("HTTP 5"))
+    lines = [f"{state} · started {st.get('started')} · updated {st.get('updated')} · phase {st.get('phase')}",
+             f"checked {st.get('checked')}/{st.get('todo')} · existing {st.get('existing')} · saved {st.get('saved')} · "
+             f"save failed {st.get('save_failed')}",
+             f"server errors (5xx): {five}" + (f" — {', '.join(f'{k} ×{n}' for k, n in sorted(errs.items()))}" if errs else " — none")]
+    if st.get("stopped"):
+        lines.append(f"stopped: {st['stopped']}")
+    for e in (st.get("last_errors") or [])[-5:]:
+        lines.append(f"  {e['time']} {e['kind']} ({e['stage']}) {e['how'][:40]} {e['url'][:60]}")
+    return "\n".join(lines)
+
 
 def _backoff(e: urllib.error.HTTPError, what: str) -> None:
     """Wait after a 429. Lookups: Retry-After, else 1, 2, 3, 4 minutes; the fifth in a row stops the run.
     Saves (Save Page Now limits anonymous captures much harder): 5 minutes; the second in a row stops the run."""
     _limited["n"] += 1
     _limited["total"] += 1
+    note_error("HTTP 429", "", what)
     if _limited["n"] > (1 if what == "save" else 4):
         raise RateLimited(what)
     wait = int(e.headers.get("Retry-After") or 0) or (300 if what == "save" else 60) * _limited["n"]
@@ -151,11 +240,13 @@ def existing(url: str) -> str | None:
             if e.code == 429:
                 _backoff(e, "lookup")
                 continue
+            note_error(f"lookup failed: HTTP {e.code}", url, "lookup")
             if e.code in (502, 503, 504):
                 time.sleep(15 * (attempt + 1))
                 continue
             return None
-        except Exception:                                   # noqa: BLE001 - network hiccup: retry
+        except Exception as e:                              # noqa: BLE001 - network hiccup: retry
+            note_error(f"lookup failed: {type(e).__name__}: {str(e)[:60]}", url, "lookup")
             time.sleep(5 * (attempt + 1))
     return None
 
@@ -314,6 +405,7 @@ def lookup_and_save(urls: list[str], results: list, seen: set, out: Path, delay:
         print(f"  {len(missing)} known to have no snapshot (from {pend_file.name}): not looked up again", flush=True)
     for i, u in enumerate(todo, 1):                          # pass 1: existing snapshots, one at a time
         arch = existing(u)
+        note(checked=1, **({"existing": 1} if arch else {}))
         if arch:
             results.append({"url": u, "archive_url": arch, "wayback": "existing"})
         elif arch == "":
@@ -330,6 +422,7 @@ def lookup_and_save(urls: list[str], results: list, seen: set, out: Path, delay:
     save_pend()
     skipped = [u for u in missing if pend.get(u, {}).get("failed", 0) >= SKIP_AFTER]
     missing = [u for u in missing if u not in skipped]
+    note(phase="save", todo_save=len(missing))
     print(f"pass 1 done: {len(missing)} to save, {len(skipped)} skipped (failed {SKIP_AFTER}+ times), "
           f"{len(unknown)} unknown (rerun later); saving one every {save_delay:.0f}s", flush=True)
     if missing and not submit_allowed():
@@ -354,7 +447,11 @@ def lookup_and_save(urls: list[str], results: list, seen: set, out: Path, delay:
             results.append({"url": u, "archive_url": arch, "wayback": how})
             pend.pop(u, None)
             streak = []
-        elif how != "save failed: rate limited":
+            note(saved=1)
+        else:
+            note(save_failed=1)
+            note_error(how, u, "save")
+        if not arch and how != "save failed: rate limited":
             pend.setdefault(u, {"failed": 0})["failed"] += 1
             streak = streak + [u] if how == "save failed: HTTP 520" else []
             if len(streak) >= BLOCKED_AFTER and len({urllib.parse.urlsplit(x).hostname for x in streak}) >= 4:
@@ -364,6 +461,7 @@ def lookup_and_save(urls: list[str], results: list, seen: set, out: Path, delay:
                     pend[x]["failed"] -= 1
                 out.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
                 save_pend()
+                note(state="stopped", stopped=f"{len(streak)} saves in a row failed with HTTP 520 on different sites")
                 print(f"  stopped: {len(streak)} saves in a row failed with HTTP 520 on different sites — Save Page Now "
                       "is not taking captures right now (not counted as failures); try again later", flush=True)
                 return
@@ -395,7 +493,11 @@ def _save_with_account(missing, results, pend, out, save_pend, end, minutes, aut
                 if arch:
                     results.append({"url": u, "archive_url": arch, "wayback": how})
                     pend.pop(u, None)
-                elif not transient(how):
+                    note(saved=1)
+                else:
+                    note(save_failed=1)
+                    note_error(how, u, "save")
+                if not arch and not transient(how):
                     pend.setdefault(u, {"failed": 0})["failed"] += 1
                 out.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
                 save_pend()
@@ -419,7 +521,10 @@ def main() -> None:
     ap.add_argument("--save-timeout", type=float, default=120.0, help="seconds to wait for one capture before giving up")
     ap.add_argument("--minutes", type=float, default=0, help="stop saving after this many minutes (0: no limit)")
     ap.add_argument("--apply", help="write archive_url from this results file into the reports")
+    ap.add_argument("--status", help="how the run writing this results file is going (counts, server errors)")
     a = ap.parse_args()
+    if a.status:
+        return print(show_status(Path(a.status)))
     if a.apply:
         return apply(Path(a.apply))
     urls = (Path(a.urls).read_text().split() if a.urls else report_urls() if a.all
@@ -431,11 +536,15 @@ def main() -> None:
     seen = {r["url"] for r in results}
     urls = [u for u in urls if u not in seen and not SOCIAL.search(u)]   # resumable; social posts are skipped
     print(f"{len(urls)} urls to do ({len(seen)} already in {out.name})", flush=True)
+    status_start(out, len(urls))
     try:
         global SAVE_TIMEOUT
         SAVE_TIMEOUT = a.save_timeout
         lookup_and_save(urls, results, seen, out, a.delay, a.save_delay, a.minutes)
+        if STATUS.get("state") == "running":
+            note(state="finished")
     except RateLimited as e:
+        note(state="stopped", stopped=f"archive.org kept answering 429 ({e})")
         out.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
         sys.exit(f"stopped: archive.org kept answering 429 ({e}); {len(results)} results saved in {out.name}. "
                  "Wait an hour or more, then rerun the same command; it resumes.")
