@@ -74,6 +74,16 @@ def test_one_card_per_fact_with_every_mention(tmp_path):
     assert g["text"] == "12 個機關首長特別費全數刪除" and g["mentions"][0]["paths"] == ["台灣/中央"]          # the region timeline (D27)
 
 
+def test_a_statement_linked_by_key_only_does_not_blank_the_fact(tmp_path):
+    link = {"id": "s9", "key": "R2#s1", "type": "行政作為", "claims": [0]}         # read first, no wording of its own
+    own = {"id": "s1", "text": "市府 2026-11-21 通知延期調解", "type": "行政作為", "date": "2026-11-21",
+           "claims": [0], "evidence": [URL]}
+    out = setup(tmp_path, [report("R1", "P1", "法案-0001", [link]), report("R2", "P2", "法案-0002", [own])])
+    f = next(x for x in out["facts"] if x["key"] == "R2#s1")
+    assert f["text"] == "市府 2026-11-21 通知延期調解" and f["date"] == "2026-11-21"
+    assert len(f["mentions"]) == 2
+
+
 def test_facts_page_routes(monkeypatch, tmp_path):
     monkeypatch.setattr(web_mod, "facts_payload", lambda fc_dir, events_dir, **kw: {"facts": [], "probe": True})
     app = web_mod.create_app(history_path=tmp_path / "h.db", session_factory=lambda c: None)
