@@ -71,3 +71,10 @@ outlet_alias:
   自由亞洲電台: [rfa.org, RFA]
   美國之音: [voacantonese, voachinese, VOA]
   壹電視: [nexttv]
+# claim subjects that are role words, not names: `people roster` never drafts them as people.yaml entries
+# (private people are written as descriptions, §9; public-redact.txt replacement labels are skipped as well)
+people:
+  skip_labels: [主嫌, 嫌犯, 嫌疑人, 被告, 共同被告, 被害人, 受害者, 死者, 家屬, 男子, 女子, 少年, 少女, 女嬰, 男童, 女童, 學生,
+    網友, 民眾, 路人, 作者, 貼文作者, 原貼文作者, 中配, 外配, 移工, 新住民]
+  skip_prefixes: [一名, 一位, 該名, 該位, 某名, 某位, 這名, 這位, 其他]
+  skip_suffixes: [嫌犯, 嫌疑人, 被告, 被害人, 死者, 父親, 母親, 丈夫, 妻子, 配偶, 兒子, 女兒, 家屬, 成員]
