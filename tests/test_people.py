@@ -50,3 +50,24 @@ def test_merge_roster_keeps_hand_fields_and_appends_new_names(tmp_path):
     assert e["國民黨團"] == {"name": "國民黨團", "kind": "機構", "party": "國民黨", "claims": 1,
                           "needs_review": True}
     assert e["王小明"]["kind"] == "人物" and e["王小明"]["affiliations"] == []
+
+
+def test_merge_roster_skips_role_words_and_redaction_labels(tmp_path, monkeypatch):
+    redact = tmp_path / "public-redact.txt"
+    redact.write_text("# comment\n陳小華 | 示範公司前董事長 | 前?董事長\n李阿明 | 主嫌 |\n", encoding="utf-8")
+    monkeypatch.setattr(pp.paths, "REDACT", redact)
+    people = tmp_path / "people.yaml"
+    people.write_text('- name: "被害人"\n  kind: 人物\n  claims: 0\n', encoding="utf-8")   # hand-added stays
+    reps = {"r": {"post_ids": ["A"], "claims": [{"subjects": [
+        {"name": "示範公司前董事長", "role": "行為者"},     # a public-redact replacement label
+        {"name": "主嫌", "role": "行為者"},                 # a role word in the profile list
+        {"name": "一名罷工發起人", "role": "行為者"},       # a description by prefix
+        {"name": "示範湖命案死者父親", "role": "被提及"},   # a description by suffix
+        {"name": "被害人", "role": "被提及"},
+        {"name": "張志明", "role": "被提及"}]}]}}
+    skip = pp.skip_rule()
+    assert "示範公司前董事長" in skip[0] and "主嫌" in skip[0] and "一名" in skip[1] and "父親" in skip[2]
+    assert not pp.is_label("張志明", skip) and not pp.is_label("示範工會", skip)
+    assert pp.merge_roster(reps, people) == (1, 1)
+    e = {x["name"]: x for x in yaml.safe_load(people.read_text(encoding="utf-8"))}
+    assert set(e) == {"被害人", "張志明"} and e["被害人"]["claims"] == 1

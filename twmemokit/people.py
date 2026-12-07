@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from twmemokit import paths
+from twmemokit import paths, profile
 
 PEOPLE_PATH = paths.PEOPLE
 PARTIES = ("國民黨", "民進黨", "民眾黨", "時代力量", "新黨")
@@ -62,14 +62,50 @@ def inst_party(name: str) -> str | None:
     return None
 
 
+def redact_labels(path: Path | None = None) -> set[str]:
+    """The replacement labels in public-redact.txt (`name | replacement | title regex`): descriptions that
+    stand in for a private person (「主嫌」「某議員父親」), never a roster entry of their own."""
+    path = Path(path or paths.REDACT)
+    if not path.exists():
+        return set()
+    out = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.lstrip().startswith("#") and "|" in line:
+            repl = line.split("|", 2)[1].strip()
+            if repl:
+                out.add(repl)
+    return out
+
+
+Skip = tuple[set[str], tuple[str, ...], tuple[str, ...]]
+
+
+def skip_rule() -> Skip:
+    """(labels, prefixes, suffixes) that mark a subject as a description, not a name (profile lint.yaml
+    `people:` skip_labels / skip_prefixes / skip_suffixes, plus the public-redact replacement labels)."""
+    conf = profile.data("lint").get("people") or {}
+    words = lambda k: tuple(str(x) for x in conf.get(k) or [])
+    return set(words("skip_labels")) | redact_labels(), words("skip_prefixes"), words("skip_suffixes")
+
+
+def is_label(name: str, skip: Skip) -> bool:
+    """A role word or redaction label (「主嫌」「一名男子」「某案死者父親」), not a person or organisation to draft."""
+    labels, prefixes, suffixes = skip
+    return (name in labels or bool(prefixes) and name.startswith(prefixes)
+            or bool(suffixes) and name.endswith(suffixes))
+
+
 def _q(v) -> str:
     return "null" if v in (None, "") else json.dumps(str(v), ensure_ascii=False)
 
 
-def merge_roster(reps, path: Path = PEOPLE_PATH) -> tuple[int, int]:
+def merge_roster(reps, path: Path = PEOPLE_PATH, skip: Skip | None = None) -> tuple[int, int]:
     """Refresh `claims:` counts and append names not in people.yaml (as needs_review drafts).
     Existing entries keep their kind/aliases/affiliations/party/source and all comments.
+    A subject that is a role word or redaction label (`skip`, default skip_rule()) is never drafted:
+    private people are written as descriptions (principles §9), and those are not roster entries.
     Returns (new entries, updated counts)."""
+    skip = skip if skip is not None else skip_rule()
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     entries = yaml.safe_load(text) or []
     canon = {}
@@ -93,7 +129,8 @@ def merge_roster(reps, path: Path = PEOPLE_PATH) -> tuple[int, int]:
             updated += new != ln
             ln = new
         out.append(ln)
-    new_names = sorted((n for n in count if n not in canon), key=lambda n: (-count[n], n))
+    new_names = sorted((n for n in count if n not in canon and not is_label(n, skip)),
+                       key=lambda n: (-count[n], n))
     add = []
     for n in new_names:
         party = inst_party(n)

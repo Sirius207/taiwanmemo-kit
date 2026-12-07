@@ -51,7 +51,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
           TITLE: ${{ github.event.pull_request.title }}
         run: |
-          re='^(feat|fix|docs|test|ci|refactor|chore)(\([a-z0-9_./-]+\))?!?: .+'
+          re=$(scripts/commit_subject.sh --regex)   # one rule for the local hook and CI
           if [ "$EVENT" = pull_request ]; then
             range="$BASE..$HEAD"
             echo "$TITLE" | grep -Eq "$re" || { echo "PR title is not a Conventional Commit: $TITLE"; exit 1; }

@@ -361,3 +361,58 @@ def test_points_tool_notes_an_actor_the_public_page_will_hide(ledger, capsys):
     run, _ = ledger
     run([{"key": "k", "i": 0, "date": "09-08", "role": "家長", "actors": ["陳一般"], "text": "校方公告停課 3 天"}])
     assert "NOTE not public: 陳一般" in capsys.readouterr().out
+
+
+def test_highlighted_phrases_need_a_disputed_line_and_must_be_in_the_text():
+    from twmemokit.facts_lint import lint_report
+    pt = {"date": "09-09", "role": "校方", "actors": [], "text": "校方稱 5 天後才接獲通報", "marks": ["5 天後", "09-11"]}
+    rules = {rule for _, rule, _ in lint_fact({"text": "某事", "points": [pt]})}
+    assert {"螢光標示沒有說法不一", "螢光標示不在要點裡"} <= rules
+    rules = {rule for _, rule, _ in lint_fact({"text": "某事", "disputed": "通報日：校方寫 5 天後，教育局寫 09-11", "points": [pt | {"marks": ["5 天後"]}]})}
+    assert not rules & {"螢光標示沒有說法不一", "螢光標示不在要點裡"}
+    r = {"claims": [], "statements": [{"id": "s1", "text": "某事", "points": [pt | {"marks": ["5 天後"]}]}]}
+    assert ("s1.points[0].marks", "螢光標示沒有說法不一", "5 天後") in lint_report(r)
+
+
+def test_points_apply_sets_the_disputed_line(ledger):
+    run, _ = ledger
+    *_, f = run([{"key": "k", "disputed": "停課天數：校方寫 3 天，家長寫 5 天", "why": "兩方說法"}])
+    assert f["disputed"] == "停課天數：校方寫 3 天，家長寫 5 天" and f["revisions"][-1]["note"].startswith("寫法：標示說法不一")
+    assert run([{"key": "k", "disputed": "", "why": "x"}])[:2] == (0, 1)
+
+
+def test_a_sampled_list_counts_items_written_as_roughly_n():
+    from twmemokit.facts_data import sample_of
+    r = {"summary": "無法確認：抽查 7 項；其餘約 49 項未查", "claims": []}
+    assert sample_of(r, False) == {"checked": 7, "total": 56}
+
+
+def test_duplicate_claims_from_a_repeated_run_are_refused_and_can_be_dropped():
+    c = {"text": "甲說了乙", "verdict": "確實說過", "explanation": "據報導", "evidence": []}
+    r = {"claims": [dict(c, text="原有"), c, dict(c)], "statements": [{"id": "s1", "claims": [0]}]}
+    dropped, _, note, correction = one(r, {}, {"op": "drop_duplicate_claims", "why": "重複執行"}, "2026-12-06T10:00:00")
+    assert dropped == [2] and [x["text"] for x in r["claims"]] == ["原有", "甲說了乙"] and not correction
+    assert note.startswith("寫法：移除重複的主張")
+    with pytest.raises(ValueError):
+        one(r, {}, {"op": "add_claim", "text": "甲說了乙", "verdict": "確實說過", "explanation": "x", "why": "w"}, "now")
+
+
+def test_panel_log_gives_each_fact_its_least_advanced_review_state(tmp_path):
+    from twmemokit.tools import panel_log
+    led = tmp_path / "panel.jsonl"
+    panel_log.add(["R1", "R2"], "t", 1, "reviewing", led)
+    panel_log.add(["R1"], "t", 2, "accepted", led)
+    latest = panel_log.load(led)
+    assert latest["R1"]["status"] == "accepted" and latest["R2"]["round"] == 1
+    assert panel_log.fact_status(["R1"], latest)["label"] == "角色審查通過"
+    assert panel_log.fact_status(["R1", "R2"], latest)["label"] == "角色審查中"
+    assert panel_log.fact_status(["R1", "R9"], latest) == {"status": "", "label": "未經角色審查", "round": 2}
+    assert panel_log.fact_status([], latest)["label"] == "未經角色審查"
+
+
+def test_sync_verdict_sets_the_overall_verdict_to_the_summary_label():
+    r = {"verdict_tag": "確實說過", "color": "green", "summary": "大致屬實：據報導…", "claims": []}
+    before, after, note, correction = one(r, {}, {"op": "sync_verdict", "why": "總判定跟著摘要"}, "2026-12-06T10:00:00")
+    assert (before, after, r["verdict_tag"]) == ("確實說過", "大致屬實", "大致屬實") and note.startswith("改判") and correction
+    with pytest.raises(ValueError):
+        one(r, {}, {"op": "sync_verdict", "why": "x"}, "now")

@@ -416,3 +416,45 @@ def test_cofacts_is_never_a_source():
     r = {"claims": [{"text": "x", "verdict": "正確", "explanation": "y",
                      "evidence": [{"url": "https://cofacts.tw/article/abc", "title": "t"}]}]}
     assert any(w == "Cofacts 不當來源" for _f, w, _t in lint_report(r))
+
+
+def test_an_unchecked_list_written_as_a_claim_is_a_reminder():
+    from twmemokit.facts_lint import warn_report
+    r = {"summary": "大致屬實：…", "claims": [{"text": "未查證項目：遊行人數、攤位數", "verdict": "無法確認", "explanation": "未查"},
+                                         {"text": "青松市 2026 年辦了遊行", "verdict": "正確", "explanation": "x"}]}
+    hits = [(f, w) for f, w, _ in warn_report(r) if w == "寫法：未查證項目寫成主張"]
+    assert hits == [("claims[0].text", "寫法：未查證項目寫成主張")]
+    assert all(w != "寫法：未查證項目寫成主張" for _, w, _ in lint_report(r))   # a reminder (many old reports), not a block
+
+
+def test_accusation_needs_the_accused_sides_response():
+    from twmemokit.facts_lint import accused_no_response, warn_fact, warn_report
+    f = {"type": "事件", "actors": ["王示範"], "text": "示範市議員王示範被控以人頭詐領助理費，示範地檢署 2026-05 起訴。"}
+    assert accused_no_response(f) == "被控"
+    assert ("text", "寫法：指控沒寫被指控方的回應（被控）", f["text"]) in warn_fact(f)
+    # the response, in the same line or as a point; or the search written down
+    assert accused_no_response({**f, "text": f["text"] + "王示範否認犯行。"}) == ""
+    assert accused_no_response({**f, "text": f["text"] + "王示範稱是政治追殺。"}) == ""
+    assert accused_no_response({**f, "text": f["text"] + "截至查核日（2026-06-01）查無王示範回應。"}) == ""
+    assert accused_no_response({**f, "points": [{"text": "王示範稱會配合調查", "side": "支持方"}]}) == ""
+    assert accused_no_response({**f, "points": ["當事人回應：王示範稱帳目清楚。"]}) == ""
+    # 「稱」 before the accusation is the accuser speaking, not the answer
+    g = {"type": "言論", "actors": ["李範例"], "text": "立委李範例稱示範市政府隱匿疫情數字。"}
+    assert accused_no_response(g) == "隱匿"
+    assert accused_no_response({**g, "text": g["text"] + "示範市政府表示數字每日公布。"}) == ""
+    # left alone: a final judgment, an acquittal, a statute, an unnamed suspect, an opinion word, a regime's charge
+    assert accused_no_response({**f, "type": "司法", "text": "王示範詐領助理費案 2026-03 定讞，判刑 7 年。"}) == ""
+    assert accused_no_response({**f, "type": "司法", "text": "王示範被控詐領助理費，二審改判無罪。"}) == ""
+    assert accused_no_response({"type": "法規", "actors": [], "text": "偽造連署者處五年以下有期徒刑。"}) == ""
+    assert accused_no_response({"type": "司法", "actors": ["示範地檢署"], "text": "示範地檢署起訴一名 30 歲陳姓男子。"}) == ""
+    assert accused_no_response({**g, "text": "立委李範例質疑示範市政府的防疫做法。"}) == ""
+    assert accused_no_response({**f, "text": "王示範 1979 年依懲治叛亂條例被起訴。"}) == ""
+    assert accused_no_response({**f, "text": "王示範被控詐領助理費（見《貪污治罪條例》）。", "region_topics": [["國際", "美國"]]}) == ""
+    assert accused_no_response({**g, "text": "示範協會呼籲保障職場性騷擾被害人。"}) == ""            # a topic, not a charge
+    assert accused_no_response({**g, "text": "王示範稱是誤會；立委李範例批違法。", "actors": ["王示範", "李範例"]}) == ""   # answered first
+    assert accused_no_response({"type": "司法", "actors": ["示範地檢署"], "text": "示範地檢署起訴市議員王示範。"}) == "起訴"
+    assert accused_no_response({"type": "司法", "actors": ["示範地檢署"], "text": "一名男子涉嫌偷拍市議員王示範。"}) == ""  # the named one is the victim
+    # a report's own statement (one without a canonical key) is checked the same way
+    r = {"claims": [], "statements": [{"id": "s1", **f}]}
+    assert ("s1.text", "寫法：指控沒寫被指控方的回應（被控）", f["text"]) in warn_report(r)
+    assert not [w for _, w, _ in warn_report({"claims": [], "statements": [{"id": "s1", "key": "k", **f}]}) if "被指控方" in w]

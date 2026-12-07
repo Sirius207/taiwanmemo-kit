@@ -224,6 +224,7 @@ def lint_report(r: dict) -> list[tuple[str, str, str]]:
             out.append((f"{s.get('id')}.disputed", "說法不一未標示", s.get("text") or ""))
         if d_only(s.get("evidence") or [], s.get("text")) and not s.get("unverified"):   # 部分證實 says what is unsupported
             out.append((f"{s.get('id')}.evidence", "D級當判定依據", s.get("text") or ""))
+        out.extend((f"{s.get('id')}.{field}", rule, t) for field, rule, t in marks_issues(s))
         for j, p in enumerate(s.get("points") or []):
             for part, t in _point_fields(p):
                 add(f"{s.get('id')}.points[{j}]{part}", t)
@@ -273,6 +274,20 @@ def lint_fact(f: dict) -> list[tuple[str, str, str]]:
     out.extend(("disputed", rule, f["disputed"]) for rule in lint(f.get("disputed") or ""))
     if d_only(f.get("evidence") or [], f.get("text")) and not f.get("unverified"):
         out.append(("evidence", "D級當判定依據", f.get("text") or ""))
+    out.extend(marks_issues(f))
+    return out
+
+
+def marks_issues(f: dict) -> list[tuple[str, str, str]]:
+    """Highlighted phrases in timeline points (`marks`, principles §8.7): only where sources or sides say different
+    things, so the fact must carry its 說法不一 line, and each phrase must be in its point's text."""
+    out = []
+    for j, p in enumerate(f.get("points") or []):
+        if not isinstance(p, dict) or not p.get("marks"):
+            continue
+        if not (f.get("disputed") or "").strip():
+            out.append((f"points[{j}].marks", "螢光標示沒有說法不一", "、".join(p["marks"])))
+        out.extend((f"points[{j}].marks", "螢光標示不在要點裡", m) for m in p["marks"] if m not in (p.get("text") or ""))
     return out
 
 
@@ -320,6 +335,8 @@ def warn_fact(f: dict) -> list[tuple[str, str, str]]:
            if isinstance(t, str) for w in warnings(t)]
     if hint := timeline_hint(f):            # a story over time or several sides: write the points as a timeline (tools/points.py)
         out.append(("points", "寫法：適合寫成時間軸", hint))
+    if w := accused_no_response(f):         # §8.1: the accused side's answer, or 「查無某某回應」
+        out.append(("text", f"寫法：指控沒寫被指控方的回應（{w}）", f.get("text") or ""))
     return out
 
 
@@ -407,6 +424,58 @@ BACKED = re.compile(r"未否認|沒有否認|證實|承認|坦承|附圖為|議�
 # the side being criticised (agency, prosecutors, the official named) responded — counts unless the explanation says it denied
 RESPONDED = re.compile(r"(市府|市長|縣府|局|處|署|地檢|檢方|警方|部|公司|業者)[^。；，]{0,6}?(稱|表示|說明|回應|致歉|道歉)")
 DENIED = re.compile(r"(?<!未)(?<!沒有)否認")
+
+
+# §8.1 被指控的一方要有回應: a fact accusing a named person or agency gives their answer, or 「截至查核日…查無某某回應」
+ACCUSE = re.compile("(?:" + "|".join(_L.get("accusation_words") or ["(?!)"]) + ")"
+                    "(?!擾?(?:被害|防治|規定)|案的?被害|防制|規範|條款|與欺瞞)")   # 「性騷擾被害人支持」「詐欺與欺瞞規定」 name a topic
+ACCUSE_REGIME = re.compile("|".join(_L.get("accusation_regime") or ["(?!)"]))
+NOT_ACCUSE = re.compile(r"不起訴|緩起訴|違法對待|(?:若|如)違法|發電放水|洗錢防制|防制洗錢|(?:未|沒有|尚未)[^。；，]{0,12}?起訴|[一-鿿]{0,10}條例|《[^》]*》")   # a statute's name, a legal term
+ANSWER = re.compile(r"指控不實|不實指控|回應|否認|澄清|反駁|駁斥|反指|反批|反嗆|致歉|道歉|喊冤|辯稱|坦承|承認|認罪|不予置評")
+ANSWER_SAID = r"(?:(?<![指宣聲])稱|表示|說明|聲明|強調|說|回覆|上訴)"      # counts when the accused side says it
+ANSWER_WHO = r"律師|辯方|辯護人|被告|本人|當事人|他|她|嫌犯|業者|廠商|府|院|部|署|局|處|公司|黨部|黨團"
+NO_ANSWER = re.compile(r"(?:查無|未查到|沒有查到|沒有|未)[^。；]{0,20}回應")
+SETTLED = re.compile(r"(?<!未)(?<!尚未)定讞|(?<![未不])確定|入獄|服刑|無罪|不起訴處分|簽結|查無不法")   # the trial or the closed case is the answer
+ACCUSER = re.compile(r"地檢|分檢|檢署|移民署|專勤隊|海巡|調查站|法院|地院|高院|高檢|最高|檢察|檢方|警|調查局|法務部|司法|監察院|FBI|司法部")
+TITLED = re.compile(r"(?:立委|議員|市長|縣長|鄉長|鎮長|局長|部長|主委|署長|處長|總統|院長|秘書長|董事長|參選人|候選人|主席)"
+                    r"(?![一-鿿]{0,2}(?:勾|涉|等|與|在|的|於|被|遭|因|指|稱|表|說|和|及|是|為|也|已|對|將|曾|向|以|任|時|一名|候選|參選))"
+                    r"[一-鿿]{2,3}")                              # 「立委王示範」, not 「董事長勾結」
+CHARGES = re.compile(r"起訴|彈劾|糾正|罪嫌")                                  # an official act that names whom it charges after it
+CENSURED = re.compile(r"(?:糾正|彈劾)[^。；]{0,20}?(?:府|院|部|署|局|處|所|公司)")
+
+
+def accused_no_response(f: dict) -> str:
+    """The accusation word when a fact (or a report's statement) accuses a named person or agency and gives no answer
+    from them (§8.1), else "". Points count: a 支持方 point, or a point where the accused speaks. Left alone: a final or
+    favourable outcome, a statute or proposal, a vote, an international-only fact, a regime's charge, and an unnamed
+    suspect (「一名陳姓男子」), whose answer the reader cannot place anyway."""
+    if f.get("type") in ("法規", "提案", "表決") or SETTLED.search(f.get("text") or "") or ACCUSE_REGIME.search(f.get("text") or ""):
+        return ""
+    rt = f.get("region_topics") or []
+    if rt and all(isinstance(x, list) and x and x[0] == "國際" for x in rt):
+        return ""
+    parts = [point_parts(p) for p in f.get("points") or []]
+    if any(x.get("side") == "支持方" for x in parts):
+        return ""
+    body = NOT_ACCUSE.sub("", " ".join([f.get("text") or ""] + [x["text"] for x in parts]))
+    m = ACCUSE.search(body)
+    if not m or NO_ANSWER.search(body) or ANSWER.search(body) or RESPONDED.search(body, m.end()):
+        return ""
+    accused = [a for a in f.get("actors") or [] if a and not ACCUSER.search(a)]
+    who = "|".join([*map(re.escape, accused), ANSWER_WHO])
+    if re.compile(rf"(?:{who})[^。；，]{{0,16}}?{ANSWER_SAID}").search(body, m.end()):
+        return ""
+    def sentence_end(i: int) -> int:
+        return min([j for c in "。；" if (j := body.find(c, i)) >= 0] or [len(body)])
+    for a in re.finditer(rf"(?:{'|'.join(map(re.escape, accused)) or '(?!)'})[^。；，]{{0,16}}?{ANSWER_SAID}", body):
+        if not a.end() <= m.start() < sentence_end(a.end()):
+            return ""                       # a named side spoke before the charge, outside the sentence where it makes it
+    start = max(body.rfind(c, 0, m.start()) for c in "。；：") + 1        # the accused is named in the accusation's sentence
+    sent = body[start:sentence_end(m.end())]
+    if not CHARGES.match(m.group(0)):       # 「王示範涉嫌…」: the accused comes first; 「起訴王示範」「糾正某局」 name them after
+        sent = sent[:m.start() - start]
+    named = any(a in sent for a in accused) or TITLED.search(sent) or CENSURED.search(sent)
+    return m.group(0) if named else ""
 
 
 def judicial_without_a(c: dict) -> bool:
@@ -619,6 +688,8 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
             out.append((field, "用語：罪名沒寫案件階段", t))
     out += [(f"{s.get('id')}.points", "寫法：適合寫成時間軸", h) for s in r.get("statements") or []
             if not s.get("key") and (h := timeline_hint(s))]
+    out += [(f"{s.get('id')}.text", f"寫法：指控沒寫被指控方的回應（{w}）", s.get("text") or "") for s in r.get("statements") or []
+            if not s.get("key") and (w := accused_no_response(s))]
     out += [(f"claims[{i}].verdict", "判定：一方說法", c.get("text") or "")
             for i, c in enumerate(r.get("claims") or []) if one_side_claim(c)]
     out += [(f"claims[{i}].verdict", "判定：司法沒有 A 級來源", c.get("text") or "")
@@ -651,6 +722,9 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
                 for pid in r.get("post_ids") or [] if not (pv.get(pid) or {}).get("verdict_tag")]
     out += [(f"claims[{i}].text", "寫法：他字案沒寫調查階段", c.get("text") or "")
             for i, c in enumerate(r.get("claims") or []) if tazi_without_stage(c)]
+    # what was not checked is a line in the summary's 本次未查, not a 無法確認 claim (report_edit.py drop_unchecked)
+    out += [(f"claims[{i}].text", "寫法：未查證項目寫成主張", c.get("text") or "")
+            for i, c in enumerate(r.get("claims") or []) if (c.get("text") or "").lstrip().startswith("未查證項目")]
     return out
 
 

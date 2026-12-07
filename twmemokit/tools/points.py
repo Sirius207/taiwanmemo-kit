@@ -23,6 +23,9 @@ human confirmation.
 Which side each point is on, without touching its text: {"key", "set_sides": {"<i>": "支持方" | "質疑方" | ""}, "why"}
 ("" = neither side, such as a court or a news report); wording only, 「寫法：時間軸標明支持方與質疑方（…，只改格式）」.
 
+The fact's 說法不一 line (required before any point has `marks`): {"key", "disputed": "what differs, who says what",
+"why"}; wording only, 「寫法：標示說法不一（…，只改格式）」.
+
 A wrong date is corrected with "date_fix": true on the entry (the old date's numbers may then go; the text's must stay),
 which is a correction (「更正事實」) like any changed point.
 
@@ -155,6 +158,20 @@ def set_sides(f: dict, e: dict) -> tuple[object, list, str]:
     return before, after, f"寫法：時間軸標明支持方與質疑方（{why + '，' if why else ''}只改格式）"
 
 
+def set_disputed(f: dict, e: dict) -> tuple[object, str, str]:
+    """{"key", "disputed": "…", "why"}: the fact's 說法不一 line (principles §8.7: what differs and who says what), which
+    the page shows as a grey tag and which highlighted phrases (`marks`) require. Wording only: no point changes."""
+    new = " ".join(str(e.get("disputed") or "").split())
+    if not new:
+        raise ValueError("disputed is empty (say what differs and who says what)")
+    before = f.get("disputed") or ""
+    if new == before:
+        raise ValueError("disputed unchanged")
+    f["disputed"] = new
+    why = e.get("why") or ""
+    return before, new, f"寫法：標示說法不一（{why + '，' if why else ''}只改格式）"
+
+
 def add_points(f: dict, e: dict, alias: dict) -> tuple[object, list[dict], str]:
     """{"key", "add": [{piece}, …], "add_evidence": [url]?, "why"}: new points at the end of the fact's points (the page
     orders them by date) — a fact written with no points yet, or a later development. A 「補充」, not a correction:
@@ -196,11 +213,12 @@ def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE
         for e in edits:
             try:
                 if e.get("key") in canon or "#" not in str(e.get("key")):
-                    if "set_sides" in e or "add" in e:
+                    if "set_sides" in e or "add" in e or "disputed" in e:
                         if e["key"] not in canon:
                             raise ValueError(f"no canonical fact {e['key']!r}")
                         f = canon[e["key"]]
-                        old, new, note = set_sides(f, e) if "set_sides" in e else add_points(f, e, alias)
+                        old, new, note = (set_sides(f, e) if "set_sides" in e else set_disputed(f, e) if "disputed" in e
+                                          else add_points(f, e, alias))
                         f["revisions"] = (f.get("revisions") or []) + [{"date": now[:10], "note": note}]
                     else:
                         old, new, note = convert(canon, e, alias, now)
@@ -216,8 +234,8 @@ def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE
                         reports[rid] = r
                     r = reports[rid]
                     s = _statement(r, sid)
-                    old, new, note = (set_sides(s, e) if "set_sides" in e else add_points(s, e, alias) if "add" in e
-                                      else edit_points(s, e, alias))
+                    old, new, note = (set_sides(s, e) if "set_sides" in e else set_disputed(s, e) if "disputed" in e
+                                      else add_points(s, e, alias) if "add" in e else edit_points(s, e, alias))
                     r["revisions"] = (r.get("revisions") or []) + [{"date": now, "change": f"{sid}：{note}"}]
                     if note.startswith(("更正事實", "補充")) and r.get("checked_by") == "human-confirmed":     # §8.9
                         r["checked_by"] = "ai-draft"

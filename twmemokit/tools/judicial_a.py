@@ -22,7 +22,7 @@ from twmemokit import paths
 from twmemokit.locks import save_lock  # noqa: E402
 from twmemokit.evidence_tiers import tier_for  # noqa: E402
 from twmemokit.facts_lint import judicial_without_a  # noqa: E402
-from twmemokit.tools.edit_cap import check  # noqa: E402
+from twmemokit.tools.edit_cap import check, record  # noqa: E402
 ROOT = paths.ROOT
 
 FC = paths.FACTCHECKS
@@ -55,14 +55,15 @@ def queue() -> list[dict]:
     return out
 
 
-def _edit(rid: str, fn, withdraw: bool = True) -> None:
+def _edit(rid: str, fn, withdraw: bool = True, record_only: bool = False) -> None:
     now = datetime.datetime.now().isoformat(timespec="seconds")
     with save_lock():
         for f, r in _reports():
             if r.get("report_id") == rid:
-                check(rid, r, now)                  # edit cap (twmemokit/tools/edit_cap.py): raises CapReached
+                if not record_only:                 # a search record is not counted (edit_cap.RECORD_OPS)
+                    check(rid, r, now)              # edit cap (twmemokit/tools/edit_cap.py): raises CapReached
                 note = fn(r, now)
-                r["revisions"] = (r.get("revisions") or []) + [{"date": now, "change": note}]
+                r["revisions"] = (r.get("revisions") or []) + [record(now, note) if record_only else {"date": now, "change": note}]
                 if withdraw and r.get("checked_by") == "human-confirmed":   # §8.9: a changed verdict withdraws the confirmation
                     r["checked_by"] = "ai-draft"
                     r["revisions"].append({"date": now, "change": "撤回人工確認：確認後又修改內容"})
@@ -117,7 +118,7 @@ def searched(rid: str, i: int, where: str, result: str) -> None:
     def fn(r, now):
         r["claims"][i]["official_search"] = {"date": now[:10], "where": where, "result": result}
         return f"§3.5 官方來源查詢紀錄：{result}"
-    _edit(rid, fn, withdraw=False)
+    _edit(rid, fn, withdraw=False, record_only=True)   # a record of a search: not counted against the edit cap
 
 
 def downgrade(rid: str, i: int, why: str = "") -> None:

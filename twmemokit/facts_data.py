@@ -74,7 +74,7 @@ def sample_of(r: dict, roundup: bool) -> dict | None:
     total = None
     if (m := re.search(r"(\d+)\s*項[裡中]的\s*(\d+)\s*項", summary)):
         total, checked = int(m.group(1)), int(m.group(2))
-    elif (m := re.search(r"其餘\s*(\d+)\s*項", summary)):
+    elif (m := re.search(r"其餘\s*約?\s*(\d+)\s*項", summary)):          # 「其餘約 49 項未查」 too
         total = checked + int(m.group(1))
     return {"checked": checked, "total": total}
 
@@ -296,6 +296,10 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
                 "review_log": [{"by": "Claude", "kind": "複查", "date": (v.get("date") or "")[:10], "note": v.get("note") or ""}
                                for v in c.get("revisions") or [] if RECHECK.search(v.get("note") or "")],
             })
+            if not fact["text"] and base.get("text"):   # read first was a statement linked by key only: take this wording
+                fact.update({k: base.get(k, fact[k]) for k in ("text", "points", "type", "actors", "date", "place",
+                                                             "status", "unverified", "disputed")})
+                fact["explicit_rt"] = fact["explicit_rt"] or s.get("region_topics") or []
             fact["review_log"] += [x for x in reviews if not x.get("key") or x["key"] == key]
             for u in (c.get("evidence") or []) + (s.get("evidence") or []):
                 if u not in {x["url"] for x in fact["sources"]}:
@@ -350,8 +354,11 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
     hidden = load_hide_reasons(hide_file)
     people = load_people(PEOPLE_PATH)[0]
     sens_attach(out, people)                        # 敏感度 1–5 on facts and reports (twmemokit/sensitivity.py)
+    from twmemokit.tools.panel_log import fact_status, load as panel_load
+    panel = panel_load(Path(fc_dir).parent / "reviews" / "panel.jsonl")   # three-role review panel (internal only)
     for f in out:                                   # internal page shows which facts the public page leaves out
         f["risk"] = risk_reasons(f, people)
+        f["panel"] = fact_status([m["report_id"] for m in f["mentions"] if m.get("report_id")], panel)
         pk = public_key("f", f["key"])          # takedown.py writes the public key (the one readers report)
         if f["key"] in hidden or pk in hidden:
             f["public_hidden"] = hidden.get(f["key"]) or hidden.get(pk) or "公開版隱藏"
