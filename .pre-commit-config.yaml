@@ -30,9 +30,11 @@ repos:
         files: '^(posts\.jsonl|classes\.jsonl|config\.yaml|people\.yaml)$|(^|/)\.env$|^(timeline|exports|llm_tasks|logs|my-memo|kb)/'
 
   # Conventional Commits (CLAUDE.md「Commit 訊息」): 類型(範圍): 說明
-  - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: v4.5.0
+  # the same rule CI applies (scripts/commit_subject.sh), so a subject that passes here passes there
+  - repo: local
     hooks:
-      - id: conventional-pre-commit
+      - id: commit-subject
+        name: Conventional Commit (same rule as CI)
+        entry: scripts/commit_subject.sh
+        language: script
         stages: [commit-msg]
-        args: [feat, fix, docs, test, ci, refactor, chore]
