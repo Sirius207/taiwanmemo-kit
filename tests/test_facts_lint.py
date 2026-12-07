@@ -143,7 +143,7 @@ def test_privacy_lint_blocks_a_sexual_offence_victims_age():
     def hit(fact):
         return rule in {r for _, r, _ in pl.scan({"facts": [{"key": "f1", **fact}]})}
 
-    assert hit({"text": "示範市一名 10 歲女童疑遭猥褻，警方調查中。"})
+    assert hit({"text": "示範市一名 7 歲男童疑遭性騷擾，警方調查中。"})
     assert hit({"text": "某補習班教師涉嫌性侵 9歲的男童"})
     assert hit({"points": [{"text": "一名十二歲少女遭性剝削"}]})
     assert hit({"claims": [{"explanation": "被害的 15 歲學生指控遭性騷擾"}]})
@@ -152,13 +152,13 @@ def test_privacy_lint_blocks_a_sexual_offence_victims_age():
     assert not hit({"text": "一名 60 歲男子涉嫌猥褻，檢方偵辦。"})           # the accused adult, not the victim
     assert not hit({"text": "45 歲女子涉妨害性自主遭起訴"})
     assert not hit({"text": "一名四十五歲男子涉嫌性騷擾"})
-    assert not hit({"text": "一名 10 歲女童走失。另有一起猥褻案在偵辦。"})  # different sentences
+    assert not hit({"text": "一名 7 歲男童走失。另有一起猥褻案在偵辦。"})  # different sentences
     assert not hit({"text": "一名女童疑遭猥褻"})
 
 
 def test_reviewed_victim_age_hit_can_be_allowed(monkeypatch, capsys):
     from twmemokit.tools import privacy_lint as pl
-    payload = {"facts": [{"key": "f1", "text": "一名 10 歲女童疑遭猥褻"}]}
+    payload = {"facts": [{"key": "f1", "text": "一名 7 歲男童疑遭性騷擾"}]}
     monkeypatch.setattr(pl, "load_allow", lambda: set())
     assert pl.report(payload) == 1
     assert "性犯罪被害人寫了年齡 §9.1" in capsys.readouterr().out
