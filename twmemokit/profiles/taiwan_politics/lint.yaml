@@ -7,6 +7,14 @@ places: [台北, 新北, 桃園, 台中, 台南, 高雄, 基隆, 新竹, 苗栗,
 # D-tier outlets by name (a claim about them may cite them; §2.2)
 d_names: [中時, 中天, 中國時報, 旺中, 旺旺, 旺報, 工商, CTWANT, 周刊王, 大紀元, 新唐人, 看中國, 人民報, 芋傳媒, 台灣放送,
           '(?<![據依根])維基百科[^。，；]{0,30}?(?:存廢討論|被提出?刪除|[被遭]刪除|[被遭]編輯|編輯戰)']   # about a Wikipedia page itself, not citing it
+# an accusation against a named person or agency needs the accused side's response (§8.1 被指控的一方要有回應);
+# 質疑／批評 alone are opinion and debate, not listed
+accusation_words: [違法, 失職, 說謊, 謊稱, 浪費公帑, 隱匿, 圖利, 貪污, 貪汙, 涉貪, 收賄, 行賄, 賄選, 詐領, 詐欺, 舞弊, 弊案, 造假, 偽造,
+  霸凌, 施壓, 包庇, 放水, 瀆職, 濫權, 關說, 綁標, 黑箱, 洗錢, 背信, 侵占, 洩密, 共諜, 性騷, 性侵, 猥褻, 刑求, 不法, 涉嫌, 罪嫌,
+  起訴, 指控, 被控, 遭控, 糾正, 彈劾]
+# a charge brought by an authoritarian state (martial-law courts, the PRC or Hong Kong security police): the accused's
+# answer is not what the rule asks for
+accusation_regime: [懲治叛亂, 軍事法庭, 白色恐怖, 戒嚴, 政治犯, 匪諜, 羅織, 顛覆政府, 綠島, 公安, 國台辦, 香港警方, 國安處, 港府, 特首, 檢察院]
 # outlets an explanation may name (§6.2 只點名有附上的來源)
 outlets: [中央社, 公視, 自由時報, 聯合報, 聯合新聞網, ETtoday, 東森, 三立, 民視, TVBS, 華視, 台視, 中視, 鏡週刊, 鏡報, 鏡新聞, 風傳媒, 新頭殼, Newtalk, 報導者, 天下, 今周刊, 商業周刊,
   上報, 壹蘋, 知新聞, NOWnews, 匯流新聞網, 中廣, 中央廣播電臺, 央廣, 太報, Yahoo, 關鍵評論網, 端傳媒, BBC, 路透, 美聯社, 法新社, 彭博, 紐約時報, 華爾街日報, CNN, 世界日報, 經濟日報,
