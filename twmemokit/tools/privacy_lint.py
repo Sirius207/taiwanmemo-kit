@@ -6,13 +6,14 @@ tools/facts/privacy-ok.txt as `<fact key>  <rule>  # reason`.
   uv run python -m twmemokit.tools.privacy_lint                      # the public export
   uv run python -m twmemokit.tools.privacy_lint --facts path.json    # another payload
 
-Source titles and publishers are skipped (principles §9.1 keep news headlines as published).
+Source titles and publishers are skipped (principles §9.1 keep news headlines as published), except for the
+rules in PRIVACY_IN_TITLES: a sexual-offence victim's age is not shown even in a headline.
 Exit code 1 when an un-allowed hit is found; scripts/deploy_pages.sh prepare stops on it."""
 import argparse, json, sys
 from pathlib import Path
 
 from twmemokit import paths
-from twmemokit.facts_lint import PRIVACY as COMPILED, PRIVACY_RULES as RULES  # one rule list, shared with lint_text.py --warn
+from twmemokit.facts_lint import PRIVACY as COMPILED, PRIVACY_IN_TITLES, PRIVACY_RULES as RULES  # one rule list, shared with lint_text.py --warn
 from twmemokit.facts_lint import ELECTION_DAY, POLL, POLL_BLACKOUT_DAYS, poll_window
 
 ROOT = paths.ROOT
@@ -33,16 +34,16 @@ def load_allow(path=ALLOW):
     return ok
 
 
-def strings(x):
+def strings(x, skip=SKIP_KEYS):
     if isinstance(x, str):
         yield x
     elif isinstance(x, list):
         for v in x:
-            yield from strings(v)
+            yield from strings(v, skip)
     elif isinstance(x, dict):
         for k, v in x.items():
-            if k not in SKIP_KEYS:
-                yield from strings(v)
+            if k not in skip:
+                yield from strings(v, skip)
 
 
 def scan(payload):
@@ -51,7 +52,7 @@ def scan(payload):
     for f in (payload.get("facts") or []) + (payload.get("unverified") or []):
         key = f.get("key", "?")
         for rule, pat in COMPILED.items():
-            for t in strings(f):
+            for t in strings(f, SKIP_KEYS - {"title"} if rule in PRIVACY_IN_TITLES else SKIP_KEYS):
                 m = pat.search(t)
                 if m:
                     out.append((key, rule, t[max(0, m.start() - 25):m.end() + 25].replace("\n", " ")))

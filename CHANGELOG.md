@@ -8,6 +8,11 @@
 
 ### 新增
 
+- 2026-12-08 隱私檢查「性犯罪被害人寫了年齡」（原則 §9.1）：事實、要點、主張、說明與來源標題裡，兒童或被害人的年齡和性犯罪字詞寫在同一句時，輸出前擋下；成年的被告（「60 歲男子涉嫌猥褻」）不算。來源標題寫了年齡時，用公開版替換清單改寫。可用 privacy-ok 放行看過的。
+- 2026-12-07 `merge_reports KEEP DROP --why`：合併同一事件的兩份報告（貼文、判定、主張、事實陳述、查詢），被合併的移到 `superseded/`；`--same-claim`／`--same-statement` 處理寫法不同的重複項。
+- 2026-12-07 `panel_log`：記錄每份報告的角色審查狀態（審查中、通過），事實頁內部版可依此篩選。
+- 2026-12-07 `report_edit` 新增 op：`verdict`（和文字修改同一次執行改判，沿用 rejudge 的檢查）、`drop_unchecked`（「未查證項目」移出主張列表，寫進摘要的「本次未查」）、`confidence`、`trail`、`sync_verdict`、`drop_duplicate_claims`；`event_title` 會同步寫一行時間軸的手動修正。
+- 2026-12-07 `lint_text --warn` 提醒「指控沒寫被指控方的回應」（原則 §8）與「未查證項目寫成主張」。
 - 2026-12-06 Claude Code plugin：repo 同時是 plugin 與它自己的 marketplace（`.claude-plugin/`），`/plugin marketplace add Sirius207/taiwanmemo-kit` 後就能在任何資料夾用，不用 clone。skills 從 `.claude/skills/` 搬到 `skills/`（`.claude/skills` 留一個連過去的捷徑）。
   - `twmemo` 指令（`twmemokit/cli.py`）：`twmemo <模組> …` 跑任何 kit 模組，另有 `where`、`examples`、`python`、`list`、`version`；skills 都改用它，不再假設目前資料夾是 kit 的 clone。
   - `memo-setup` 會安裝 `twmemo`（`uv tool install`，plugin 更新後比對版本重裝），並把 `examples/CLAUDE.example.md` 複製成資料夾的 `CLAUDE.md`，讓資料、隱私、查核、輸出的規則在 plugin 使用者的資料夾也會被讀到。範例檔一起打包進 wheel。
@@ -39,6 +44,8 @@
 
 ### 變更
 
+- 2026-12-07 修改次數上限由 5 次改為 8 次；只改紀錄的修改（查詢紀錄、信心、存檔連結）不算次數；`edit_cap approve --round 名稱 --file ids.txt` 一次核可整輪審查。
+- 2026-12-07 `people roster` 不再把主張對象裡的描述詞（替換詞、「一名男子」「某某父親」）當成人名。
 - 2026-12-01 事實更正先隱藏；公開版的標籤顯示已有幾人查核。
 - 2026-12-01 文件與原則的授權由 CC BY-NC 4.0 改為 CC BY-SA 4.0（與 Cofacts 相同）。
 - 2026-11-19 貼文 id：Threads、Instagram、X、Facebook 的貼文用平台自己的編號；其他網址（新聞、政府網站、Facebook 的 `permalink.php`）改用整個網址算出的代號，不再因為網址最後一段相同（`permalink.php`、`News_Content.aspx`、日期）而被當成同一則。
@@ -48,6 +55,8 @@
 
 ### 修正
 
+- 2026-12-07 `report_edit` 的 `fact_text` 與 `verdict` 遇到沒有改變的內容會拒絕，同一份修改檔誤跑兩次不會留下重複的修改紀錄。
+- 2026-12-07 只用 key 連到別的事實的陳述，不再讓那則事實的內文變成空白。
 - 2026-12-06 知識庫 `update`：同一輪答好的多頁改寫，每次只寫進一頁，其他頁的題目因為「新條目」清單變了而重出；現在整輪用同一份清單，一次全部寫進。
 - 2026-12-05 知識庫公開版：從一本書回到所有書的清單沒有連結；`--shelf-url` 在頁首加「所有知識庫」。
 - 2026-12-05 知識庫的頁面在嚴格的 Content-Security-Policy（`script-src 'self'`）下打不開：Markdown 套件不再從 CDN 載入（改附在 kit，marked 12.0.2，MIT），頁面程式與資料改成同站的 `kb.js`、`data.js`，`index.html` 不再有內嵌 script。
@@ -77,6 +86,7 @@
 ### 開發
 
 - 2026-12-08 CI 檢查 PR 說明照 `.github/pull_request_template.md` 寫（兩個段落與 6 項檢查清單），以及改了 `twmemokit/` 或 `skills/` 時要有 `CHANGELOG.md`（真的沒有要記的加 `no-changelog` 標籤）；改說明或標籤也會重跑。
+- 2026-12-07 commit 標題的規則集中在 `scripts/commit_subject.sh`，本機 commit-msg hook 與 CI 用同一條（範圍不能有逗號）。
 - 2026-12-04 commit 訊息用 Conventional Commits，本機 commit-msg hook 與 CI 都檢查（`CLAUDE.md`）。
 - 2026-12-02 ruff（只開會出錯的規則）與 pre-commit（ruff、不 commit 使用者資料、金鑰、大檔案），CI 也跑。
 - 2026-12-02 Claude Code 的 PR 審查與助理 workflow；Dependabot 與 fork 的 PR 不跑審查。

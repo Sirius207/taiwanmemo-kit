@@ -58,6 +58,14 @@ PRIVACY_RULES: dict[str, tuple[str, str]] = {
     # the victim's nationality, job or relation to the offender (e.g. 「性侵外籍看護」)
     "性犯罪被害人身分": ("§9.1", r"(?:性侵|猥褻|強制性交)(?:了|害)?(?:[一-鿿]籍|外籍|菲傭|印傭|看護|移工|幫傭|女傭|部屬|下屬|女助理|員工)"),
 }
+# a child's or victim's age (「7 歲男童」「十二歲的少女」; 女子／男子 only under 18, so an accused adult's
+# 「60 歲男子」 is not flagged) in the same sentence as a sexual offence, either order
+_AGE = r"(?<![\d.])(?:\d{1,2}|[一二三四五六七八九十]{1,3})\s?歲的?\s?"
+_VICTIM_AGE = (rf"(?:{_AGE}(?:外?孫女|外?孫子|女兒|兒子|小?女孩|小?男孩|少女|少年|[女男]?學生|[國高]中生|國?小學?生|[女男]?嬰|嬰兒|兒童|[女男幼學孩]?童)"
+               r"|(?<![\d.一二三四五六七八九十])(?:1[0-7]|[1-9]|十[一二三四五六七]?|[一二三四五六七八九])\s?歲的?\s?(?:女子|男子|女性|男性|女生|男生))")
+_SEX_OFFENCE = r"(?:猥褻|性侵|性騷|性剝削|性影像|性交易|強制性交|乘機性交|妨害性自主)"
+PRIVACY_RULES["性犯罪被害人寫了年齡"] = ("§9.1", rf"{_VICTIM_AGE}[^。！？!?\n]*?{_SEX_OFFENCE}|{_SEX_OFFENCE}[^。！？!?\n]*?{_VICTIM_AGE}")
+PRIVACY_IN_TITLES = {"性犯罪被害人寫了年齡"}     # privacy_lint.py also reads source titles for these (the page shows them)
 PRIVACY = {name: re.compile(pat) for name, (_, pat) in PRIVACY_RULES.items()}
 # 選罷法 §53: no polls about candidates or the election from 10 days before the vote until polls close; the
 # live site counts as publishing, so poll facts must be hidden (public-hide.txt) and the site redeployed before
