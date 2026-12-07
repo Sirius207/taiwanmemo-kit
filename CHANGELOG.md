@@ -85,6 +85,7 @@
 
 ### 開發
 
+- 2026-12-08 CI 檢查 PR 說明照 `.github/pull_request_template.md` 寫（兩個段落與 6 項檢查清單），以及改了 `twmemokit/` 或 `skills/` 時要有 `CHANGELOG.md`（真的沒有要記的加 `no-changelog` 標籤）；改說明或標籤也會重跑。
 - 2026-12-07 commit 標題的規則集中在 `scripts/commit_subject.sh`，本機 commit-msg hook 與 CI 用同一條（範圍不能有逗號）。
 - 2026-12-04 commit 訊息用 Conventional Commits，本機 commit-msg hook 與 CI 都檢查（`CLAUDE.md`）。
 - 2026-12-02 ruff（只開會出錯的規則）與 pre-commit（ruff、不 commit 使用者資料、金鑰、大檔案），CI 也跑。

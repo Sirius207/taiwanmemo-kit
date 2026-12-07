@@ -1,0 +1,43 @@
+name: PR template
+
+# A PR's description follows .github/pull_request_template.md, and a change to the package or the skills
+# comes with a CHANGELOG.md entry (label `no-changelog` when there is genuinely nothing to log).
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pr-template:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Description follows the template
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          fail=0
+          for h in "## 改了什麼、為什麼" "## 檢查"; do
+            printf '%s\n' "$BODY" | grep -qF "$h" || { echo "PR description is missing the section: $h"; fail=1; }
+          done
+          n=$(printf '%s\n' "$BODY" | grep -cE '^- \[[ xX]\] ' || true)
+          [ "$n" -ge 6 ] || { echo "PR description has $n checklist lines; keep all 6 from the template (tick or leave each one, with a note when it does not apply)"; fail=1; }
+          [ "$fail" = 0 ] || { echo "See .github/pull_request_template.md"; exit 1; }
+      - name: CHANGELOG.md updated when the package or skills change
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          changed=$(git diff --name-only "$BASE...$HEAD")
+          if printf '%s\n' "$changed" | grep -qE '^(twmemokit|skills)/' && ! printf '%s\n' "$changed" | grep -qx 'CHANGELOG.md'; then
+            case ",$LABELS," in *,no-changelog,*) echo "no-changelog label: skipped" ;; *)
+              echo "twmemokit/ or skills/ changed but CHANGELOG.md did not; add an entry (CHANGELOG.md, newest first) or the no-changelog label"; exit 1 ;;
+            esac
+          fi
