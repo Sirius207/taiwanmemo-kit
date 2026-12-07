@@ -76,6 +76,7 @@
 
 ### 開發
 
+- 2026-12-08 CI 檢查 PR 說明照 `.github/pull_request_template.md` 寫（兩個段落與 6 項檢查清單），以及改了 `twmemokit/` 或 `skills/` 時要有 `CHANGELOG.md`（真的沒有要記的加 `no-changelog` 標籤）；改說明或標籤也會重跑。
 - 2026-12-04 commit 訊息用 Conventional Commits，本機 commit-msg hook 與 CI 都檢查（`CLAUDE.md`）。
 - 2026-12-02 ruff（只開會出錯的規則）與 pre-commit（ruff、不 commit 使用者資料、金鑰、大檔案），CI 也跑。
 - 2026-12-02 Claude Code 的 PR 審查與助理 workflow；Dependabot 與 fork 的 PR 不跑審查。
