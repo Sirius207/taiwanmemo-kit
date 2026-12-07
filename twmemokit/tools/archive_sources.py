@@ -80,7 +80,7 @@ def apply(results_file: Path) -> None:
                     if e.get("url") in found and not e.get("archive_url"):
                         e["archive_url"] = found[e["url"]]; hit += 1
             if hit:
-                r["revisions"] = (r.get("revisions") or []) + [{"date": now, "change": f"來源補上 Internet Archive 存檔連結（{hit} 筆）"}]
+                r["revisions"] = (r.get("revisions") or []) + [{"date": now, "change": f"來源補上 Internet Archive 存檔連結（{hit} 筆）", "record": True}]
                 f.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
                 n_rep += 1; n_ev += hit
     print(f"applied {len(found)} archive urls: {n_ev} evidence entries in {n_rep} reports")

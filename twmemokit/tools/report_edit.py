@@ -15,15 +15,30 @@ ops:
   fact_point     {"key" or "sid", "old", "new"}         one point of a canonical fact or of a statement in this report;
                                                         a structured point (twmemokit/fact_points.py) keeps its date, role, actors
                                                         (wording: true if wording only)
+  drop_unchecked {"i"}                                  a claim that only lists what was not checked (「未查證項目：…」, 無法確認):
+                                                        removed, later claim numbers shift (statements follow); put the items
+                                                        in the summary's 「本次未查」 with a summary edit in the same file (wording only)
+  confidence     {"i", "new"}                           a claim's confidence (高／中／低; a record, not a correction)
+  trail          {"i", "field", "new"}                  a search-trail line the page shows (facts_data.TRAIL_FIELDS:
+                                                        search_summary, closest_finding, missing; a record, not a correction)
   claim_text     {"i", "new"}                           claim wording whose content changes (fix_wording.py refuses dropped numbers)
   search_summary {"i", "new"}                           what was actually searched and found (not public)
   explanation    {"i", "new"}                           an explanation whose facts change (wording-only fixes go
                                                         through fix_wording.py instead)
   summary        {"old", "new"}                         the report summary (a changed label is a 改判)
+  verdict        {"i", "verdict", "why", "explanation"?, "summary"?: [old, new], "text"?, "drop_evidence"?: [url],
+                  "numbers_dropped"?}                   a claim's verdict changed, exactly as rejudge.py does it
+                                                        (rejudge.change: §4 verdicts only, numbers kept, the summary's
+                                                        label moves the overall verdict and colour; also logged to
+                                                        rejudge.jsonl) — so text fixes and verdicts are one run
+  sync_verdict   {}                                      the overall verdict set to the summary's label when they differ
+  drop_duplicate_claims {}                               claims repeating an earlier one word for word, at the end of
+                                                        the list (a run applied twice); wording only
   link_key       {"sid", "key"}                          a statement about the same matter as a canonical fact (§8.5) links to
                                                         it and shows its wording; its own text stays in the report
   event_title    {"new"}                                the report's event title, reworded neutrally (wording only;
-                                                        refused if the new title still breaks facts_lint.title_issue)
+                                                        refused if the new title still breaks facts_lint.title_issue); also
+                                                        written to the timeline's 手動修正.md so the event shows the same title
   fact_text      {"key" (canonical, timeline/facts.json) or "sid" (a statement in this report), "new",
                   "add_evidence": [url]? (facts store bare URLs)}
 
@@ -31,8 +46,9 @@ Revisions: a new or changed post verdict, a fact whose content changes, a summar
 added or dropped are corrections (改判／更正事實／補來源／移除不相符的來源, listed on the public 更正紀錄 page) and
 withdraw a human confirmation (§8.9); `"wording": true` on a summary or fact_text edit marks it wording only.
 
-Edit cap: a report changed by 5 runs (report_edit, rejudge, fix_wording) is refused until a person approves more
-(twmemokit/tools/edit_cap.py).
+Edit cap: a report changed by 8 runs (report_edit, rejudge, fix_wording, …) is refused until a person approves more
+(twmemokit/tools/edit_cap.py). A run made only of record ops (edit_cap.RECORD_OPS: search_summary, trail, confidence)
+is not counted and not refused; their revisions carry "record": true. A run mixing them with other ops counts once.
 """
 from __future__ import annotations
 
@@ -45,12 +61,15 @@ from twmemokit import paths
 from twmemokit.locks import save_lock  # noqa: E402
 from twmemokit.evidence_tiers import tier_for  # noqa: E402
 from twmemokit.fact_points import point_text  # noqa: E402
-from twmemokit.tools.edit_cap import CapReached, check  # noqa: E402
+from twmemokit.tools.edit_cap import RECORD_OPS, CapReached, check, record, record_only  # noqa: E402
 ROOT = paths.ROOT
 
 FC = paths.FACTCHECKS
 CANON = paths.FACTS
 LOG = paths.REWRITES / "report-edits.jsonl"
+TIMELINE = paths.TIMELINE
+HIDE = paths.HIDE
+CONFIDENCE = ("高", "中", "低")                       # the claim schema (twmemokit/factcheck.py)
 LABEL = re.compile(r"^([^：:（(]{2,6})[：:（(]")
 
 
@@ -59,14 +78,107 @@ def _source(e: dict) -> dict:
             "tier": tier_for(e["url"], e.get("tier")), "role": e.get("role", "支持")}
 
 
+def _shifted_hidden(rid: str | None, i: int, n: int) -> list[str]:
+    """Hidden unverified claims (public-hide.txt, `u:<rid>#<i>` or its public id) whose number would shift when
+    claim i goes: the hide line would then cover the next claim instead."""
+    if not rid:
+        return []
+    from twmemokit.facts_data import load_hide, public_key
+    hide = load_hide(HIDE)
+    return [k for j in range(i + 1, n) if (k := f"u:{rid}#{j}") in hide or public_key("f", k) in hide]
+
+
+def _title_correction(eid: str, title: str, now: str) -> None:
+    """`- title <event id>: <title>` in the timeline's 手動修正.md, unless the event's last title line says it already."""
+    from twmemokit.timeline_corrections import CORRECTIONS_FILE, HEADER, load_corrections
+    titles = [a[1] for cmd, a in load_corrections(TIMELINE) if cmd == "title" and len(a) == 2 and a[0] == eid]
+    if titles and titles[-1] == title:
+        return
+    path = TIMELINE / CORRECTIONS_FILE
+    text = path.read_text(encoding="utf-8") if path.exists() else HEADER
+    header = f"## {now[:10]} 報告標題修正"
+    text = text.rstrip("\n") + "\n" + ("" if header in text else f"\n{header}\n\n") + f"- title {eid}: {title}\n"
+    TIMELINE.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
 def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, bool]:
     """Apply one edit to report r (and canon); returns (before, after, revision note, is_correction)."""
     op, why = e["op"], e["why"]
     if op == "add_claim":
         c = {"text": e["text"], "verdict": e["verdict"], "explanation": e["explanation"],
              "evidence": [_source(x) for x in e.get("evidence") or []]}
+        if any(x.get("text") == c["text"] for x in r["claims"]):   # a run applied twice must not add it again
+            raise ValueError(f"a claim with this text already exists: {c['text'][:30]}")
         r["claims"].append(c)
         return None, c, f"更正：新增主張「{e['text'][:30]}」（{why}）", True
+    if op == "verdict":                              # the same change as rejudge.py, in the same run as other edits
+        from twmemokit.tools import rejudge
+        before, after, note = rejudge.change(r, e, now)
+        return before, after, note, True
+    if op == "sync_verdict":                         # overall verdict out of step with the summary's label (an older rejudge)
+        from twmemokit.factcheck import VERDICT_COLORS
+        m = LABEL.match(r.get("summary") or "")
+        if not m or m.group(1) not in VERDICT_COLORS:
+            raise ValueError("the summary has no verdict label")
+        before = r.get("verdict_tag")
+        if before == m.group(1):
+            raise ValueError("verdict already matches the summary")
+        r["verdict_tag"] = m.group(1)
+        r["color"] = VERDICT_COLORS[m.group(1)]
+        return before, m.group(1), f"改判：{before} → {m.group(1)}（{why}）", True
+    if op == "drop_duplicate_claims":                # claims that repeat an earlier claim word for word (a run applied twice)
+        keep, dropped, seen = [], [], set()
+        used = {i for st in r.get("statements") or [] for i in st.get("claims") or [] if isinstance(i, int)}
+        for i, c in enumerate(r["claims"]):
+            k = json.dumps({x: c.get(x) for x in ("text", "verdict", "explanation", "evidence")}, ensure_ascii=False, sort_keys=True)
+            if k in seen and i not in used:
+                dropped.append(i)
+            else:
+                seen.add(k)
+                keep.append(c)
+        if not dropped:
+            raise ValueError("no duplicate claims")
+        if any(i < max(dropped) for i in range(len(r["claims"])) if i not in dropped and i > min(dropped)):
+            raise ValueError("duplicates are not all at the end: claim numbers would shift; fix by hand")
+        r["claims"] = keep
+        return dropped, None, f"寫法：移除重複的主張（{why}）", False
+    if op == "drop_unchecked":                       # a list of what was not checked, written as a claim: it belongs in 本次未查
+        i = e["i"]
+        c = r["claims"][i]
+        if c.get("verdict") != "無法確認" or not (c.get("text") or "").lstrip().startswith("未查證項目"):
+            raise ValueError("not an 「未查證項目」 claim judged 無法確認")
+        sts = r.get("statements") or []
+        if any(not isinstance(x, int) or isinstance(x, bool) for s in sts for x in s.get("claims") or []):
+            raise ValueError("a statement refers to claims by something other than a number: fix by hand")
+        if any(s.get("claims") == [i] for s in sts):
+            raise ValueError(f"a statement rests on claim {i} alone")
+        if hidden := _shifted_hidden(r.get("report_id"), i, len(r["claims"])):
+            raise ValueError(f"hidden claims would change number: {hidden}; fix public-hide.txt by hand")
+        for s in sts:                                # claim numbers after i move up by one
+            if s.get("claims"):
+                s["claims"] = [x - (x > i) for x in s["claims"] if x != i]
+        r["claims"].pop(i)
+        return c, None, f"寫法：未查證項目移出主張列表（{why}）", False
+    if op == "confidence":
+        c = r["claims"][e["i"]]
+        if e["new"] not in CONFIDENCE:
+            raise ValueError(f"confidence is one of {'／'.join(CONFIDENCE)}: {e['new']!r}")
+        before = c.get("confidence")
+        if before == e["new"]:
+            raise ValueError("no change (already applied?)")
+        c["confidence"] = e["new"]
+        return before, e["new"], f"寫法：查核紀錄（{why}，只改紀錄）", False
+    if op == "trail":                                # the search trail the page shows under an unverified claim
+        from twmemokit.facts_data import TRAIL_FIELDS
+        if e["field"] not in TRAIL_FIELDS:
+            raise ValueError(f"not a search-trail field: {e['field']} (one of {', '.join(TRAIL_FIELDS)})")
+        c = r["claims"][e["i"]]
+        before = c.get(e["field"]) or ""
+        if before == e["new"]:
+            raise ValueError("no change (already applied?)")
+        c[e["field"]] = e["new"]
+        return before, e["new"], f"寫法：查詢紀錄（{why}，只改紀錄）", False
     if op == "post_verdict":
         pv = r.setdefault("post_verdicts", {})
         before = dict(pv.get(e["pid"]) or {})
@@ -168,6 +280,8 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
         if e.get("key"):
             f = canon[e["key"]]
             before = f["text"]
+            if e["new"] == before and set(e.get("add_evidence") or []) <= set(f.get("evidence") or []):
+                raise ValueError("no change (already applied?)")   # a file run twice must not log a second 更正事實
             f["text"] = e["new"]
             note = f"寫法：{why}（只改用字）" if e.get("wording") else f"更正事實：{why}"
             f["revisions"] = (f.get("revisions") or []) + [{"date": now[:10], "note": note}]
@@ -177,6 +291,8 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
             return before, e["new"], note, not e.get("wording")
         s = next(x for x in r["statements"] if str(x.get("id")) == str(e["sid"]))
         before = s["text"]
+        if e["new"] == before and set(e.get("add_evidence") or []) <= set(s.get("evidence") or []):
+            raise ValueError("no change (already applied?)")
         s["text"] = e["new"]
         for u in e.get("add_evidence") or []:
             if u not in s.setdefault("evidence", []):
@@ -198,7 +314,11 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
             raise ValueError("title unchanged")
         if title_issue(e["new"]):
             raise ValueError(f"new title still breaks the title rule: {e['new']}")
+        if "\n" in e["new"]:
+            raise ValueError("a title is one line")
         r["event_title"] = e["new"]
+        if r.get("event_id"):                        # the timeline shows the event's own title: same wording there
+            _title_correction(r["event_id"], e["new"], now)
         return before, e["new"], f"寫法：{why}（只改用字）", False
     raise ValueError(f"unknown op {op}")
 
@@ -217,7 +337,8 @@ def apply(path: str) -> None:
             f = FC / f"{rid}.json"
             r = json.load(open(f, encoding="utf-8"))
             try:
-                check(rid, r, now)
+                if not record_only(e["op"] for e in es):        # a run of record ops only is not counted (edit_cap.py)
+                    check(rid, r, now)
             except CapReached as err:
                 print("REFUSED", err)
                 continue
@@ -230,12 +351,18 @@ def apply(path: str) -> None:
                     continue
                 changed = True
                 canon_changed |= e["op"] in ("fact_text", "fact_point", "fact_drop_evidence") and bool(e.get("key"))
-                r["revisions"] = (r.get("revisions") or []) + [{"date": now, "change": note}]
+                r["revisions"] = (r.get("revisions") or []) + [record(now, note) if e["op"] in RECORD_OPS
+                                                               else {"date": now, "change": note}]
                 if correction and r.get("checked_by") == "human-confirmed":     # §8.9
                     r["checked_by"] = "ai-draft"
                     r["revisions"].append({"date": now, "change": "撤回人工確認：確認後又修改內容"})
                 log.write(json.dumps({"date": now, "rid": rid, "op": e["op"], "why": e["why"], "where": {k: e[k] for k in ("i", "pid", "key", "sid") if k in e},
                                       "before": before, "after": after, "note": note}, ensure_ascii=False) + "\n")
+                if e["op"] == "verdict":                 # the rejudge log too, like rejudge.py
+                    from twmemokit.tools import rejudge
+                    rejudge.LOG.parent.mkdir(parents=True, exist_ok=True)
+                    with rejudge.LOG.open("a", encoding="utf-8") as rlog:
+                        rlog.write(rejudge.log_line(now, rid, e["i"], why=e["why"], before=before, after=after))
                 print("ok", rid, e["op"], note[:60])
             if changed:
                 json.dump(r, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
