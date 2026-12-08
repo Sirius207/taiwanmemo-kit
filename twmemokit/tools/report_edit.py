@@ -44,7 +44,7 @@ ops:
                                                         refused if the new title still breaks facts_lint.title_issue); also
                                                         written to the timeline's 手動修正.md so the event shows the same title
   fact_text      {"key" (canonical, timeline/facts.json) or "sid" (a statement in this report), "new",
-                  "add_evidence": [url]? (facts store bare URLs)}
+                  "add_evidence": [url]? (facts store bare URLs; each needs a known headline or "titles": {url: headline})}
 
 Revisions: a new or changed post verdict, a fact whose content changes, a summary whose label changes, or a source
 added or dropped are corrections (改判／更正事實／補來源／移除不相符的來源, listed on the public 更正紀錄 page) and
@@ -286,6 +286,11 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
                     r["color"] = VERDICT_COLORS.get(b.group(1), r["color"])
             return before, r["summary"], f"改判：{a.group(1)} → {b.group(1)}（{why}）", True
         return before, r["summary"], f"寫法：{why}（只改用字）" if e.get("wording") else f"更正摘要（{why}）", not e.get("wording")
+    if op == "fact_text" and e.get("add_evidence"):     # a fact's sources are bare URLs: the headline must be known
+        from twmemokit import source_titles
+        if miss := source_titles.missing(e["add_evidence"], e.get("titles"), fc_dir=FC):
+            raise ValueError(f"no headline known for {miss}: give them in \"titles\": {{url: headline}}")
+        source_titles.remember(e.get("titles") or {}, fc_dir=FC)
     if op == "fact_text":
         if e.get("key"):
             f = canon[e["key"]]
