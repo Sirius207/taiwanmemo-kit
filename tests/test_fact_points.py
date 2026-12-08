@@ -132,7 +132,8 @@ def ledger(tmp_path):
     def run(edits):
         e = tmp_path / "edits.json"
         e.write_text(json.dumps(edits, ensure_ascii=False), encoding="utf-8")
-        done, refused = pts_tool.apply(e, canon, f, tmp_path / "points.jsonl", tmp_path / ".lock")
+        (tmp_path / "factchecks").mkdir(exist_ok=True)          # its own data folder: nothing is written outside tmp_path
+        done, refused = pts_tool.apply(e, canon, f, tmp_path / "points.jsonl", tmp_path / ".lock", tmp_path / "factchecks")
         return done, refused, json.loads(canon.read_text(encoding="utf-8"))["k"]
     return run, tmp_path
 
@@ -177,7 +178,8 @@ def test_points_apply_refuses_a_split_that_drops_a_number(ledger):
 def test_points_apply_marks_a_rewrite_as_a_correction(ledger):
     run, _ = ledger
     *_, f = run([{"key": "k", "i": 0, "date": "09-08", "role": "校方", "actors": [], "text": "校方宣布全校停課 3 天", "why": "依公告",
-                  "src": ["https://news.example/9"], "add_evidence": ["https://news.example/9"]}])
+                  "src": ["https://news.example/9"], "add_evidence": ["https://news.example/9"],
+                  "titles": {"https://news.example/9": "示範標題"}}])
     assert f["revisions"][-1]["note"].startswith("更正事實")
     assert f["evidence"][-1] == "https://news.example/9" and f["points"][0]["src"] == ["https://news.example/9"]
 
@@ -256,7 +258,8 @@ def test_points_apply_converts_a_report_statement(ledger, monkeypatch):
         {"id": "s1", "text": "停課爭議", "points": ["09-08 校方公告停課 3 天"], "evidence": []}]}, ensure_ascii=False), encoding="utf-8")
     e = tmp / "edits.json"
     e.write_text(json.dumps([{"key": "R1#s1", "i": 0, "date": "09-08", "role": "校方", "actors": [], "text": "校方公告停課 3 天",
-                              "src": ["https://news.example/1"], "add_evidence": ["https://news.example/1"], "why": "時序"}],
+                              "src": ["https://news.example/1"], "add_evidence": ["https://news.example/1"], "why": "時序",
+                              "titles": {"https://news.example/1": "示範標題"}}],
                             ensure_ascii=False), encoding="utf-8")
     assert pts_tool.apply(e, tmp / "facts.json", tmp / "people.yaml", tmp / "points.jsonl", tmp / ".lock", fc) == (1, 0)
     r = json.loads((fc / "R1.json").read_text(encoding="utf-8"))
@@ -337,7 +340,8 @@ def test_points_tool_adds_new_points_as_a_supplement(ledger):
     run, _ = ledger
     piece = {"date": "09-15", "role": "教育局", "actors": ["青松市教育局"], "text": "教育局公布檢驗報告", "side": "支持方",
              "src": ["https://news.example/9"]}
-    done, refused, f = run([{"key": "k", "add": [piece], "add_evidence": ["https://news.example/9"], "why": "後續發展"}])
+    done, refused, f = run([{"key": "k", "add": [piece], "add_evidence": ["https://news.example/9"], "why": "後續發展",
+                                  "titles": {"https://news.example/9": "示範標題"}}])
     assert (done, refused) == (1, 0) and f["points"][-1]["text"] == "教育局公布檢驗報告" and "https://news.example/9" in f["evidence"]
     assert f["revisions"][-1]["note"] == "補充：新增要點（後續發展）"
     assert run([{"key": "k", "add": [piece]}])[:2] == (0, 1)                 # the same point twice
@@ -416,3 +420,13 @@ def test_sync_verdict_sets_the_overall_verdict_to_the_summary_label():
     assert (before, after, r["verdict_tag"]) == ("確實說過", "大致屬實", "大致屬實") and note.startswith("改判") and correction
     with pytest.raises(ValueError):
         one(r, {}, {"op": "sync_verdict", "why": "x"}, "now")
+
+
+def test_a_new_source_needs_a_headline(ledger):
+    import json
+    run, tmp = ledger
+    e = {"key": "k", "why": "補充", "add": [{"date": "2026-01-05", "role": "議會", "actors": [], "text": "示範市議會通過第三座橋的預算",
+                                             "src": ["https://news.example/8"]}], "add_evidence": ["https://news.example/8"]}
+    assert run([e])[:2] == (0, 1)
+    assert run([{**e, "titles": {"https://news.example/8": "示範市第三座橋預算通過"}}])[:2] == (1, 0)
+    assert json.loads((tmp / "source_meta.json").read_text(encoding="utf-8")) == {"https://news.example/8": "示範市第三座橋預算通過"}

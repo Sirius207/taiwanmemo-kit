@@ -105,7 +105,11 @@ FIRM = {"正確", "大致屬實", "缺乏脈絡", "部分錯誤", "錯誤", "確
 # event titles are in the site's own voice (principles §6.0): no loaded words unless attributed to someone
 TITLE_LOADED = re.compile(r"抹黑|甩鍋|卸責|護航|作秀|癱瘓|打臉|拆穿|爛事|懶人包|髮夾彎|大砍|封殺|跳針|真相|暴行|神蹟|狂|嗆|轟|酸|賣國|洗腦|滅口"
                           r"|扭曲|謠言|造謠|惡意|掐頭去尾|側翼|強推|強行|斷章取義|推給|說謊|澄清|共諜")
-TITLE_ATTRIB = re.compile(r"網傳|被指|遭指|被控|指控|稱|批|質疑|說法|回應|指|評論|諷刺|貼文")
+# 「指」「稱」「批」 count as attribution only as verbs (「某某指…」「某某批…」), not inside 指揮、指標、稱號、名稱、批發、一批…
+_ZHI = r"(?<![手食拇中戒])指(?!揮|標|南|數|定|紋|甲|環|導|派|針|令|出口|日可待)"
+_CHENG = r"(?<![名簡號尊俗統對匀])稱(?!號|職|讚|霸|謂|呼|得上)"
+_PI = r"(?<![一大分這那整小])批(?!發|准|次|量|號|示|閱|件|貨)"
+TITLE_ATTRIB = re.compile(rf"網傳|被指|遭指|被控|指控|質疑|說法|回應|聲明|評論|諷刺|貼文|{_ZHI}|{_CHENG}|{_PI}")
 
 
 # in 本站's summaries, explanations and post notes: the clearly evaluative words, checked sentence by sentence
@@ -394,7 +398,9 @@ ATTACK = re.compile(r"說謊|撒謊|謊稱|騙票|造謠|謠言|抹黑|潑髒水
                     r"|賣台|舔共|打臉|吃案|黑箱|自肥|強行|強推|硬推|封殺|阻擾|阻撓|羞辱|偽造|送財團|圖利財團|親中媒體|網軍|水軍|側翼"
                     r"|謊報|詐騙|圖利|貪污|收賄|共諜|賄選|造假|假帳號|假圖"
                     r"|逼問|正告|痛批|狂批|怒批|怒嗆|狂嗆|開嗆|嗆聲|(?<!變)酸(?!性|雨|辣|菜|奶|鹼|痛|梅|甜|楚)|轟(?!炸|動|隆)")      # tone verbs (逼問, 酸, 正告…): rewrite as 追問, 批評, 稱
-SAID_BY = re.compile(r"網傳|被指|遭指|被控|指控|稱|批|嘆|質疑|說法|回應|表示|認為|主張|報告|報導|聲明|起訴書|判決|說|掌握|疑似|新聞卡|標題")
+_SHUO = r"(?<![小傳學遊游據解演])說(?!明書|服|法不一)"
+SAID_BY = re.compile(rf"網傳|被指|遭指|被控|指控|嘆|質疑|說法|回應|表示|認為|主張|報告|報導|聲明|起訴書|判決|掌握|疑似|新聞卡|標題"
+                     rf"|批評|轟|嗆|罵|怒|{_ZHI}|{_CHENG}|{_PI}|{_SHUO}")
 
 
 # crime words that name a kind of crime, not an accusation against someone (詐騙園區, 打詐條例, 防詐騙)
@@ -407,7 +413,10 @@ def attack_beside_true(mention: dict) -> list[tuple[dict, str]]:
 
     def bare(t: str) -> bool:      # a crime word passes when the line or its claim's explanation gives the case stage
         u = GENERIC_CRIME.sub("", t)          # a quoted accusation word still needs a speaker (quotation marks alone don't say who)
-        return any(not SAID_BY.search(u[:m.start()]) and not (CRIME.search(m.group()) and (STAGE.search(u) or STAGE.search(expl.get(t, ""))))
+        def said(m):                      # an attribution earlier in the same sentence; quotes in a row are one speaker's
+            before = re.split(r"[。；;]", u[:m.start()])[-1]
+            return bool(SAID_BY.search(re.sub(r"「[^「」]*」", "「」", before)))
+        return any(not said(m) and not (CRIME.search(m.group()) and (STAGE.search(u) or STAGE.search(expl.get(t, ""))))
                    for m in ATTACK.finditer(u))
     # a claim split out and checked against a record (`attack_checked` says which record) may keep the word
     checked = {c.get("text") for c in (mention.get("report") or {}).get("claims") or [] if c.get("attack_checked") and c.get("evidence")}
@@ -681,7 +690,7 @@ def empty_explanation(c: dict) -> bool:
 
 # ---- checks added 2026-12 (principles coverage review): reminders first; lint_text --warn shows how many ----
 
-WIDER = re.compile(r"未核對|未能核對|只有一方說法|僅有一方說法|未查閱全文|未看到全文|未能取得全文")
+WIDER = re.compile(r"未核對(?!逐字稿)|未能核對|只有一方說法|僅有一方說法|未查閱全文|未看到全文|未能取得全文")
 
 
 def wider_than_checked(c: dict) -> str:

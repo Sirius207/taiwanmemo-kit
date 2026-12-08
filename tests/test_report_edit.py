@@ -3,10 +3,13 @@ import pytest
 from twmemokit.tools.report_edit import one
 
 
-def test_statement_fact_text_can_attach_a_source():
+def test_statement_fact_text_can_attach_a_source(tmp_path, monkeypatch):
+    from twmemokit.tools import report_edit
+    monkeypatch.setattr(report_edit, "FC", tmp_path / "factchecks")
     r = {"claims": [], "statements": [{"id": "s1", "text": "據自由時報報導，舊", "evidence": ["https://a"]}]}
     before, after, note, correction = one(r, {}, {"op": "fact_text", "sid": "s1", "new": "依移民署統計，新",
-                                              "add_evidence": ["https://b", "https://a"], "why": "改依原始統計"}, "2026-10-27T00:00:00")
+                                              "add_evidence": ["https://b", "https://a"], "why": "改依原始統計",
+                                              "titles": {"https://a": "示範甲", "https://b": "示範乙"}}, "2026-10-27T00:00:00")
     assert r["statements"][0]["evidence"] == ["https://a", "https://b"]
     assert (before, after, correction) == ("據自由時報報導，舊", "依移民署統計，新", True)
 
@@ -23,7 +26,9 @@ def test_a_second_run_of_the_same_edit_is_refused():
             one(r, {}, e, "2026-10-27T00:00:01")
 
 
-def test_a_second_run_of_the_same_fact_text_is_refused():
+def test_a_second_run_of_the_same_fact_text_is_refused(tmp_path, monkeypatch):
+    from twmemokit.tools import report_edit
+    monkeypatch.setattr(report_edit, "FC", tmp_path / "factchecks")
     r = {"claims": [], "statements": [{"id": "s1", "text": "舊"}]}
     canon = {"k": {"text": "舊"}}
     for e in ({"op": "fact_text", "sid": "s1", "new": "新", "why": "測試原因"},
@@ -32,7 +37,7 @@ def test_a_second_run_of_the_same_fact_text_is_refused():
         with pytest.raises(ValueError):           # unchanged text: no second 更正事實 line
             one(r, canon, e, "2026-10-27T00:00:00")
     assert len(canon["k"]["revisions"]) == 1
-    one(r, canon, {"op": "fact_text", "sid": "s1", "new": "新", "add_evidence": ["https://c"], "why": "測試原因"}, "t")  # same text, new source
+    one(r, canon, {"op": "fact_text", "sid": "s1", "new": "新", "add_evidence": ["https://c"], "why": "測試原因", "titles": {"https://c": "示範丙"}}, "t")  # same text, new source
     assert r["statements"][0]["evidence"] == ["https://c"]
 
 

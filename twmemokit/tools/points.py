@@ -30,6 +30,9 @@ The fact's 說法不一 line (required before any point has `marks`): {"key", "d
 A wrong date is corrected with "date_fix": true on the entry (the old date's numbers may then go; the text's must stay),
 which is a correction (「更正事實」) like any changed point.
 
+A source a point or "add_evidence" names needs a known headline (a report claim citing it, or timeline/source_meta.json);
+otherwise the entry is refused unless it gives one: "titles": {"<url>": "<headline>"} (saved to source_meta.json).
+
 Refused: an empty `role` on a point with actors (a background point with no actors may have none); an actor that is not a name or alias in people.yaml (leave `actors` empty for a point that
 names only the side, 「家長」「校方」); a number in the old point missing from the new text and date (for a split, from
 all the pieces together); an `i` that is not a point of the fact.
@@ -217,6 +220,8 @@ def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE
     with save_lock(*([lock_path] if lock_path else [])), Path(log_path).open("a", encoding="utf-8") as log:
         canon = json.loads(Path(canon_path).read_text(encoding="utf-8")) if Path(canon_path).exists() else {}
         canon_orig = copy.deepcopy(canon)
+        from twmemokit import source_titles
+        titles = source_titles.known(fc_dir)             # a new source needs a headline (or "titles": {url: headline})
         reports: dict[str, dict] = {}                     # statements (key "<report id>#<statement id>") by report
         origs: dict[str, dict] = {}                       # those reports as on disk
         canon_done = False
@@ -225,6 +230,10 @@ def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE
             snap = (copy.deepcopy(canon.get(e.get("key"))) if e.get("key") in canon
                     else copy.deepcopy(reports.get(rid0)))
             try:
+                urls = list(e.get("add_evidence") or []) + [u for x in (e.get("add") or e.get("split") or [e])
+                                                            if isinstance(x, dict) for u in x.get("src") or []]
+                if miss := source_titles.missing(urls, e.get("titles"), titles=titles):
+                    raise ValueError(f"no headline known for {miss}: give them in \"titles\": {{url: headline}}")
                 if e.get("key") in canon or "#" not in str(e.get("key")):
                     if "set_sides" in e or "add" in e or "disputed" in e:
                         if e["key"] not in canon:
@@ -269,6 +278,9 @@ def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE
                 print("REFUSED", e.get("key"), e.get("i"), err)
                 continue
             done += 1
+            if e.get("titles"):                            # headlines given for new sources: the page shows them
+                source_titles.remember(e["titles"], fc_dir)
+                titles.update({u: t for u, t in e["titles"].items() if t})
             log.write(json.dumps({"date": now, "key": e["key"], "i": e.get("i"), "why": e.get("why") or "",
                                   "before": old, "after": new, "note": note}, ensure_ascii=False) + "\n")
             print("ok", e["key"], e.get("i", ""), note[:60])

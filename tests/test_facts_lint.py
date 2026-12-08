@@ -578,3 +578,21 @@ def test_lu_as_a_surname_and_new_loaded_words():
     from twmemokit.facts_lint import lint, loaded_sentence
     assert "陸姓" in lint("一名陸姓旅客在示範市入境")
     assert loaded_sentence("示範市長改口，改蓋兩座橋") and not loaded_sentence("示範日報報導示範市長改口")
+
+
+def test_attribution_words_must_be_verbs_in_the_same_sentence():
+    from twmemokit.facts_lint import attack_beside_true, title_issue
+    assert title_issue("示範市長在指揮中心遭抹黑")            # 指揮 is not someone saying it
+    assert not title_issue("示範議員指示範市長抹黑對手")          # 指 as a verb names who says it
+    assert title_issue("示範宮一批信眾作秀")                     # 一批 is not 批評
+    m = {"report": {"claims": []}, "posts": [
+        {"post_id": "a", "verdict": "事件屬實", "claims": ["主講人向各位說「是造謠比較可怕」「還是惡意抹黑更可怕」"]},
+        {"post_id": "b", "verdict": "事件屬實", "claims": ["甲議員回應質詢。乙黨造謠"]},
+        {"post_id": "c", "verdict": "事件屬實", "claims": ["甲議員怒轟乙黨抹黑"]}]}
+    assert [p["post_id"] for p, _ in attack_beside_true(m)] == ["b"]   # quotes in a row are one speaker's; 「回應」 is in another sentence
+
+
+def test_wider_than_checked_skips_the_transcript_disclosure():
+    from twmemokit.facts_lint import wider_than_checked
+    assert not wider_than_checked({"verdict": "確實說過", "explanation": "據示範日報報導；本站未核對逐字稿。"})
+    assert wider_than_checked({"verdict": "正確", "explanation": "據示範日報報導；人數未核對。"})
