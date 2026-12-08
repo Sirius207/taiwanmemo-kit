@@ -576,5 +576,5 @@ def test_scam_method_beside_a_company_and_internal_data_names():
 
 def test_lu_as_a_surname_and_new_loaded_words():
     from twmemokit.facts_lint import lint, loaded_sentence
-    assert "陸姓" in lint("一名陸姓學生在示範市被捕")
+    assert "陸姓" in lint("一名陸姓旅客在示範市入境")
     assert loaded_sentence("示範市長改口，改蓋兩座橋") and not loaded_sentence("示範日報報導示範市長改口")

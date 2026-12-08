@@ -30,7 +30,7 @@ def text_msg(obj, stop="end_turn", searches=()):
 
 
 REPLY = {"summary": "查無人事處宣布", "verdict_tag": "無法確認",
-         "tags": ["一般民眾", "自創標籤", "一般民眾"], "claims": [{"text": "x", "verdict": "無法確認", "search_summary": "桃園市政府人事處網站"}],
+         "tags": ["一般民眾", "自創標籤", "一般民眾"], "claims": [{"text": "x", "verdict": "無法確認", "search_summary": "示範市政府網站"}],
          "key_dates": [{"date": "2026-10-16", "event": "貼文發布"}],
          "policies": [{"id": "p-1", "name": "政策", "aliases": ["a"],
                        "history": [{"stage": "一讀", "date": "2026-03-21"}]}]}
