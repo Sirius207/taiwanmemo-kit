@@ -18,15 +18,16 @@ FC = str(paths.FACTCHECKS) + "/"
 TYPES = {"言論", "提案", "表決", "預算刪凍", "行政作為", "司法", "事件", "法規", "紀錄", "與中國官方往來", "軍事行動", "其他"}
 STANCES = {"當事人", "支持", "反對", "官方", "專家", "其他"}
 
-def S(text, type, actors, claims, ev=(), date="", place="", differs=(), unverified="", policy="", status=None, key="", points=(), rt=()):
-    """rt: region_topics [[地區, 子分類], ...] (required unless the fact is keyed and its canon entry has them)."""
+def S(text, type, actors, claims, ev=(), date="", place="", differs=(), unverified="", policy="", status=None, key="", points=(), rt=(), new_matter=""):
+    """rt: region_topics [[地區, 子分類], ...] (required unless the fact is keyed and its canon entry has them).
+    new_matter: why this is a different matter from an existing fact write() found similar (otherwise link it with key)."""
     assert rt or key, ("region_topics missing", text[:30])
     bad = [x for x in rt if not is_fixed(*x)]
     assert not bad, ("子分類 must be on the fixed list in twmemokit/topics.py (principles §8.6)", bad)
     assert type in TYPES, type
     return dict(text=text, type=type, actors=list(actors), claims=list(claims), ev=list(ev), date=date, place=place,
                 differs=[{"post": p, "fact": f} for p, f in differs], unverified=unverified, policy=policy, key=key, points=list(points), region_topics=[list(x) for x in rt],
-                status=status or ("部分證實" if unverified else "已證實"))
+                status=status or ("部分證實" if unverified else "已證實"), new_matter=new_matter)
 
 def P(who, stance, says, ev=""):
     assert stance in STANCES, stance
@@ -69,6 +70,11 @@ def write(spec):
         r["statements"], r["perspectives"] = out, ps
         r["revisions"] = (r.get("revisions") or []) + [{"date": now, "change": "新增事實陳述與各方說法（AI 草稿）"}]
         staged[rid] = r
+    from twmemokit import fact_match
+    from twmemokit.report_io import refuse_duplicates
+    units = fact_match.load_units()
+    for r in staged.values():                # one matter, one key (§8.5): link to a fact the ledger already has
+        refuse_duplicates(r, units)
     with save_lock():
         for rid, r in staged.items():
             json.dump(r, open(FC + rid + ".json", "w"), ensure_ascii=False, indent=2)

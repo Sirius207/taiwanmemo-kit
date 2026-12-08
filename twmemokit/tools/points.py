@@ -17,7 +17,8 @@ can become several: {"key", "i", "split": [{"date", "actors", "role", "text"}, �
 as `show` prints them; in one file, give a fact's edits from the highest `i` down, since a split shifts the points after it.
 
 New points (a fact written with none, or a later development): {"key", "add": [{piece}, …], "add_evidence": [url]?,
-"why"} appends them; the revision is 「補充：新增要點（…）」 — not on the public 更正紀錄, but it withdraws a report's
+"why"} appends them (refused when one nearly repeats an existing point — fact_match.near_duplicate_point — unless
+"allow_similar": true); the revision is 「補充：新增要點（…）」 — not on the public 更正紀錄, but it withdraws a report's
 human confirmation.
 
 Which side each point is on, without touching its text: {"key", "set_sides": {"<i>": "支持方" | "質疑方" | ""}, "why"}
@@ -185,6 +186,11 @@ def add_points(f: dict, e: dict, alias: dict) -> tuple[object, list[dict], str]:
     have = {point_text(p) for p in f.get("points") or []}
     if dup := [p["text"] for p in pieces if p["text"] in have]:
         raise ValueError(f"already a point of the fact: {dup}")
+    if not e.get("allow_similar"):           # the same development written again in other words
+        from twmemokit.fact_match import near_duplicate_point
+        if near := [(p["text"][:40], o[:40]) for p in pieces if (o := near_duplicate_point(p, f.get("points") or []))]:
+            raise ValueError(f"nearly the same as a point the fact has (merge the details into that point, or add "
+                             f'"allow_similar": true if it is a different development): {near}')
     f["points"] = list(f.get("points") or []) + pieces
     for u in e.get("add_evidence") or []:
         if u not in (f.get("evidence") or []):

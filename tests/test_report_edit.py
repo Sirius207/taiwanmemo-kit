@@ -279,3 +279,15 @@ def test_a_verdict_op_to_the_same_verdict_is_refused():
          "summary": "大致屬實：甲市新增 3 座公園"}
     with pytest.raises(ValueError):             # a second run must not log 「改判：大致屬實 → 大致屬實」
         one(r, {}, {"op": "verdict", "i": 0, "verdict": "大致屬實", "why": "測試原因"}, "t")
+
+
+def test_differ_splits_an_item_into_its_two_columns_and_drops_a_repeat():
+    r = {"claims": [], "statements": [{"id": "s1", "text": "示範市", "differs": [
+        {"post": "Dx1aBcDeFgH", "fact": "示範市蓋了 3 座橋 → 示範市蓋了 2 座橋"}, {"post": "蓋了 3 座橋", "fact": "蓋了 2 座橋"}]}]}
+    with pytest.raises(ValueError, match="numbers missing"):
+        one(r, {}, {"op": "differ", "sid": "s1", "i": 0, "post": "示範市蓋橋", "fact": "示範市蓋了 2 座橋", "why": "格式"}, "t")
+    _, after, note, correction = one(r, {}, {"op": "differ", "sid": "s1", "i": 0, "post": "示範市蓋了 3 座橋",
+                                             "fact": "示範市蓋了 2 座橋", "why": "格式"}, "t")
+    assert after == {"post": "示範市蓋了 3 座橋", "fact": "示範市蓋了 2 座橋"} and not correction and "只改格式" in note
+    one(r, {}, {"op": "differ", "sid": "s1", "i": 1, "drop": True, "why": "與上一項相同"}, "t")
+    assert r["statements"][0]["differs"] == [{"post": "示範市蓋了 3 座橋", "fact": "示範市蓋了 2 座橋"}]

@@ -43,7 +43,15 @@ const P = { miscite: false, diff: false, tl: false };      // 貼文 filters (ex
 const LABEL = { type: "類型", party: "政黨", region: "地區", topic: "子分類" };
 const isU = (f) => f.kind === "unverified";
 const posts = (f) => isU(f) ? [] : f.mentions.flatMap((m) => m.posts);
-const diffs = (f) => isU(f) ? [] : f.mentions.flatMap((m) => m.differs);
+// several reports linked to one fact can carry the same 說法有出入 item word for word: list it once
+const diffs = (f) => {
+  if (isU(f)) return [];
+  const seen = new Set();
+  return f.mentions.flatMap((m) => m.differs).filter((d) => {
+    const k = typeof d === "string" ? d : `${d.post}\u0000${d.fact}`;
+    return !seen.has(k) && seen.add(k);
+  });
+};
 const mix = (f) => { const c = {}; for (const p of posts(f)) { const b = bucket(p); c[b] = (c[b] || 0) + 1; } return c; };
 const wrong = (c) => (c.false || 0) + (c.part || 0);
 const severity = (f) => Math.max(0, ...posts(f).map((p) => SEVERITY[bucket(p)] || 0));

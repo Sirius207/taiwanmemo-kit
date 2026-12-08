@@ -34,6 +34,10 @@ ops:
   sync_verdict   {}                                      the overall verdict set to the summary's label when they differ
   drop_duplicate_claims {}                               claims repeating an earlier one word for word, at the end of
                                                         the list (a run applied twice); wording only
+  differ         {"sid", "i", "post", "fact"} or {"sid", "i", "drop": true}
+                                                         one 說法有出入 item of a statement: written as its two columns
+                                                         (貼文寫／查到的事實; numbers must stay), or removed when the fact
+                                                         already lists the same difference (wording only)
   link_key       {"sid", "key"}                          a statement about the same matter as a canonical fact (§8.5) links to
                                                         it and shows its wording; its own text stays in the report
   event_title    {"new"}                                the report's event title, reworded neutrally (wording only;
@@ -304,6 +308,30 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
             if u not in s.setdefault("evidence", []):
                 s["evidence"].append(u)
         return before, e["new"], (f"寫法：{why}（只改用字）" if e.get("wording") else f"更正事實：{why}"), not e.get("wording")
+    if op == "differ":                            # one 說法有出入 item of a statement: its two columns, or drop a repeat
+        s = next(x for x in r["statements"] if str(x.get("id")) == str(e["sid"]))
+        ds = s.get("differs") or []
+        i = e["i"]
+        if not isinstance(i, int) or not 0 <= i < len(ds):
+            raise ValueError(f"no differs item {i} (the statement has {len(ds)})")
+        before = ds[i]
+        if e.get("drop"):                          # the same difference is already another item of this fact
+            s["differs"] = ds[:i] + ds[i + 1:]
+            return before, None, f"寫法：刪除重複的說法有出入（{why}，只改格式）", False
+        new = {"post": str(e["post"]).strip(), "fact": str(e["fact"]).strip()}
+        if not new["post"] or not new["fact"]:
+            raise ValueError("post and fact are both needed")
+        if new == before:
+            raise ValueError("no change (already applied?)")
+        old = before if isinstance(before, dict) else {"post": "", "fact": str(before)}
+        # a post id written where the post's wording belongs (「Dx1aBcDeFgH」) carries no number of the matter
+        old_post = "" if re.fullmatch(r"[A-Za-z0-9_-]{9,14}|g-[0-9a-f]{12}", str(old.get("post") or "").strip()) else str(old.get("post") or "")
+        old_text = old_post + " " + str(old.get("fact") or "")
+        if lost := sorted(set(re.findall(r"\d+(?:[.,]\d+)*", old_text)) - set(re.findall(r"\d+(?:[.,]\d+)*", new["post"] + new["fact"]))):
+            raise ValueError(f"numbers missing from the new item: {lost}")
+        ds[i] = new
+        s["differs"] = ds
+        return before, new, f"寫法：說法有出入分成貼文寫與查到的事實（{why}，只改格式）", False
     if op == "link_key":                          # the same matter as a canonical fact (§8.5): the statement shows that fact
         if e["key"] not in canon:
             raise ValueError(f"no canonical fact {e['key']!r}; write it first (stmt.canon)")
