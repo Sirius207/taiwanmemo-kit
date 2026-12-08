@@ -16,6 +16,7 @@ the run prints them, so hide lists, reviews and confirmations that use the old k
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime
 import json
 import re
@@ -25,6 +26,7 @@ import sys
 from twmemokit import paths
 from twmemokit.locks import save_lock
 from twmemokit.tools.edit_cap import CapReached, check
+from twmemokit.report_io import LintRefused, gate, remind
 
 FC = paths.FACTCHECKS
 LOG = paths.REWRITES / "merges.jsonl"
@@ -133,11 +135,17 @@ def run(keep_id: str, drop_id: str, why: str, same_claims: dict[int, int] | None
         except CapReached as err:
             sys.exit(f"REFUSED {err}")
         before = {"keep": _brief(keep), "drop": _brief(drop)}
+        before_keep, drop_orig = copy.deepcopy(keep), copy.deepcopy(drop)
         try:
             out = merge(keep, drop, why, now, same_claims, same_statements)
         except ValueError as err:
             sys.exit(f"REFUSED: {err}")
+        try:
+            gate(keep_id, before_keep, keep, others=[drop_orig])     # report_io: no new blocking lint problem
+        except LintRefused as err:
+            sys.exit(f"REFUSED {err}")
         kf.write_text(json.dumps(keep, ensure_ascii=False, indent=2), encoding="utf-8")
+        remind(keep_id, before_keep, keep, others=[drop_orig])
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(df), str(target))
         LOG.parent.mkdir(parents=True, exist_ok=True)

@@ -12,6 +12,7 @@ report_edit run, which counts once against the edit cap.
 """
 from __future__ import annotations
 
+import copy
 import datetime
 import json
 from twmemokit.factcheck import VERDICT_COLORS
@@ -22,6 +23,7 @@ import sys
 from twmemokit import paths
 from twmemokit.locks import save_lock  # noqa: E402
 from twmemokit.tools.edit_cap import CapReached, check  # noqa: E402
+from twmemokit.report_io import check_why, gate, remind  # noqa: E402
 ROOT = paths.ROOT
 
 FC = paths.FACTCHECKS
@@ -88,8 +90,11 @@ def apply(path: str) -> None:
             except CapReached as err:
                 print("REFUSED", err)
                 continue
+            orig = copy.deepcopy(r)
             try:
+                check_why(e.get("why"))
                 before, after, note = change(r, e, now)
+                gate(e["rid"], orig, r)                  # report_io: no new blocking lint problem
             except ValueError as err:
                 print("REFUSED", e["rid"], e["i"], err)
                 continue
@@ -100,6 +105,7 @@ def apply(path: str) -> None:
             json.dump(r, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
             log.write(log_line(now, e["rid"], e["i"], e["why"], before, after))
             print("rejudged", e["rid"], e["i"], before["verdict"], "→", e["verdict"])
+            remind(e["rid"], orig, r)
 
 
 if __name__ == "__main__":

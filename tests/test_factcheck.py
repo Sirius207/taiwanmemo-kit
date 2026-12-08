@@ -30,7 +30,7 @@ def text_msg(obj, stop="end_turn", searches=()):
 
 
 REPLY = {"summary": "查無人事處宣布", "verdict_tag": "無法確認",
-         "tags": ["一般民眾", "自創標籤", "一般民眾"], "claims": [{"text": "x", "verdict": "無法確認"}],
+         "tags": ["一般民眾", "自創標籤", "一般民眾"], "claims": [{"text": "x", "verdict": "無法確認", "search_summary": "桃園市政府人事處網站"}],
          "key_dates": [{"date": "2026-10-16", "event": "貼文發布"}],
          "policies": [{"id": "p-1", "name": "政策", "aliases": ["a"],
                        "history": [{"stage": "一讀", "date": "2026-03-21"}]}]}
@@ -376,3 +376,9 @@ def test_cli_save_rejects_bad_main_tag(tmp_path, monkeypatch):
 def test_api_bad_main_tag_is_warned(tmp_path, caplog):
     r = fc.run_check([POST], client=FakeClient(text_msg({**REPLY, "verdict_tag": "大概對"})), root=tmp_path)
     assert r["verdict_tag"] == "無法確認" and "'大概對'" in caplog.text
+
+
+def test_cli_save_refuses_a_report_with_a_lint_problem(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit, match="陸配"):          # the profile's banned word, as lint_text would flag it
+        _cli_save(tmp_path, monkeypatch, summary="事件屬實：示範市陸配補助增加。")
+    assert fc.load_report(fc.report_id(["P1", "P2"]), tmp_path) is None          # nothing saved

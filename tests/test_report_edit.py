@@ -14,9 +14,9 @@ def test_statement_fact_text_can_attach_a_source():
 def test_a_second_run_of_the_same_edit_is_refused():
     import pytest
     r = {"claims": [{"text": "x", "explanation": "a", "evidence": [{"url": "u", "date": ""}]}], "post_verdicts": {}}
-    fix = {"op": "fix_evidence", "i": 0, "url": "u", "set": {"date": "2025-01-01"}, "why": "w"}
-    pv = {"op": "post_verdict", "pid": "P", "verdict": "正確", "note": "n", "why": "w"}
-    ex = {"op": "explanation", "i": 0, "new": "b", "why": "w"}
+    fix = {"op": "fix_evidence", "i": 0, "url": "u", "set": {"date": "2025-01-01"}, "why": "測試原因"}
+    pv = {"op": "post_verdict", "pid": "P", "verdict": "正確", "note": "n", "why": "測試原因"}
+    ex = {"op": "explanation", "i": 0, "new": "b", "why": "測試原因"}
     for e in (fix, pv, ex):
         one(r, {}, e, "2026-10-27T00:00:00")
         with pytest.raises(ValueError):
@@ -26,19 +26,19 @@ def test_a_second_run_of_the_same_edit_is_refused():
 def test_a_second_run_of_the_same_fact_text_is_refused():
     r = {"claims": [], "statements": [{"id": "s1", "text": "舊"}]}
     canon = {"k": {"text": "舊"}}
-    for e in ({"op": "fact_text", "sid": "s1", "new": "新", "why": "w"},
-              {"op": "fact_text", "key": "k", "new": "新", "why": "w"}):
+    for e in ({"op": "fact_text", "sid": "s1", "new": "新", "why": "測試原因"},
+              {"op": "fact_text", "key": "k", "new": "新", "why": "測試原因"}):
         one(r, canon, e, "2026-10-27T00:00:00")
         with pytest.raises(ValueError):           # unchanged text: no second 更正事實 line
             one(r, canon, e, "2026-10-27T00:00:00")
     assert len(canon["k"]["revisions"]) == 1
-    one(r, canon, {"op": "fact_text", "sid": "s1", "new": "新", "add_evidence": ["https://c"], "why": "w"}, "t")  # same text, new source
+    one(r, canon, {"op": "fact_text", "sid": "s1", "new": "新", "add_evidence": ["https://c"], "why": "測試原因"}, "t")  # same text, new source
     assert r["statements"][0]["evidence"] == ["https://c"]
 
 
 def test_search_summary_is_recorded_as_a_record_not_a_correction():
     r = {"claims": [{"text": "x", "search_summary": "未另行搜尋"}]}
-    _, after, note, correction = one(r, {}, {"op": "search_summary", "i": 0, "new": "2026-10-27 WebSearch：x（沒有找到）", "why": "w"}, "t")
+    _, after, note, correction = one(r, {}, {"op": "search_summary", "i": 0, "new": "2026-10-27 WebSearch：x（沒有找到）", "why": "測試原因"}, "t")
     assert r["claims"][0]["search_summary"].startswith("2026-10-27") and not correction and "查詢紀錄" in note
 
 
@@ -75,9 +75,9 @@ def test_event_title_that_still_breaks_the_title_rule_is_refused():
     import pytest
     r = {"claims": [], "event_title": "舊標題"}
     with pytest.raises(ValueError):
-        one(r, {}, {"op": "event_title", "new": "某議員收賄", "why": "w"}, "t")
+        one(r, {}, {"op": "event_title", "new": "某議員收賄", "why": "測試原因"}, "t")
     with pytest.raises(ValueError):                    # same title again: nothing to change
-        one(r, {}, {"op": "event_title", "new": "舊標題", "why": "w"}, "t")
+        one(r, {}, {"op": "event_title", "new": "舊標題", "why": "測試原因"}, "t")
     assert r["event_title"] == "舊標題"
 
 
@@ -87,9 +87,9 @@ def test_link_key_points_a_statement_at_the_canonical_fact():
     before, after, note, correction = one(r, canon, {"op": "link_key", "sid": "s1", "key": "k", "why": "同一件事"}, "t")
     assert r["statements"][0]["key"] == "k" and note.startswith("寫法：事實陳述併入") and correction is False
     with pytest.raises(ValueError):
-        one(r, canon, {"op": "link_key", "sid": "s1", "key": "k", "why": "x"}, "t")
+        one(r, canon, {"op": "link_key", "sid": "s1", "key": "k", "why": "測試原因"}, "t")
     with pytest.raises(ValueError):
-        one(r, canon, {"op": "link_key", "sid": "s1", "key": "missing", "why": "x"}, "t")
+        one(r, canon, {"op": "link_key", "sid": "s1", "key": "missing", "why": "測試原因"}, "t")
 
 
 def test_drop_unchecked_removes_the_list_and_renumbers_statement_claims():
@@ -107,14 +107,14 @@ def test_drop_unchecked_refuses_a_real_claim_or_another_verdict():
     for c in ({"text": "甲", "verdict": "無法確認"}, {"text": "未查證項目：甲", "verdict": "證據不足"}):
         r = {"claims": [c], "statements": []}
         with pytest.raises(ValueError):
-            one(r, {}, {"op": "drop_unchecked", "i": 0, "why": "w"}, "t")
+            one(r, {}, {"op": "drop_unchecked", "i": 0, "why": "測試原因"}, "t")
         assert r["claims"] == [c]
 
 
 def test_drop_unchecked_refuses_when_a_statement_rests_on_that_claim_alone():
     r = {"claims": [{"text": "未查證項目：甲", "verdict": "無法確認"}], "statements": [{"id": "s1", "claims": [0]}]}
     with pytest.raises(ValueError):
-        one(r, {}, {"op": "drop_unchecked", "i": 0, "why": "w"}, "t")
+        one(r, {}, {"op": "drop_unchecked", "i": 0, "why": "測試原因"}, "t")
     assert len(r["claims"]) == 1
 
 
@@ -122,7 +122,7 @@ def test_drop_unchecked_refuses_claim_references_it_cannot_renumber():
     r = {"claims": [{"text": "未查證項目：甲", "verdict": "無法確認"}, {"text": "乙", "verdict": "正確"}],
          "statements": [{"id": "s1", "claims": ["1"]}]}       # not an integer index: left for a person
     with pytest.raises(ValueError):
-        one(r, {}, {"op": "drop_unchecked", "i": 0, "why": "w"}, "t")
+        one(r, {}, {"op": "drop_unchecked", "i": 0, "why": "測試原因"}, "t")
     assert len(r["claims"]) == 2
 
 
@@ -134,9 +134,9 @@ def test_drop_unchecked_refuses_when_a_later_unverified_claim_is_hidden(tmp_path
     r = {"report_id": "R1", "claims": [{"text": "甲", "verdict": "正確"}, {"text": "未查證項目：乙", "verdict": "無法確認"},
                                        {"text": "丙", "verdict": "無法確認"}], "statements": []}
     with pytest.raises(ValueError):
-        one(r, {}, {"op": "drop_unchecked", "i": 1, "why": "w"}, "t")
+        one(r, {}, {"op": "drop_unchecked", "i": 1, "why": "測試原因"}, "t")
     hide.write_text("u:R1#0  # 個資\n", encoding="utf-8")   # an earlier claim keeps its number
-    one(r, {}, {"op": "drop_unchecked", "i": 1, "why": "w"}, "t")
+    one(r, {}, {"op": "drop_unchecked", "i": 1, "why": "測試原因"}, "t")
     assert len(r["claims"]) == 2
 
 
@@ -144,20 +144,20 @@ def test_event_title_writes_the_timeline_correction(tmp_path, monkeypatch):
     from twmemokit.tools import report_edit
     monkeypatch.setattr(report_edit, "TIMELINE", tmp_path)
     r = {"claims": [], "event_title": "某市長回嗆議員", "event_id": "青松-0007"}
-    one(r, {}, {"op": "event_title", "new": "某市長回應議員質詢", "why": "w"}, "2026-01-02T00:00:00")
+    one(r, {}, {"op": "event_title", "new": "某市長回應議員質詢", "why": "測試原因"}, "2026-01-02T00:00:00")
     text = (tmp_path / "手動修正.md").read_text(encoding="utf-8")
     assert text.count("- title 青松-0007: 某市長回應議員質詢\n") == 1
     from twmemokit.timeline_corrections import load_corrections
     assert ("title", ["青松-0007", "某市長回應議員質詢"]) in load_corrections(tmp_path)
     r["event_title"] = "又一個標題"                        # the report changed back by hand: the same line is not written twice
-    one(r, {}, {"op": "event_title", "new": "某市長回應議員質詢", "why": "w"}, "2026-01-02T00:00:01")
+    one(r, {}, {"op": "event_title", "new": "某市長回應議員質詢", "why": "測試原因"}, "2026-01-02T00:00:01")
     assert (tmp_path / "手動修正.md").read_text(encoding="utf-8").count("- title 青松-0007:") == 1
 
 
 def test_event_title_without_an_event_id_writes_no_correction(tmp_path, monkeypatch):
     from twmemokit.tools import report_edit
     monkeypatch.setattr(report_edit, "TIMELINE", tmp_path)
-    one({"claims": [], "event_title": "舊標題"}, {}, {"op": "event_title", "new": "新標題", "why": "w"}, "t")
+    one({"claims": [], "event_title": "舊標題"}, {}, {"op": "event_title", "new": "新標題", "why": "測試原因"}, "t")
     assert not (tmp_path / "手動修正.md").exists()
 
 
@@ -167,7 +167,7 @@ def test_confidence_is_a_record_and_only_takes_the_schema_values():
     assert (before, after, r["claims"][0]["confidence"]) == ("中", "低", "低") and not correction and note.startswith("寫法：")
     for bad in ("低", "很低", 0.3):                         # no change, or not 高／中／低
         with pytest.raises(ValueError):
-            one(r, {}, {"op": "confidence", "i": 0, "new": bad, "why": "w"}, "t")
+            one(r, {}, {"op": "confidence", "i": 0, "new": bad, "why": "測試原因"}, "t")
 
 
 def test_trail_edits_a_search_trail_field_shown_on_the_page():
@@ -175,12 +175,12 @@ def test_trail_edits_a_search_trail_field_shown_on_the_page():
     before, after, note, correction = one(r, {}, {"op": "trail", "i": 0, "field": "missing", "new": "沒有找到市府公告",
                                               "why": "寫明查了哪裡"}, "t")
     assert (before, after) == ("沒有官方紀錄", "沒有找到市府公告") and not correction and note.startswith("寫法：")
-    one(r, {}, {"op": "trail", "i": 0, "field": "closest_finding", "new": "議會質詢紀錄", "why": "w"}, "t")
+    one(r, {}, {"op": "trail", "i": 0, "field": "closest_finding", "new": "議會質詢紀錄", "why": "測試原因"}, "t")
     assert r["claims"][0]["closest_finding"] == "議會質詢紀錄"
     with pytest.raises(ValueError):                    # no change
-        one(r, {}, {"op": "trail", "i": 0, "field": "missing", "new": "沒有找到市府公告", "why": "w"}, "t")
+        one(r, {}, {"op": "trail", "i": 0, "field": "missing", "new": "沒有找到市府公告", "why": "測試原因"}, "t")
     with pytest.raises(ValueError):                    # not a trail field (text and explanation have their own ops)
-        one(r, {}, {"op": "trail", "i": 0, "field": "text", "new": "y", "why": "w"}, "t")
+        one(r, {}, {"op": "trail", "i": 0, "field": "text", "new": "y", "why": "測試原因"}, "t")
 
 
 def test_verdict_op_rejudges_one_claim_like_rejudge():
@@ -200,7 +200,7 @@ def test_verdict_op_refuses_what_rejudge_refuses():
     r = {"summary": "正確：甲。", "claims": [{"text": "x", "verdict": "正確", "explanation": "共 120 人"}]}
     for e in ({"verdict": "很對"}, {"verdict": "錯誤", "explanation": "人數不明"}, {"verdict": "錯誤", "summary": ["沒有這句", "y"]}):
         with pytest.raises(ValueError):
-            one(r, {}, {"op": "verdict", "i": 0, "why": "w", **e}, "t")
+            one(r, {}, {"op": "verdict", "i": 0, "why": "測試原因", **e}, "t")
     assert r["claims"][0] == {"text": "x", "verdict": "正確", "explanation": "共 120 人"} and "revisions" not in r
 
 
@@ -233,15 +233,15 @@ def test_a_record_only_run_is_allowed_at_the_cap_and_not_counted(tmp_path, monke
     import json
     from twmemokit.tools import edit_cap
     f = _report_files(tmp_path, monkeypatch, edit_cap.CAP)
-    _run(tmp_path, [{"op": "search_summary", "rid": "R1", "i": 0, "new": "查了甲", "why": "w"},
-                    {"op": "confidence", "rid": "R1", "i": 0, "new": "低", "why": "w"},
-                    {"op": "trail", "rid": "R1", "i": 0, "field": "missing", "new": "沒有公告", "why": "w"}])
+    _run(tmp_path, [{"op": "search_summary", "rid": "R1", "i": 0, "new": "查了甲", "why": "測試原因"},
+                    {"op": "confidence", "rid": "R1", "i": 0, "new": "低", "why": "測試原因"},
+                    {"op": "trail", "rid": "R1", "i": 0, "field": "missing", "new": "沒有公告", "why": "測試原因"}])
     r = json.loads(f.read_text(encoding="utf-8"))
     assert r["claims"][0]["search_summary"] == "查了甲" and r["claims"][0]["confidence"] == "低"
     assert all(v.get("record") for v in r["revisions"][edit_cap.CAP:]) and len(r["revisions"]) == edit_cap.CAP + 3
     assert edit_cap.runs(r) == edit_cap.CAP and r["checked_by"] == "human-confirmed"
     assert len((tmp_path / "rewrites" / "report-edits.jsonl").read_text(encoding="utf-8").splitlines()) == 3   # still logged
-    _run(tmp_path, [{"op": "explanation", "rid": "R1", "i": 0, "new": "b", "why": "w"}])       # anything else: refused
+    _run(tmp_path, [{"op": "explanation", "rid": "R1", "i": 0, "new": "b", "why": "測試原因"}])       # anything else: refused
     assert json.loads(f.read_text(encoding="utf-8"))["claims"][0]["explanation"] == "a"
 
 
@@ -249,14 +249,15 @@ def test_a_fix_round_with_text_and_verdict_is_one_run(tmp_path, monkeypatch):
     import json
     from twmemokit.tools import edit_cap
     f = _report_files(tmp_path, monkeypatch, 1)
-    _run(tmp_path, [{"op": "search_summary", "rid": "R1", "i": 0, "new": "查了甲", "why": "w"},
-                    {"op": "summary", "rid": "R1", "old": "甲", "new": "乙", "why": "w"},
-                    {"op": "verdict", "rid": "R1", "i": 0, "verdict": "錯誤", "explanation": "b", "why": "新資料"}])
+    _run(tmp_path, [{"op": "search_summary", "rid": "R1", "i": 0, "new": "查了甲", "why": "測試原因"},
+                    {"op": "summary", "rid": "R1", "old": "甲", "new": "乙", "why": "測試原因"},
+                    {"op": "verdict", "rid": "R1", "i": 0, "verdict": "部分錯誤", "explanation": "b", "why": "新資料",
+                     "summary": ["正確：", "部分錯誤："]}])
     r = json.loads(f.read_text(encoding="utf-8"))
-    assert r["claims"][0]["verdict"] == "錯誤" and r["summary"] == "正確：乙。"
+    assert r["claims"][0]["verdict"] == "部分錯誤" and r["summary"] == "部分錯誤：乙。"
     assert edit_cap.runs(r) == 2 and r["checked_by"] == "ai-draft"
     log = [json.loads(x) for x in (tmp_path / "rewrites" / "rejudge.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert [(x["rid"], x["i"], x["before"]["verdict"], x["after"]["verdict"]) for x in log] == [("R1", 0, "正確", "錯誤")]
+    assert [(x["rid"], x["i"], x["before"]["verdict"], x["after"]["verdict"]) for x in log] == [("R1", 0, "正確", "部分錯誤")]
 
 
 def test_rejudge_still_works_on_its_own(tmp_path, monkeypatch):
@@ -265,16 +266,16 @@ def test_rejudge_still_works_on_its_own(tmp_path, monkeypatch):
     f = _report_files(tmp_path, monkeypatch, 0)
     monkeypatch.setattr(rejudge, "FC", f.parent)
     p = tmp_path / "rj.json"
-    p.write_text(json.dumps([{"rid": "R1", "i": 0, "verdict": "錯誤", "why": "w", "summary": ["正確：", "錯誤："]}],
+    p.write_text(json.dumps([{"rid": "R1", "i": 0, "verdict": "部分錯誤", "why": "測試原因", "summary": ["正確：", "部分錯誤："]}],
                             ensure_ascii=False), encoding="utf-8")
     rejudge.apply(str(p))
     r = json.loads(f.read_text(encoding="utf-8"))
-    assert r["claims"][0]["verdict"] == "錯誤" and r["verdict_tag"] == "錯誤" and r["checked_by"] == "ai-draft"
-    assert [v["change"] for v in r["revisions"]] == ["改判：總判定 正確 → 錯誤（w）", "改判：正確 → 錯誤（w）", "撤回人工確認：確認後又修改內容"]
+    assert r["claims"][0]["verdict"] == "部分錯誤" and r["verdict_tag"] == "部分錯誤" and r["checked_by"] == "ai-draft"
+    assert [v["change"] for v in r["revisions"]] == ["改判：總判定 正確 → 部分錯誤（測試原因）", "改判：正確 → 部分錯誤（測試原因）", "撤回人工確認：確認後又修改內容"]
 
 
 def test_a_verdict_op_to_the_same_verdict_is_refused():
     r = {"claims": [{"text": "甲市去年新增 3 座公園", "verdict": "大致屬實", "explanation": "據報導新增 3 座"}],
          "summary": "大致屬實：甲市新增 3 座公園"}
     with pytest.raises(ValueError):             # a second run must not log 「改判：大致屬實 → 大致屬實」
-        one(r, {}, {"op": "verdict", "i": 0, "verdict": "大致屬實", "why": "w"}, "t")
+        one(r, {}, {"op": "verdict", "i": 0, "verdict": "大致屬實", "why": "測試原因"}, "t")

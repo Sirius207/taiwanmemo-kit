@@ -23,6 +23,7 @@ from pathlib import Path
 from twmemokit import paths
 from twmemokit.locks import save_lock  # noqa: E402
 from twmemokit.facts_lint import MEDIA_SAID, media_only_unattributed  # noqa: E402
+from twmemokit.report_io import LintRefused, gate, gate_fact  # noqa: E402
 ROOT = paths.ROOT
 
 FC = paths.FACTCHECKS
@@ -87,6 +88,18 @@ def apply(path: str) -> None:
             if bad := _problems(x["text"], e["after"], pubs):
                 refused += 1
                 print("REFUSED", key, "；".join(bad))
+                continue
+            try:                                         # report_io: the new wording adds no blocking lint problem
+                if key in canon:
+                    gate_fact(key, canon[key], {**canon[key], "text": e["after"]})
+                else:
+                    rid, _, sid = key.partition("#")
+                    r = json.load(open(FC / f"{rid}.json", encoding="utf-8"))
+                    s = next(s for s in r["statements"] if str(s.get("id")) == sid)
+                    gate(rid, {"statements": [s]}, {"statements": [{**s, "text": e["after"]}]})
+            except LintRefused as err:
+                refused += 1
+                print("REFUSED", err)
                 continue
             if key in canon:
                 canon[key]["text"] = e["after"]

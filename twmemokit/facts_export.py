@@ -283,6 +283,14 @@ def main() -> None:
         internal = facts_payload(factcheck.FACTCHECK_DIR, EVENTS_DIR, post_text=post_text, mode="internal")
         check = paths.EXPORTS / "check-list.md"
         n5, n4 = check_list(internal, {f["key"] for f in public["facts"]}, check)
+        if not args.allow_lint:                    # promoted reminders beyond the baseline (twmemokit/lint_baseline.py)
+            from twmemokit.tools.lint_text import promoted_new
+            new, todo = promoted_new()
+            for where, field, w, text in new[:30]:
+                print(f"  {where}  {field}  [{w}]  {text[:80]}")
+            if new:
+                raise SystemExit(f"export stopped: {len(new)} promoted reminders not in the baseline (lint_text lists them; "
+                                 f"{todo} older ones are in the baseline)")
         if not args.review and not keys.confirm(CONFIRM.format(n=len(public["facts"]), n5=n5, n4=n4, nn=n5 + n4, check=check), args.yes):
             raise SystemExit("not exported")
     try:

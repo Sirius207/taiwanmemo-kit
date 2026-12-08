@@ -41,6 +41,7 @@ RULES: list[tuple[str, re.Pattern]] = [
     ("D級當判定依據", re.compile(r"[（(]\s*(?:(?:中時|中天|中國時報|旺得富|旺報|工商時報|工商|CTWANT|周刊王|大紀元|新唐人|看中國|人民報|芋傳媒|台灣放送)(?:新聞網|評論)?\s*(?:\d{4}(?:-\d{2}){0,2})?\s*[、，,]?\s*)+[）)](?=[。；，]|$)")),
     ("重複字句", re.compile(r"([一-鿿]{4,})\1")),
     ("殘留空格", re.compile(r"[一-鿿] (?:一名|主嫌|該名)")),
+    ("陸姓", re.compile(r"陸姓")),             # §9.1: 陸籍、陸生 written as 陸姓 reads as a surname
 ]
 # Privacy rules (principles §9), shared by twmemokit/tools/privacy_lint.py (the deploy gate on the public export,
 # with reviewed exceptions in tools/facts/privacy-ok.txt) and lint_text.py --warn (the source data).
@@ -108,7 +109,9 @@ TITLE_ATTRIB = re.compile(r"網傳|被指|遭指|被控|指控|稱|批|質疑|�
 
 
 # in 本站's summaries, explanations and post notes: the clearly evaluative words, checked sentence by sentence
-OWN_LOADED = re.compile(r"逼問|正告|痛批|狂批|怒批|怒嗆|狂嗆|開嗆|嗆聲|(?<!變)酸(?!性|雨|辣|菜|奶|鹼|痛|梅|甜|楚)|轟(?!炸|動|隆)|卸責|甩鍋|護航|抹黑|作秀|打臉|賣國|洗腦|封殺|癱瘓|扭曲|謠言|造謠|惡意(?!程式|檔案|軟體|連結)|掐頭去尾|側翼|強推|強行|羞辱|阻擾|推給|說謊")
+OWN_LOADED = re.compile(r"逼問|正告|痛批|狂批|怒批|怒嗆|狂嗆|開嗆|嗆聲|(?<!變)酸(?!性|雨|辣|菜|奶|鹼|痛|梅|甜|楚)|轟(?!炸|動|隆)|卸責|甩鍋|護航|抹黑|作秀|打臉|賣國|洗腦|封殺|癱瘓|扭曲|謠言|造謠|惡意(?!程式|檔案|軟體|連結)|掐頭去尾|側翼|強推|強行|羞辱|阻擾|推給|說謊"
+                        # §10.4 point 4: words that judge someone's motive or side (2026-12 review)
+                        r"|改口|親藍|親綠|脫產|喬事|等同官方確認|問[一-鿿]答[一-鿿]")
 # principles §9.4: a crime word in our own text says the case stage in the same sentence
 CRIME = re.compile(r"謊報|圖利|詐騙|詐欺|遭詐|造假|偽造|吃案|貪污|收賄|共諜|賄選|洗錢|背信|侵占")
 CRIME_SAID = re.compile(r"評論|評價|說法|貼文|網傳|報導|稱|指|批|質疑")      # someone's claim, not 本站's finding
@@ -676,6 +679,129 @@ def empty_explanation(c: dict) -> bool:
     return c.get("verdict") not in (None, "屬於意見") and not (c.get("explanation") or "").strip()
 
 
+# ---- checks added 2026-12 (principles coverage review): reminders first; lint_text --warn shows how many ----
+
+WIDER = re.compile(r"未核對|未能核對|只有一方說法|僅有一方說法|未查閱全文|未看到全文|未能取得全文")
+
+
+def wider_than_checked(c: dict) -> str:
+    """§10.4 point 1: a firm 屬實-type verdict (大致屬實 may leave a detail unchecked) whose own explanation says the
+    check did not reach that far. 「原貼文含影片，本站未檢視」 is the usual disclosure, not this."""
+    m = WIDER.search(c.get("explanation") or "") if c.get("verdict") in TRUE_SET - {"大致屬實"} else None
+    return m.group(0) if m else ""
+
+
+def unknown_unsearched(c: dict) -> bool:
+    """§0.4, §4: 無法確認／證據不足 with no record of where was searched (search_summary, search_log, official_search)."""
+    return c.get("verdict") in ("無法確認", "證據不足") and not any(
+        c.get(k) for k in ("search_summary", "search_log", "official_search"))
+
+
+def unknown_without_missing(c: dict) -> bool:
+    """OUTPUT_SPEC: 無法確認／證據不足 says what is missing (the page shows it under 還缺什麼)."""
+    return c.get("verdict") in ("無法確認", "證據不足") and not (c.get("missing") or "").strip()
+
+
+def wrong_without_rebuttal(c: dict) -> bool:
+    """§4: 錯誤 needs a record that contradicts the post; sources only marked 支持／背景 may be the wrong role."""
+    ev = [e for e in c.get("evidence") or [] if isinstance(e, dict) and e.get("role") != "被查核對象"]
+    return c.get("verdict") == "錯誤" and bool(ev) and not any("反駁" in (e.get("role") or "") for e in ev)
+
+
+CLOSED = re.compile(r"簽結|不起訴|無罪|查無不法")
+CLEARED = re.compile(r"證實|清白|造謠|抹黑|誣告|冤枉")
+
+
+def closed_case_as_proof(c: dict) -> bool:
+    """§4: a closed case, 不起訴 or 無罪 does not prove someone innocent nor the accuser a liar."""
+    return (c.get("verdict") in TRUE_SET and bool(CLOSED.search(c.get("explanation") or ""))
+            and bool(CLEARED.search(c.get("text") or "")))
+
+
+ADMITTED = re.compile(r"(?<![不否])認罪")
+
+
+def plea_unsourced(text: str, sources: str) -> bool:
+    """§6.3: 「坦承」 is not 「認罪」 — 本站's own 認罪 needs a source or the claim to say so."""
+    return bool(ADMITTED.search(QUOTED.sub("", text or ""))) and not ADMITTED.search(sources)
+
+
+def _bigrams(t: str) -> set[str]:
+    t = re.sub(r"[^\u4e00-\u9fff]", "", t or "")
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+def title_states_unproven(r: dict, ratio: float = 0.7) -> str:
+    """§6.0: the event title written as fact from a claim judged 錯誤／證據不足／無法確認 (no 網傳／指 etc. in it)."""
+    title = r.get("event_title") or ""
+    tb = _bigrams(title)
+    if len(tb) < 4 or TITLE_ATTRIB.search(title):
+        return ""
+    for c in r.get("claims") or []:
+        if c.get("verdict") in ("錯誤", "證據不足", "無法確認") and len(tb & _bigrams(c.get("text") or "")) >= ratio * len(tb):
+            return c.get("text") or ""
+    return ""
+
+
+UNCHECKED_PART = re.compile(r"本次未查[^。]*")
+
+
+def roundup_unchecked_crime(r: dict) -> str:
+    """§6.3: a roundup judged 屬實 while its 本次未查 list holds a named crime accusation."""
+    if r.get("verdict_tag") not in TRUE_V or not ROUNDUP.search(r.get("summary") or ""):
+        return ""
+    m = UNCHECKED_PART.search(r.get("summary") or "")
+    return m.group(0) if m and CRIME.search(m.group(0)) else ""
+
+
+def undated_sources(c: dict) -> int:
+    """§6.1: every source of a 屬實-type verdict carries its publication date."""
+    if c.get("verdict") not in TRUE_SET:
+        return 0
+    return sum(1 for e in c.get("evidence") or [] if isinstance(e, dict) and e.get("url") and not (e.get("date") or "").strip())
+
+
+ONGOING = re.compile(r"仍在|仍未|尚未|審查中|審理中|偵查中|至今|迄今|目前仍")
+
+
+def ongoing_without_as_of(text: str) -> bool:
+    """§6.1: a state that can change (「尚未」「審理中」) says 「截至〇〇」 so a reader knows when it was true."""
+    t = QUOTED.sub("", text or "")
+    return bool(ONGOING.search(t)) and not re.search(r"截至|截止|為止|\d{4}[-年]\d{1,2}[-月]", t)
+
+
+REPOSTER = re.compile(r"Yahoo|雅虎|LINE ?TODAY|LINE ?Today|MSN|PChome|HiNet|Google 新聞", re.I)
+
+
+def reposted_publisher(c: dict) -> list[str]:
+    """§6.2: a portal that reposts another outlet's story: name the outlet that wrote it."""
+    return sorted({e.get("publisher") for e in c.get("evidence") or []
+                   if isinstance(e, dict) and REPOSTER.search(e.get("publisher") or "")})
+
+
+INTERNAL_DATA = re.compile(r"政策庫|同主題報告")
+
+
+def internal_data_notes(r: dict) -> list[tuple[str, str]]:
+    """§6.0: the policy library and other internal files named in public text, including the revision notes the
+    public 更正紀錄 shows."""
+    out = [(f"revisions[{i}]", v.get("change") or "") for i, v in enumerate(r.get("revisions") or [])
+           if isinstance(v, dict) and INTERNAL_DATA.search(v.get("change") or "")]
+    return out
+
+
+SCAM_METHOD = re.compile(r"[^。；]*詐騙手法[^。；]*")
+COMPANY = re.compile(r"公司|企業|集團|股份|有限|工作室|商行|銀行")
+CONVICTED = re.compile(r"判決|判刑|定讞|165|起訴|警方")
+
+
+def scam_beside_company(text: str) -> bool:
+    """§9.4: 「詐騙手法」 in the same sentence as a company, with no ruling or police finding to rest on."""
+    return any(COMPANY.search(m.group(0)) and not CONVICTED.search(m.group(0))
+               for m in SCAM_METHOD.finditer(QUOTED.sub("", text or "")))
+
+
+
 def warn_report(r: dict) -> list[tuple[str, str, str]]:
     """(field, warning, text) — privacy patterns in a report's reader-facing text, for a person to judge."""
     out = []
@@ -700,7 +826,10 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
             if not s.get("key") and (w := accused_no_response(s))]
     out += [(f"claims[{i}].verdict", "判定：一方說法", c.get("text") or "")
             for i, c in enumerate(r.get("claims") or []) if one_side_claim(c)]
-    out += [(f"claims[{i}].verdict", "判定：司法沒有 A 級來源", c.get("text") or "")
+    # searched and not found (judicial_a.searched) keeps the verdict and goes on the list for the organizer (§3.5);
+    # never searched is the one that blocks (lint_baseline.PROMOTED)
+    out += [(f"claims[{i}].verdict", "判定：司法查無 A 級來源（已查）" if (c.get("official_search") or {}).get("where")
+             else "判定：司法沒有 A 級來源", c.get("text") or "")
             for i, c in enumerate(r.get("claims") or []) if judicial_without_a(c)]
     out += [(f"claims[{i}].verdict", "判定：司法細節來源不足（要 B 級或兩家媒體）", c.get("text") or "")
             for i, c in enumerate(r.get("claims") or []) if judicial_detail_thin(c)]
@@ -733,6 +862,38 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
     # what was not checked is a line in the summary's 本次未查, not a 無法確認 claim (report_edit.py drop_unchecked)
     out += [(f"claims[{i}].text", "寫法：未查證項目寫成主張", c.get("text") or "")
             for i, c in enumerate(r.get("claims") or []) if (c.get("text") or "").lstrip().startswith("未查證項目")]
+    claims = list(enumerate(r.get("claims") or []))
+    out += [(f"claims[{i}].verdict", f"判定：判定比查證寬（說明寫「{w}」）", c.get("text") or "")
+            for i, c in claims if (w := wider_than_checked(c))]
+    out += [(f"claims[{i}].search_summary", "判定：無法確認沒有查詢紀錄", c.get("text") or "")
+            for i, c in claims if unknown_unsearched(c)]
+    out += [(f"claims[{i}].missing", "寫法：無法確認沒寫還缺什麼", c.get("text") or "")
+            for i, c in claims if unknown_without_missing(c)]
+    out += [(f"claims[{i}].evidence", "判定：錯誤沒有反駁的來源", c.get("text") or "")
+            for i, c in claims if wrong_without_rebuttal(c)]
+    out += [(f"claims[{i}].verdict", "判定：不起訴／簽結當成證實清白", c.get("text") or "")
+            for i, c in claims if closed_case_as_proof(c)]
+    if re.search(r"說法屬實", r.get("summary") or "") and any(c.get("verdict") == "確實說過" for _, c in claims):
+        out.append(("summary", "用語：確實說過只代表說過（摘要寫了說法屬實）", r.get("summary") or ""))
+    said = " ".join([c.get("text") or "" for _, c in claims] + [e.get("title") or "" for _, c in claims
+                                                               for e in c.get("evidence") or [] if isinstance(e, dict)])
+    out += [(field, "用語：寫了認罪，主張與來源都沒有", t) for field, t in texts
+            if isinstance(t, str) and not field.endswith(".text") and plea_unsourced(t, said)]
+    if t := title_states_unproven(r):
+        out.append(("event_title", "用語：標題把未證實的主張寫成事件", f"{r.get('event_title')}／{t}"))
+    if t := roundup_unchecked_crime(r):
+        out.append(("verdict_tag", "判定：彙整未查的罪名指控，總判定卻是屬實類", t))
+    out += [(f"claims[{i}].evidence", f"寫法：來源沒有日期（{n} 筆）", c.get("text") or "")
+            for i, c in claims if (n := undated_sources(c))]
+    out += [(field, "寫法：狀態沒寫截至何時", t) for field, t in texts
+            if isinstance(t, str) and (field.endswith("explanation") or field == "summary") and ongoing_without_as_of(t)]
+    out += [(f"claims[{i}].evidence", f"寫法：轉載平台沒標原始媒體（{'、'.join(w)}）", c.get("text") or "")
+            for i, c in claims if (w := reposted_publisher(c))]
+    out += [(field, "用語：寫了內部資料名稱（政策庫）", t) for field, t in texts
+            if isinstance(t, str) and not field.endswith(".text") and INTERNAL_DATA.search(QUOTED.sub("", t))]
+    out += [(field, "用語：寫了內部資料名稱（政策庫）", t) for field, t in internal_data_notes(r)]
+    out += [(field, "用語：詐騙手法寫在公司旁", t) for field, t in texts
+            if isinstance(t, str) and not field.endswith(".text") and scam_beside_company(t)]
     return out
 
 
@@ -750,7 +911,8 @@ def warn_payload(payload: dict) -> list[tuple[str, str, str]]:
         for m in f.get("mentions") or []:
             cv = {c.get("text"): c for c in (m.get("report") or {}).get("claims") or []}
             for c in cv.values():
-                if c.get("verdict") == "正確" and not {e.get("tier") for e in c.get("evidence") or []} & {"A", "B"}:
+                if c.get("verdict") == "正確" and not {tier_for(e.get("url") or "", e.get("tier"))
+                                                      for e in c.get("evidence") or []} & {"A", "B"}:
                     out.append((m.get("report_id", ""), "判定：正確沒有 A／B 級來源", c.get("text") or ""))
             for p in m.get("posts") or []:
                 pid, v = p.get("post_id"), p.get("verdict")

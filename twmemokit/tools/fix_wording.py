@@ -23,6 +23,7 @@ import sys
 from twmemokit import paths
 from twmemokit.locks import save_lock  # noqa: E402
 from twmemokit.tools.edit_cap import CapReached, check  # noqa: E402
+from twmemokit.report_io import LintRefused, write  # noqa: E402
 ROOT = paths.ROOT
 
 FC = paths.FACTCHECKS
@@ -60,9 +61,16 @@ def _fields(r: dict):
         yield f"post {pid}.note", (lambda v=v: v.get("note")), (lambda x, v=v: v.__setitem__("note", x))
 
 
-def _save(f: str, r: dict, now: str, why: str) -> None:
+def _save(f: str, r: dict, now: str, why: str, log, lines: list[str]) -> bool:
+    """Write the report and its log lines, unless the rewrite adds a blocking lint problem (report_io)."""
     r["revisions"] = (r.get("revisions") or []) + [{"date": now, "change": f"寫法：{why}（只改用字）"}]
-    json.dump(r, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    try:
+        write(f, r)
+    except LintRefused as err:
+        print("REFUSED", err)
+        return False
+    log.writelines(lines)
+    return True
 
 
 def _lost(before: str, after: str) -> list[str]:
@@ -77,7 +85,7 @@ def run_punct(apply: bool) -> None:
             r = json.load(open(f, encoding="utf-8"))
             if not isinstance(r, dict) or "claims" not in r:      # policies.json and other non-report files
                 continue
-            changed = False
+            changed, lines = False, []
             for label, get, put in _fields(r):
                 before = get()
                 if not isinstance(before, str) or (after := punct(before)) == before:
@@ -87,10 +95,10 @@ def run_punct(apply: bool) -> None:
                 if apply:
                     put(after)
                     changed = True
-                    log.write(json.dumps({"date": now, "rid": r.get("report_id"), "field": label, "why": "標點改全形",
-                                          "before": before, "after": after}, ensure_ascii=False) + "\n")
+                    lines.append(json.dumps({"date": now, "rid": r.get("report_id"), "field": label, "why": "標點改全形",
+                                             "before": before, "after": after}, ensure_ascii=False) + "\n")
             if changed:
-                _save(f, r, now, "標點改全形")
+                _save(f, r, now, "標點改全形", log, lines)
     print(f"{n} fields {'changed' if apply else 'would change (--apply to write)'}")
 
 
@@ -103,7 +111,7 @@ def run_apply(path: str) -> None:
             r = json.load(open(f, encoding="utf-8"))
             if not isinstance(r, dict) or "claims" not in r:      # policies.json and other non-report files
                 continue
-            whys = []
+            whys, lines = [], []
             if any(k[0] == r.get("report_id") for k in edits):
                 try:
                     check(r["report_id"], r, now)
@@ -123,10 +131,11 @@ def run_apply(path: str) -> None:
                 c["explanation"] = e["after"]
                 whys.append(e["why"])
                 done += 1
-                log.write(json.dumps({"date": now, "rid": e["rid"], "field": f"claims[{i}].explanation", "why": e["why"],
-                                      "before": before, "after": e["after"]}, ensure_ascii=False) + "\n")
-            if whys:
-                _save(f, r, now, "、".join(dict.fromkeys(whys)))
+                lines.append(json.dumps({"date": now, "rid": e["rid"], "field": f"claims[{i}].explanation", "why": e["why"],
+                                         "before": before, "after": e["after"]}, ensure_ascii=False) + "\n")
+            if whys and not _save(f, r, now, "、".join(dict.fromkeys(whys)), log, lines):
+                done -= len(whys)
+                refused += len(whys)
     print(f"{done} rewritten, {refused} refused")
 
 
@@ -155,7 +164,7 @@ def run_lines(path: str) -> None:
                 refused += 1
                 print("REFUSED", err)
                 continue
-            text, whys = _posts_text(r), []
+            text, whys, lines = _posts_text(r), [], []
             for e in edits[r["report_id"]]:
                 if m := re.fullmatch(r"claims\[(\d+)\]\.text", e["field"]):
                     obj, key = r["claims"][int(m[1])], "text"
@@ -174,10 +183,11 @@ def run_lines(path: str) -> None:
                 obj[key] = after
                 whys.append(e["why"])
                 done += 1
-                log.write(json.dumps({"date": now, "rid": r["report_id"], "field": e["field"], "why": e["why"],
-                                      "before": before, "after": after}, ensure_ascii=False) + "\n")
-            if whys:
-                _save(f, r, now, "、".join(dict.fromkeys(whys)))
+                lines.append(json.dumps({"date": now, "rid": r["report_id"], "field": e["field"], "why": e["why"],
+                                         "before": before, "after": after}, ensure_ascii=False) + "\n")
+            if whys and not _save(f, r, now, "、".join(dict.fromkeys(whys)), log, lines):
+                done -= len(whys)
+                refused += len(whys)
     print(f"{done} rewritten, {refused} refused")
 
 
