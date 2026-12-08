@@ -499,10 +499,11 @@ def clean(data: dict) -> dict:
 
 def finalize(data: dict, posts: list[dict], title: str, model: str, root: Path, *,
              searches: list, fetches: list, n_images: int, usage: dict, effort: str | None,
-             via: str = "api") -> dict:
+             via: str = "api", before_save=None) -> dict:
     """Turn a checker's JSON (OUTPUT_SPEC) into a saved report: clean tags/verdicts, keep the
     revision history and running cost, update the policy library, log the run's cost. Shared by
-    the API check (run_check) and checks done in a Claude Code session (factcheck_cli save)."""
+    the API check (run_check) and checks done in a Claude Code session (factcheck_cli save). `before_save(report)` runs
+    on the finished report before anything is written and may raise to stop the save."""
     pids = [p["post_id"] for p in posts]
     rid = report_id(pids)
     report = {**clean(data), "report_id": rid, "post_ids": pids,
@@ -519,6 +520,8 @@ def finalize(data: dict, posts: list[dict], title: str, model: str, root: Path, 
         report["revisions"] = old.get("revisions", []) + [
             {"date": report["checked_at"], "change": "重新查核",
              "from": old.get("verdict_tag"), "to": report["verdict_tag"]}]
+    if before_save:
+        before_save(report)
     save_report(report, root)
     upsert_policies(data.get("policies") or [], root)
     log_cost(root, rid, pids, title, model, usage, status="ok", verdict=report["verdict_tag"], via=via)

@@ -23,6 +23,7 @@ from twmemokit.locks import save_lock  # noqa: E402
 from twmemokit.evidence_tiers import tier_for  # noqa: E402
 from twmemokit.facts_lint import judicial_without_a  # noqa: E402
 from twmemokit.tools.edit_cap import check, record  # noqa: E402
+from twmemokit.report_io import write  # noqa: E402
 ROOT = paths.ROOT
 
 FC = paths.FACTCHECKS
@@ -67,7 +68,7 @@ def _edit(rid: str, fn, withdraw: bool = True, record_only: bool = False) -> Non
                 if withdraw and r.get("checked_by") == "human-confirmed":   # §8.9: a changed verdict withdraws the confirmation
                     r["checked_by"] = "ai-draft"
                     r["revisions"].append({"date": now, "change": "撤回人工確認：確認後又修改內容"})
-                json.dump(r, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                write(f, r)                         # report_io: refused (LintRefused) if it adds a blocking lint problem
                 return
     raise KeyError(rid)
 

@@ -488,3 +488,93 @@ def test_accusation_needs_the_accused_sides_response():
     r = {"claims": [], "statements": [{"id": "s1", **f}]}
     assert ("s1.text", "寫法：指控沒寫被指控方的回應（被控）", f["text"]) in warn_report(r)
     assert not [w for _, w, _ in warn_report({"claims": [], "statements": [{"id": "s1", "key": "k", **f}]}) if "被指控方" in w]
+
+
+# ---- 2026-12 coverage review: new reminders ----
+
+def _warns(r):
+    from twmemokit.facts_lint import warn_report
+    return [w for _, w, _ in warn_report(r)]
+
+
+def _claim(**kw):
+    c = {"text": "示範市長說要蓋三座橋", "verdict": "正確", "explanation": "據示範日報報導，示範市長說要蓋三座橋。",
+         "evidence": [{"url": "https://news.example/1", "title": "示範市橋梁", "publisher": "示範日報", "tier": "B",
+                       "date": "2026-01-02", "role": "支持"}]}
+    c.update(kw)
+    return c
+
+
+def test_a_firm_verdict_on_an_unchecked_detail_is_flagged():
+    assert any(w.startswith("判定：判定比查證寬") for w in _warns({"claims": [_claim(explanation="據示範日報報導屬實；橋的數量未核對。")]}))
+    assert not any(w.startswith("判定：判定比查證寬") for w in _warns({"claims": [_claim(verdict="大致屬實", explanation="據示範日報報導屬實；橋的數量未核對。")]}))
+    assert not any(w.startswith("判定：判定比查證寬") for w in _warns({"claims": [_claim(explanation="據示範日報報導。原貼文含影片，本站未檢視。")]}))
+
+
+def test_unknown_needs_a_search_record_and_what_is_missing():
+    c = _claim(verdict="無法確認", explanation="沒有找到示範市的紀錄。")
+    ws = _warns({"claims": [c]})
+    assert "判定：無法確認沒有查詢紀錄" in ws and "寫法：無法確認沒寫還缺什麼" in ws
+    ws = _warns({"claims": [{**c, "search_summary": "示範日報、示範市政府網站", "missing": "市府公文"}]})
+    assert "判定：無法確認沒有查詢紀錄" not in ws and "寫法：無法確認沒寫還缺什麼" not in ws
+
+
+def test_wrong_needs_a_rebutting_source():
+    assert "判定：錯誤沒有反駁的來源" in _warns({"claims": [_claim(verdict="錯誤")]})
+    ev = [{**_claim()["evidence"][0], "role": "反駁"}]
+    assert "判定：錯誤沒有反駁的來源" not in _warns({"claims": [_claim(verdict="錯誤", evidence=ev)]})
+
+
+def test_a_closed_case_is_not_proof_of_innocence():
+    c = _claim(text="示範議員遭抹黑，已證實清白", verdict="事件屬實", explanation="據示範日報報導，地檢署已簽結。")
+    assert "判定：不起訴／簽結當成證實清白" in _warns({"claims": [c]})
+
+
+def test_said_only_means_said():
+    r = {"summary": "確實說過：示範市長說法屬實。", "claims": [_claim(verdict="確實說過")]}
+    assert any(w.startswith("用語：確實說過只代表說過") for w in _warns(r))
+
+
+def test_a_plea_needs_a_source_that_says_so():
+    r = {"summary": "事件屬實：示範議員認罪。", "claims": [_claim(text="示範議員坦承收錢")]}
+    assert "用語：寫了認罪，主張與來源都沒有" in _warns(r)
+    r["claims"][0]["evidence"][0]["title"] = "示範議員認罪"
+    assert "用語：寫了認罪，主張與來源都沒有" not in _warns(r)
+
+
+def test_a_title_written_from_an_unproven_claim():
+    r = {"event_title": "示範市長秘密收購土地", "claims": [_claim(text="示範市長秘密收購土地", verdict="無法確認",
+                                                         search_summary="示範日報", missing="地政紀錄")]}
+    assert any(w.startswith("用語：標題把未證實") for w in _warns(r))
+    r["event_title"] = "網傳示範市長秘密收購土地"
+    assert not any(w.startswith("用語：標題把未證實") for w in _warns(r))
+
+
+def test_a_roundup_with_an_unchecked_crime_is_flagged():
+    r = {"summary": "大致屬實（彙整，抽查 3／5）：示範清單大致屬實。本次未查：示範議員貪污", "verdict_tag": "大致屬實",
+         "claims": [_claim(verdict="大致屬實")]}
+    assert any(w.startswith("判定：彙整未查的罪名指控") for w in _warns(r))
+
+
+def test_sources_dates_portals_and_as_of():
+    c = _claim()
+    c["evidence"] = [{**c["evidence"][0], "date": "", "publisher": "Yahoo奇摩新聞"}]
+    c["explanation"] = "據示範日報報導，示範橋尚未完工。"
+    ws = _warns({"claims": [c]})
+    assert any(w.startswith("寫法：來源沒有日期") for w in ws) and any(w.startswith("寫法：轉載平台沒標原始媒體") for w in ws)
+    assert "寫法：狀態沒寫截至何時" in ws
+    c["explanation"] = "據示範日報報導，截至 2026-01-02 示範橋尚未完工。"
+    assert "寫法：狀態沒寫截至何時" not in _warns({"claims": [c]})
+
+
+def test_scam_method_beside_a_company_and_internal_data_names():
+    r = {"summary": "錯誤：示範科技公司的詐騙手法是假冒客服。", "claims": [_claim()],
+         "revisions": [{"date": "2026-01-01", "change": "依政策庫更正修法階段"}]}
+    ws = _warns(r)
+    assert "用語：詐騙手法寫在公司旁" in ws and ws.count("用語：寫了內部資料名稱（政策庫）") == 1
+
+
+def test_lu_as_a_surname_and_new_loaded_words():
+    from twmemokit.facts_lint import lint, loaded_sentence
+    assert "陸姓" in lint("一名陸姓旅客在示範市入境")
+    assert loaded_sentence("示範市長改口，改蓋兩座橋") and not loaded_sentence("示範日報報導示範市長改口")

@@ -20,6 +20,7 @@ from pathlib import Path
 
 from twmemokit import paths
 from twmemokit.locks import save_lock  # noqa: E402
+from twmemokit.report_io import LintRefused, write  # noqa: E402
 ROOT = paths.ROOT
 
 FC = paths.FACTCHECKS
@@ -56,7 +57,7 @@ def apply(path: str, score: dict | None = None) -> None:
             mine = by_rid.get(r.get("report_id"))
             if not mine:
                 continue
-            changed = False
+            changed, lines = False, []
             for e in mine:
                 c = r["claims"][e["i"]]
                 before = c.get("explanation") or ""
@@ -71,12 +72,19 @@ def apply(path: str, score: dict | None = None) -> None:
                 c["explanation"] = e["after"]
                 changed = True
                 done += 1
-                log.write(json.dumps({"date": now, "rid": e["rid"], "i": e["i"], "claim": c.get("text", ""),
-                                      "verdict": c.get("verdict", ""), "score": e.get("score"), "before": before,
-                                      "after": e["after"], "sources": pubs}, ensure_ascii=False) + "\n")
+                lines.append(json.dumps({"date": now, "rid": e["rid"], "i": e["i"], "claim": c.get("text", ""),
+                                         "verdict": c.get("verdict", ""), "score": e.get("score"), "before": before,
+                                         "after": e["after"], "sources": pubs}, ensure_ascii=False) + "\n")
             if changed:
                 r["revisions"] = (r.get("revisions") or []) + [{"date": now, "change": "寫法：說明寫明出處（§6.2，只改用字）"}]
-                json.dump(r, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                try:
+                    write(f, r)                          # report_io: no new blocking lint problem
+                except LintRefused as err:
+                    print("REFUSED", err)
+                    done -= len(lines)
+                    refused += len(lines)
+                    continue
+                log.writelines(lines)
     print(f"{done} rewritten, {refused} refused")
 
 

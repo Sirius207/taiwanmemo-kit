@@ -40,6 +40,7 @@ the entry has "wording": true (「寫法：…（只改用字）」), as with re
 """
 from __future__ import annotations
 
+import copy
 import datetime
 import json
 import re
@@ -51,6 +52,7 @@ from twmemokit.fact_points import DATES, SIDES, is_public_actor, point_line, poi
 from twmemokit.locks import save_lock
 from twmemokit.people import load_people
 from twmemokit.tools.edit_cap import CapReached, check
+from twmemokit.report_io import gate, gate_fact
 
 CANON = paths.FACTS
 PEOPLE = paths.PEOPLE
@@ -208,9 +210,14 @@ def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE
     Path(log_path).parent.mkdir(parents=True, exist_ok=True)
     with save_lock(*([lock_path] if lock_path else [])), Path(log_path).open("a", encoding="utf-8") as log:
         canon = json.loads(Path(canon_path).read_text(encoding="utf-8")) if Path(canon_path).exists() else {}
+        canon_orig = copy.deepcopy(canon)
         reports: dict[str, dict] = {}                     # statements (key "<report id>#<statement id>") by report
+        origs: dict[str, dict] = {}                       # those reports as on disk
         canon_done = False
         for e in edits:
+            rid0 = str(e.get("key")).partition("#")[0]
+            snap = (copy.deepcopy(canon.get(e.get("key"))) if e.get("key") in canon
+                    else copy.deepcopy(reports.get(rid0)))
             try:
                 if e.get("key") in canon or "#" not in str(e.get("key")):
                     if "set_sides" in e or "add" in e or "disputed" in e:
@@ -231,7 +238,7 @@ def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE
                             raise ValueError(f"no report {rid!r}")
                         r = json.loads(rp.read_text(encoding="utf-8"))
                         check(rid, r, now)                # the report edit cap (one run = one edit)
-                        reports[rid] = r
+                        reports[rid], origs[rid] = r, copy.deepcopy(r)
                     r = reports[rid]
                     s = _statement(r, sid)
                     old, new, note = (set_sides(s, e) if "set_sides" in e else set_disputed(s, e) if "disputed" in e
@@ -240,7 +247,18 @@ def apply(path: str | Path, canon_path: Path = CANON, people_path: Path = PEOPLE
                     if note.startswith(("更正事實", "補充")) and r.get("checked_by") == "human-confirmed":     # §8.9
                         r["checked_by"] = "ai-draft"
                         r["revisions"].append({"date": now, "change": "撤回人工確認：確認後又修改內容"})
+                    gate(rid, origs[rid], r)              # report_io: no new blocking lint problem
+                if e.get("key") in canon:
+                    gate_fact(e["key"], canon_orig.get(e["key"]), canon[e["key"]])
             except (ValueError, KeyError, TypeError, CapReached) as err:
+                if e.get("key") in canon and snap is not None:      # undo this entry only
+                    canon[e["key"]] = snap
+                elif rid0 in reports:
+                    if snap is None:
+                        del reports[rid0], origs[rid0]
+                    else:
+                        reports[rid0].clear()
+                        reports[rid0].update(snap)
                 refused += 1
                 print("REFUSED", e.get("key"), e.get("i"), err)
                 continue

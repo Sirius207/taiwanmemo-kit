@@ -49,9 +49,14 @@ withdraw a human confirmation (§8.9); `"wording": true` on a summary or fact_te
 Edit cap: a report changed by 8 runs (report_edit, rejudge, fix_wording, …) is refused until a person approves more
 (twmemokit/tools/edit_cap.py). A run made only of record ops (edit_cap.RECORD_OPS: search_summary, trail, confidence)
 is not counted and not refused; their revisions carry "record": true. A run mixing them with other ops counts once.
+
+Checks on write (twmemokit/report_io.py): an edit that adds a blocking facts_lint problem the report did not have is
+refused (that edit only; the others in the file still apply); new reminders are printed. `why` has to say something
+(not blank, one character, or 「同上」).
 """
 from __future__ import annotations
 
+import copy
 import datetime
 import json
 import re
@@ -62,6 +67,7 @@ from twmemokit.locks import save_lock  # noqa: E402
 from twmemokit.evidence_tiers import tier_for  # noqa: E402
 from twmemokit.fact_points import point_text  # noqa: E402
 from twmemokit.tools.edit_cap import RECORD_OPS, CapReached, check, record, record_only  # noqa: E402
+from twmemokit.report_io import check_why, gate, gate_fact, remind, remind_fact  # noqa: E402
 ROOT = paths.ROOT
 
 FC = paths.FACTCHECKS
@@ -329,6 +335,7 @@ def apply(path: str) -> None:
     LOG.parent.mkdir(parents=True, exist_ok=True)
     with save_lock(), LOG.open("a", encoding="utf-8") as log:
         canon = json.load(open(CANON, encoding="utf-8")) if CANON.exists() else {}
+        canon_orig = copy.deepcopy(canon)
         canon_changed = False
         by_rid: dict[str, list[dict]] = {}
         for e in edits:
@@ -343,10 +350,21 @@ def apply(path: str) -> None:
                 print("REFUSED", err)
                 continue
             changed = False
+            orig = copy.deepcopy(r)                          # the report as on disk: only problems new since then block
             for e in es:
+                snap, key = copy.deepcopy(r), e.get("key")
+                fact = copy.deepcopy(canon.get(key)) if key in canon else None
                 try:
+                    check_why(e.get("why"))
                     before, after, note, correction = one(r, canon, e, now)
+                    gate(rid, orig, r)                       # report_io: a new blocking lint problem refuses the edit
+                    if fact is not None:
+                        gate_fact(key, canon_orig.get(key), canon[key])
                 except (ValueError, KeyError, StopIteration, IndexError) as err:
+                    r.clear()
+                    r.update(snap)
+                    if fact is not None:
+                        canon[key] = fact
                     print("REFUSED", rid, e["op"], err)
                     continue
                 changed = True
@@ -366,8 +384,12 @@ def apply(path: str) -> None:
                 print("ok", rid, e["op"], note[:60])
             if changed:
                 json.dump(r, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                remind(rid, orig, r)
         if canon_changed:
             json.dump(canon, open(CANON, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            for k, fact in canon.items():
+                if fact != canon_orig.get(k):
+                    remind_fact(k, canon_orig.get(k), fact)
 
 
 if __name__ == "__main__":

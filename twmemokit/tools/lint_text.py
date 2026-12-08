@@ -10,6 +10,11 @@ references to other reports or posts, internal ids, placeholder post notes, 陸�
                                                      # facts in public-hide.txt are skipped (--all lists them)
   uv run python -m twmemokit.tools.lint_text --style     # also list style reminders (principles §6.0): sentences
                                                      # over 90 characters, two or more semicolons, vague words
+  uv run python -m twmemokit.tools.lint_text --baseline  # write the baseline of promoted reminders (organizer only;
+                                                     # --baseline --prune only drops what has been fixed)
+
+Promoted reminders (twmemokit/lint_baseline.py: 正確沒有 A／B 級來源, 點名了沒附上的來源 …) count as issues when they
+are not in the baseline; the ones in it are listed as 待辦 in the summary line.
 
 Exit code 1 when anything is flagged. The public export (twmemokit/facts_export.py) runs the same rules on
 the built payload and stops."""
@@ -91,17 +96,60 @@ def off_list_topics(rt) -> list:
     return [x for x in rt or [] if not (isinstance(x, list) and len(x) == 2 and is_fixed(*x))]
 
 
+def payload_reminders(hide: set[str]) -> tuple[list, int]:
+    """(where, "", rule, text) of the page-level reminders (warn_payload, on the internal page), and how many were on
+    hidden facts."""
+    from twmemokit.facts_export import EVENTS_DIR, load_config
+    from twmemokit.posts import open_store
+    from twmemokit.facts_data import facts_payload
+    from twmemokit.facts_lint import warn_payload
+    store = open_store(load_config())
+
+    def post_text(pid):
+        r = store.get(pid)
+        return " ".join(t for t in (r.caption, r.ocr_text) if t) if r else ""
+    payload = facts_payload(FC, EVENTS_DIR, post_text=post_text, mode="internal")
+    rows, skipped = [], 0
+    for where, w, text in warn_payload(payload):
+        if is_hidden(where, hide):
+            skipped += 1
+        else:
+            rows.append((where, "", w, text))
+    return rows, skipped
+
+
+def promoted_new() -> tuple[list, int]:
+    """Promoted reminders across all reports, facts and the page that are not in the baseline (the public export
+    stops on them), and how many are in it."""
+    from twmemokit import lint_baseline
+    hide = hidden_keys()
+    rows = []
+    for p in sorted(x for x in FC.glob("*.json") if x.stem != "policies"):
+        r = json.loads(p.read_text())
+        if isinstance(r, dict) and not report_hidden(r, p.stem, hide):
+            rows += [(p.stem, *w) for w in warn_report(r)]
+    rows += payload_reminders(hide)[0]
+    rows = [x for x in rows if lint_baseline.promoted(x[2])]
+    new = lint_baseline.over(rows, lint_baseline.load())
+    return new, len(rows) - len(new)
+
+
 def main(ids):
+    from twmemokit import lint_baseline
     show_warn, show_style, show_all = "--warn" in ids, "--style" in ids, "--all" in ids
-    ids = [i for i in ids if i not in ("--warn", "--style", "--all")]
+    write_base, prune = "--baseline" in ids, "--prune" in ids
+    ids = [i for i in ids if i not in ("--warn", "--style", "--all", "--baseline", "--prune")]
+    if write_base and (ids or show_all):
+        print("--baseline covers everything: no report ids, no --all")
+        return 2
     hide = set() if show_all else hidden_keys()     # reminders on what the public page leaves out are skipped
     skipped = 0
     style = []
     public = public_accounts(load_people(PEOPLE_PATH)[0])
     reminders = []
-    paths = [FC / f"{i}.json" for i in ids] if ids else sorted(p for p in FC.glob("*.json") if p.stem != "policies")
+    files = [FC / f"{i}.json" for i in ids] if ids else sorted(p for p in FC.glob("*.json") if p.stem != "policies")
     n = 0
-    for p in paths:
+    for p in files:
         r = json.loads(p.read_text())
         if not isinstance(r, dict):
             continue
@@ -143,30 +191,32 @@ def main(ids):
             n += 1
             print(f"page:{where}  [{rule}]  {text[:120]}")
     if show_warn:                               # claims taken from someone else's comment in a screenshot (§1)
-        reminders += screenshot_reminders(paths)
-    if show_warn and not ids:                   # page-level checks need the built page (post matching, all reports)
-        from twmemokit.facts_export import EVENTS_DIR, load_config
-        from twmemokit.posts import open_store
-        from twmemokit.facts_data import facts_payload
-        from twmemokit.facts_lint import warn_payload
-        store = open_store(load_config())
-
-        def post_text(pid):
-            r = store.get(pid)
-            return " ".join(t for t in (r.caption, r.ocr_text) if t) if r else ""
-        payload = facts_payload(FC, EVENTS_DIR, post_text=post_text, mode="internal")
-        for where, w, text in warn_payload(payload):
-            if is_hidden(where, hide):
-                skipped += 1
-                continue
-            reminders.append((where, "", w, text))
+        reminders += screenshot_reminders(files)
+    if not ids:                                 # page-level checks need the built page (post matching, all reports)
+        rows, k = payload_reminders(hide)
+        reminders += rows
+        skipped += k
+    # promoted reminders (lint_baseline.py): beyond the baseline they are issues
+    promoted = [x for x in reminders if lint_baseline.promoted(x[2])]
+    if write_base:
+        c = lint_baseline.counts(promoted)
+        c = lint_baseline.prune(c, lint_baseline.load()) if prune else c
+        lint_baseline.save(c)
+        print(f"baseline: {sum(c.values())} promoted reminders written to {paths.LINT_BASELINE}"
+              + (" (pruned: fixed ones dropped, none added)" if prune else ""))
+        return 0
+    new = lint_baseline.over(promoted, lint_baseline.load())
+    for where, field, w, text in new:
+        n += 1
+        print(f"{where}  {field}  [{w}（基準線外）]  {text[:120]}")
+    todo = len(promoted) - len(new)
     if show_warn:
         for where, field, w, text in reminders:
             print(f"{where}  {field}  [提醒 {w}]  {text[:120]}")
     if show_style:
         for where, field, w, text in style:
             print(f"{where}  {field}  [{w}]  {text[:120]}")
-    print((f"{n} issues" if n else "no issues") + f"; {len(reminders)} reminders" + by_kind(reminders) + ("" if show_warn else " (--warn lists them)")
+    print((f"{n} issues" if n else "no issues") + (f"; 基準線待辦 {todo}" if todo else "") + f"; {len(reminders)} reminders" + by_kind(reminders) + ("" if show_warn else " (--warn lists them)")
           + f"; {len(style)} style reminders" + ("" if show_style else " (--style lists them)")
           + (f"; {skipped} on hidden facts skipped (--all lists them)" if skipped else ""))
     return 1 if n else 0

@@ -5,7 +5,9 @@ through the same code as the API check (twmemokit/factcheck.finalize).
     uv run python -m twmemokit.factcheck_cli pending --view 台灣/中央/立法院/法案   # events not checked yet
     uv run python -m twmemokit.factcheck_cli rules                                # principles + output spec
     uv run python -m twmemokit.factcheck_cli prepare <post_id> [<post_id> ...]    # the posts to check
-    uv run python -m twmemokit.factcheck_cli save <report.json>                   # validate + save (under the save lock)
+    uv run python -m twmemokit.factcheck_cli save <report.json>                   # validate + save (under the save lock);
+                                                                                  # refused while lint_report finds a problem,
+                                                                                  # reminders (warn_report) printed after
 
 API mode (needs ANTHROPIC_API_KEY; costs money, so it shows an estimate and asks first):
 
@@ -125,6 +127,15 @@ def check(cfg, view: str, max_events: int, yes: bool, root: Path = fc.FACTCHECK_
     return done
 
 
+def _lint_or_stop(report: dict) -> None:
+    """The same rules as lint_text and the public export, on the report about to be saved: fix the file, save again."""
+    from twmemokit.facts_lint import lint_report
+    from twmemokit.report_io import promoted_report
+    if bad := lint_report(report) + promoted_report(report):
+        raise SystemExit("not saved — fix these first (principles §6.4):\n" +
+                         "\n".join(f"  [{rule}] {field}：{text[:80]}" for field, rule, text in bad))
+
+
 def save(cfg, path: Path, root: Path = fc.FACTCHECK_DIR) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     pids = data.get("post_ids")
@@ -145,7 +156,7 @@ def save(cfg, path: Path, root: Path = fc.FACTCHECK_DIR) -> dict:
     return fc.finalize(data, posts, str(data.get("event_title") or ""), MODEL, root,
                        searches=list(data.get("searches") or []), fetches=fetches,
                        n_images=int(data.get("images_checked") or 0),
-                       usage={"cost_usd": 0}, effort=None, via=VIA)
+                       usage={"cost_usd": 0}, effort=None, via=VIA, before_save=_lint_or_stop)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -174,6 +185,9 @@ def main(argv: list[str] | None = None) -> None:
         with save_lock():                # other sessions and the report tools share policies.json
             r = save(cfg, args.file)
         print(f"saved {r['report_id']}: {r['verdict_tag']} | {r['summary']}")
+        from twmemokit.report_io import remind
+        if remind(r["report_id"], None, r):
+            print("上面的提醒逐條看（原則 §6.4）；要改用 report_edit 等工具")
 
 
 if __name__ == "__main__":
