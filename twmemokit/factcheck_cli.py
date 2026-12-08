@@ -130,10 +130,14 @@ def check(cfg, view: str, max_events: int, yes: bool, root: Path = fc.FACTCHECK_
 def _lint_or_stop(report: dict) -> None:
     """The same rules as lint_text and the public export, on the report about to be saved: fix the file, save again."""
     from twmemokit.facts_lint import lint_report
-    from twmemokit.report_io import promoted_report
+    from twmemokit.report_io import LintRefused, promoted_report, refuse_duplicates
     if bad := lint_report(report) + promoted_report(report):
         raise SystemExit("not saved — fix these first (principles §6.4):\n" +
                          "\n".join(f"  [{rule}] {field}：{text[:80]}" for field, rule, text in bad))
+    try:
+        refuse_duplicates(report)
+    except LintRefused as err:
+        raise SystemExit(f"not saved — {err}") from err
 
 
 def save(cfg, path: Path, root: Path = fc.FACTCHECK_DIR) -> dict:

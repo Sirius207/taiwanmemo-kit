@@ -695,7 +695,9 @@ revisions: [{date, from, to, reason}]
 ### 8.5 同一件事只有一則
 
 - 同一件事被不同貼文提到時，用同一個 key：法案用 `policy:<政策庫 id>`，其他事實用描述性的 key。標準寫法放在 `timeline/facts.json`，各報告的事實陳述只連到 key 並保留自己的差異註記。
-- 寫新的事實陳述前，先找有沒有已存在的 key。
+- 寫新的事實陳述前，先找有沒有已存在的 key。存檔（`factcheck_cli save`、`stmt.write`）時程式會比對：沒有 key 的陳述和既有事實引用同一篇報導、用字幾乎相同，或同一人物在幾天內、用字相近時拒絕存檔；是同一件事就加 key 連過去，確定是不同的事（同類但不同案件、不同人、不同地點或日期）就在陳述寫 `new_matter` 說明原因。
+- 時間軸新增要點時，和既有要點日期相容、數字相同、用字幾乎相同的會被拒絕：把細節併進原本那點，或確定是另一個發展時加 `allow_similar`。
+- 已有重複的事實用 `twmemokit.tools.merge_candidates` 找出來，交整理者決定合併或標為不同（`merge_candidates not-same A B --why`，紀錄在 `timeline/merge-decisions.json`，之後不再列出）；部署 `prepare` 會列出還有幾組。
 - 政策庫每個階段的來源都要是連結；沒有連結的階段在頁面上標「無連結」，要補查。
 
 ### 8.6 地區與子分類

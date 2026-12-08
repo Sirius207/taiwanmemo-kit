@@ -61,6 +61,7 @@ FACTCHECKS = TIMELINE / "factchecks"
 EVENTS = TIMELINE / "events"
 FACTS = TIMELINE / "facts.json"
 REWRITES = TIMELINE / "rewrites"
+MERGE_DECISIONS = TIMELINE / "merge-decisions.json"   # pairs the organizer decided are not the same matter (fact_match.py)
 LINT_BASELINE = TIMELINE / "lint-baseline.json"     # promoted reminders already there (twmemokit/lint_baseline.py)
 PEOPLE = path("people", "people.yaml")
 POSTS = path("posts", "posts.jsonl")          # collected posts in the standard format (twmemokit/posts.py)

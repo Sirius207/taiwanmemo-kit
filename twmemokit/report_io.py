@@ -8,6 +8,8 @@ that makes it, not at the public export.
     gate_fact / remind_fact        the same for one canonical fact (lint_fact / warn_fact)
     write_canon(path, canon)       gate every changed fact against the file on disk, then write
     check_why(why)                 refuse an empty reason: blank, one character, or 「同上」「如上」
+    refuse_duplicates(r)           refuse statements with no key that repeat a fact already in the ledger (fact_match.py),
+                                   unless they say `new_matter`
 
 Only new problems count: a problem already in the report does not block an unrelated edit. A problem is old when the
 report had the same rule on the same field, or the same rule on the same text (claim numbers shift when a claim is
@@ -98,6 +100,31 @@ def write_canon(path: str | Path, canon: dict) -> None:
     path.write_text(json.dumps(canon, ensure_ascii=False, indent=2), encoding="utf-8")
     for k in changed:
         remind_fact(k, before.get(k), canon[k])
+
+
+def duplicate_statements(r: dict, units: dict | None = None) -> list[tuple[str, list[tuple[str, str]]]]:
+    """[(statement id, [(existing fact, reason)])] for this report's statements with no key that look like a fact
+    already in the ledger (twmemokit/fact_match.py; principles §8.5: one matter, one key). A statement that is a
+    different matter on purpose says why in `new_matter`; decisions in paths.MERGE_DECISIONS are respected."""
+    from twmemokit import fact_match
+    units = fact_match.load_units() if units is None else units
+    rid = r.get("report_id") or ""
+    own = {k for k, u in units.items() if any(a.startswith(rid + "#") for a in u["aliases"]) and rid}
+    others = {k: u for k, u in units.items() if k not in own}
+    out = []
+    for s in r.get("statements") or []:
+        if s.get("key") or (s.get("new_matter") or "").strip():
+            continue
+        if found := fact_match.matches_for(s, others):
+            out.append((str(s.get("id")), found))
+    return out
+
+
+def refuse_duplicates(r: dict, units: dict | None = None) -> None:
+    if dup := duplicate_statements(r, units):
+        rows = "；".join(f"{sid} 可能就是 {'、'.join(f'{k}（{w}）' for k, w in found)}" for sid, found in dup)
+        raise LintRefused(f"{r.get('report_id')} 有事實陳述可能和既有事實重複（原則 §8.5）：{rows}。"
+                          "是同一件事就加 key 連過去；確定是不同的事就在陳述寫 new_matter 說明原因")
 
 
 EMPTY_WHY = re.compile(r"^(?:同上|同前|如上|同|見上|略)[。.]?$")
