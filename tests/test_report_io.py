@@ -145,3 +145,11 @@ def test_addev_is_capped_and_withdraws_a_confirmation(tmp_path, monkeypatch, cap
     assert r["revisions"][0]["change"] == "補來源：示範晚報（補充交叉比對來源）"
     addev.add("R1#s1", "https://news.example/2", "示範市橋梁統計", "示範晚報")      # already there: no new revision
     assert len(json.loads(f.read_text(encoding="utf-8"))["revisions"]) == 2
+
+
+def test_fewer_of_the_same_problem_is_not_a_new_problem():
+    from twmemokit.report_io import new_issues
+    rules = lambda r: [("claims[0].explanation", f"寫法：點名了沒附上的來源（{r['missing']}）", r["text"])]   # noqa: E731
+    before = {"missing": "甲報、乙報", "text": "甲報、乙報報導"}
+    assert new_issues(before, {"missing": "乙報", "text": "甲報、乙報報導"}, rules) == []
+    assert new_issues(None, {"missing": "乙報", "text": "甲報、乙報報導"}, rules)

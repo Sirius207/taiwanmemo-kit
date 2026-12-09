@@ -152,6 +152,7 @@ def fact_dates(f: dict) -> list[datetime.date]:
     texts += [point_parts(p)["date"] for p in f.get("points") or [] if isinstance(p, dict)]
     out = set()
     for t in texts:
+        t = re.sub(r"(?:截至[^，。；（(]{0,8}[（(]?\s*|[至到–~－]\s*|或\s*)(?:" + _ANY_DATE.pattern + ")", "", t)   # an as-of date, a range's end, 「X 或 Y」: not a step
         for m in _ANY_DATE.finditer(t):
             y, mo, d = (m[1] or year, m[2], m[3]) if m[2] else (m[4], m[5], "1")
             try:

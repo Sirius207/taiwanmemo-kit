@@ -32,7 +32,7 @@ APPROVALS = paths.REWRITES / "edit-approvals.jsonl"
 CAP = 8
 ROUND_EXTRA = 3                         # approve --round: extra runs for each report in the round
 CAP_START = "2026-10-28T10:50"          # edits before the cap was introduced are not counted
-RECORD_OPS = frozenset({"search_summary", "trail", "confidence", "searched"})     # record-only: not counted
+RECORD_OPS = frozenset({"search_summary", "trail", "confidence", "searched", "source_date"})     # record-only: not counted
 # record-only notes written before revisions carried "record": report_edit's 「寫法：查詢紀錄／查核紀錄（…，只改紀錄）」 and
 # judicial_a.searched's 「§3.5 官方來源查詢紀錄：…」
 LEGACY_RECORD = re.compile(r"^(?:寫法：查[詢核]紀錄（.*，只改紀錄）$|§3\.5 官方來源查詢紀錄：|來源補上 Internet Archive 存檔連結)")

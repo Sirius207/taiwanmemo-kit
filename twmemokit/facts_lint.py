@@ -92,7 +92,7 @@ PLACES = "|".join(_L.get("places") or ["-"])    # counties, cities, districts (p
 # a victim of a sexual or abuse case named by relation or job title can be found by people who know them (§9.1)
 VICTIM_TIE = re.compile(r"(?:性侵|猥褻|性騷|偷拍|虐童|虐待|不當對待).{0,15}(?:女?課長|女?科長|外甥|姪子|姪女|繼女|養女|下屬|部屬|同事)"
                         r"|(?:課長|科長|外甥|姪子|姪女|繼女|養女|下屬|部屬)(?:遭|被).{0,8}(?:性侵|猥褻|性騷|偷拍|虐)")
-GENERIC_KG = re.compile(rf"(?:一家|私立|公立|該|這家|某|一所|家|間|市立|非營利|立案|區|市|縣|對|的|在|起|與|和|及|於|席|另|{PLACES})$")
+GENERIC_KG = re.compile(rf"(?:一家|私立|公立|該|這家|某|一所|家|間|市立|非營利|立案|區|市|縣|對|的|在|起|與|和|及|於|席|另|各|件|是|全|多|名|些|為|到|向|被|由|從|取得|召開|遭|後|說|稱|要求|沒有|{PLACES})$")
 VERDICTS = {"正確", "大致屬實", "缺乏脈絡", "部分錯誤", "錯誤", "證據不足", "無法確認", "屬於意見", "事實釐清",
             "確實說過", "事件屬實", "政策屬實", "數據正確"}
 MUST_EXPLAIN = {"正確", "大致屬實", "缺乏脈絡", "部分錯誤", "錯誤", "確實說過", "事件屬實", "政策屬實", "數據正確"}  # say what it rests on or what is off (無法確認／證據不足 show their search trail)
@@ -113,13 +113,13 @@ TITLE_ATTRIB = re.compile(rf"網傳|被指|遭指|被控|指控|質疑|說法|�
 
 
 # in 本站's summaries, explanations and post notes: the clearly evaluative words, checked sentence by sentence
-OWN_LOADED = re.compile(r"逼問|正告|痛批|狂批|怒批|怒嗆|狂嗆|開嗆|嗆聲|(?<!變)酸(?!性|雨|辣|菜|奶|鹼|痛|梅|甜|楚)|轟(?!炸|動|隆)|卸責|甩鍋|護航|抹黑|作秀|打臉|賣國|洗腦|封殺|癱瘓|扭曲|謠言|造謠|惡意(?!程式|檔案|軟體|連結)|掐頭去尾|側翼|強推|強行|羞辱|阻擾|推給|說謊"
+OWN_LOADED = re.compile(r"逼問|正告|痛批|狂批|怒批|怒嗆|狂嗆|開嗆|嗆聲|(?<![變列])酸(?!性|雨|辣|菜|奶|鹼|痛|梅|甜|楚)|轟(?!炸|動|隆)|卸責|甩鍋|護航|抹黑|作秀|打臉|賣國|洗腦|封殺|癱瘓|扭曲|謠言|造謠|惡意(?!程式|檔案|軟體|連結)|掐頭去尾|側翼|強推|強行|羞辱|阻擾|推給|說謊"
                         # §10.4 point 4: words that judge someone's motive or side (2026-12 review)
                         r"|改口|親藍|親綠|脫產|喬事|等同官方確認|問[一-鿿]答[一-鿿]")
 # principles §9.4: a crime word in our own text says the case stage in the same sentence
 CRIME = re.compile(r"謊報|圖利|詐騙|詐欺|遭詐|造假|偽造|吃案|貪污|收賄|共諜|賄選|洗錢|背信|侵占")
 CRIME_SAID = re.compile(r"評論|評價|說法|貼文|網傳|報導|稱|指|批|質疑")      # someone's claim, not 本站's finding
-STAGE = re.compile(r"起訴|判決|判刑|判處|判\d|判[一二三四五六七八九十]|[一二三]審|更[一二三]審|改判|宣判|定讞|不起訴|緩起訴|他字案|偵查|偵辦|移送|未確定|尚未判決|上訴|無罪|檢方指|涉嫌|罪嫌|羈押|收押|聲押|交保|搜索|約談|法第|條文|續押|裁定|判有罪|有罪|查扣")
+STAGE = re.compile(r"簽結|起訴|判決|判刑|判處|判\d|判[一二三四五六七八九十]|[一二三]審|更[一二三]審|改判|宣判|定讞|不起訴|緩起訴|他字案|偵查|偵辦|移送|未確定|尚未判決|上訴|無罪|檢方指|涉嫌|罪嫌|羈押|收押|聲押|交保|搜索|約談|法第|條文|續押|裁定|判有罪|有罪|查扣")
 OWN_ATTRIB = re.compile(r"主張|認為|表示|報告|報導|所稱|說|評論|評價")
 
 
@@ -130,7 +130,7 @@ def loaded_sentence(text: str) -> bool:
 
 
 # statute and place names that contain a loaded or crime word (貪污治罪條例, 澄清湖), and debates about a legal standard
-LEGAL_NAME = re.compile(r"[\u4e00-\u9fff]{0,10}條例|[\u4e00-\u9fff]{0,6}修正案|澄清湖|[\u4e00-\u9fff]{0,2}認定標準")
+LEGAL_NAME = re.compile(r"[\u4e00-\u9fff]{0,10}條例|詐騙園區|[\u4e00-\u9fff]{0,6}修正案|澄清湖|[\u4e00-\u9fff]{0,2}認定標準")
 
 
 def title_issue(title: str) -> bool:
@@ -397,7 +397,7 @@ def lint_payload(payload: dict) -> list[tuple[str, str, str]]:
 ATTACK = re.compile(r"說謊|撒謊|謊稱|騙票|造謠|謠言|抹黑|潑髒水|甩鍋|卸責|推給|推卸|護航|洗白|斷章取義|掐頭去尾|扭曲|捏造|惡意|刻意|癱瘓|擺爛|作秀"
                     r"|賣台|舔共|打臉|吃案|黑箱|自肥|強行|強推|硬推|封殺|阻擾|阻撓|羞辱|偽造|送財團|圖利財團|親中媒體|網軍|水軍|側翼"
                     r"|謊報|詐騙|圖利|貪污|收賄|共諜|賄選|造假|假帳號|假圖"
-                    r"|逼問|正告|痛批|狂批|怒批|怒嗆|狂嗆|開嗆|嗆聲|(?<!變)酸(?!性|雨|辣|菜|奶|鹼|痛|梅|甜|楚)|轟(?!炸|動|隆)")      # tone verbs (逼問, 酸, 正告…): rewrite as 追問, 批評, 稱
+                    r"|逼問|正告|痛批|狂批|怒批|怒嗆|狂嗆|開嗆|嗆聲|(?<![變列])酸(?!性|雨|辣|菜|奶|鹼|痛|梅|甜|楚)|轟(?!炸|動|隆)")      # tone verbs (逼問, 酸, 正告…): rewrite as 追問, 批評, 稱
 _SHUO = r"(?<![小傳學遊游據解演])說(?!明書|服|法不一)"
 SAID_BY = re.compile(rf"網傳|被指|遭指|被控|指控|嘆|質疑|說法|回應|表示|認為|主張|報告|報導|聲明|起訴書|判決|掌握|疑似|新聞卡|標題"
                      rf"|批評|轟|嗆|罵|怒|{_ZHI}|{_CHENG}|{_PI}|{_SHUO}")
@@ -522,6 +522,11 @@ def judicial_detail_thin(c: dict) -> bool:
     return len({p for t, p in ev if t == "C" and p}) < 2
 
 
+AGENCY_SHORT = {"中央選舉委員會": ("中選會",), "臺灣高等檢察署": ("高檢署",), "台灣高等檢察署": ("高檢署",),
+                "公民監督國會聯盟": ("公督盟",), "內政部移民署": ("移民署",), "國防部空軍司令部": ("空軍",), "中華民國空軍": ("空軍",),
+                "全國法規資料庫": ("法第", "條例", "憲法", "》第", "法》")}   # a publisher the explanation calls by its short name
+
+
 def unsourced_explanation(c: dict) -> bool:
     """A judged claim whose explanation names none of the sources attached to it (principles §6.2): 「報導指」「有報導」
     say nothing about who reported it."""
@@ -529,7 +534,9 @@ def unsourced_explanation(c: dict) -> bool:
         return False
     pubs = [(e.get("publisher") or "").strip() for e in c.get("evidence") or [] if e.get("url")]
     pubs = [p for p in pubs if p]
-    return bool(pubs) and not any(re.sub(r"^(?:臺灣|台灣)", "", p)[:2] in c["explanation"] for p in pubs)
+    ex = c["explanation"].replace("臺", "台")
+    return bool(pubs) and not any(re.sub(r"^(?:臺灣|台灣)", "", p.replace("臺", "台"))[:2] in ex
+                                  or any(a in ex for a in AGENCY_SHORT.get(p, ())) for p in pubs)
 
 
 MANY_OUTLETS = re.compile(r"多家(?:媒體|外媒|新聞)?(?:報導|轉載)|多方(?:報導|證實)|(?:等|及)多家媒體")
@@ -605,9 +612,37 @@ def from_others_comment(line: str, caption: str, ocr: str, poster: str) -> bool:
 OUTLETS = list(_L.get("outlets") or [])
 OUTLET_ALIAS = dict(_L.get("outlet_alias") or {})   # other ways an attached source shows the same outlet: names, domain
 OUTLET_RX = re.compile("|".join(sorted(map(re.escape, OUTLETS), key=len, reverse=True)))
-REPOST = re.compile(r"轉載|轉述|引述|引用")
-SEARCHED = re.compile(r"搜尋|查過|查詢|檢索")
-SUBJECT = re.compile(r"刪|凍|砍|告|控")
+REPOST = re.compile(r"轉載|轉述|引述|引用|刊登")
+SEARCHED = re.compile(r"搜尋|查過|查詢|檢索|查閱|另查|查了")
+SUBJECT = re.compile(r"刪|凍|砍|告|控|廢止|停播|關掉|對")
+# a name in these clauses is not cited as a source (§6.2): what was NOT found (NOT_REPORTED), the post's own image, a D-tier outlet
+# named only to say it is not used, or the outlet as the topic (its programme, its apology, its bid)
+NOT_REPORTED = re.compile(r"未查到|沒有查到|沒有找到|未找到|找不到|沒有提到|沒有這句|沒有看到|沒看到|沒有寫|未能|無法開啟|未取得|也沒有|只在")
+CLAUSE_TOPIC = re.compile(r"合辦|得標|標案|抗議|專題|下架|老三台|條款|邀約|專訪中|新聞網|改標題|無線台|報導中當事人|評價|開播")   # the outlet is what the sentence is about
+RELAYED = re.compile(r"據.{1,20}?(?:報導|整理)|整理稱|整理，")                       # 「據中央社報導，路透引述…」: the relay is the source
+IMAGE = re.compile(r"截圖|畫面|圖卡|新聞卡|附圖|貼文附")
+NOT_USED = re.compile(r"D ?級|不作為判定依據|不作為依據")
+TOPIC_AFTER = re.compile(r"^(?:致歉|道歉|得標|排第|貼文|節目|記者|稿|的標題|新聞排|《|\0|刪|凍)")
+PART_OF_WORD = {"天下": "當", "明報": "說大", "上報": "線", "中時": "台訪高國初當小那這"}   # 「當天下午」「說明報導」「四季線上報導」「訪中時說」
+
+
+def _clause(t: str, start: int, end: int) -> str:
+    a = max(t.rfind(x, 0, start) for x in "。；") + 1
+    b = min([i for i in (t.find(x, end) for x in "。；") if i >= 0] or [len(t)])
+    return t[a:b]
+
+
+def not_cited(t: str, start: int, end: int) -> bool:
+    """The outlet named at t[start:end] is not cited as this claim's source (see NOT_REPORTED, IMAGE, NOT_USED…)."""
+    name, cl = t[start:end], _clause(t, start, end)
+    if t[max(0, start - 1):start] and t[start - 1] in PART_OF_WORD.get(name, ""):
+        return True
+    before = cl[:cl.find(name)] if name in cl else ""
+    after = cl[cl.find(name) + len(name):] if name in cl else ""
+    return bool(NOT_REPORTED.search(cl) or IMAGE.search(cl) or NOT_USED.search(cl) or CLAUSE_TOPIC.search(cl)
+                or RELAYED.search(before) or (REPOST.search(after) and not REPOST.match(after.lstrip()))   # the outlet that reposted is still a source
+                or REPOST.search(t[max(0, start - 4):start]) or TOPIC_AFTER.match(t[end:].lstrip())
+                or SEARCHED.search(t[t.rfind("。", 0, start) + 1:start]))
 
 
 def unattached_outlets(c: dict) -> list[str]:
@@ -620,7 +655,7 @@ def unattached_outlets(c: dict) -> list[str]:
     out = []
     for m in OUTLET_RX.finditer(t):
         name = m.group()
-        if name == "中時" and t[max(0, m.start() - 1):m.start()] in ("高", "國", "初", "當", "小", "那", "這"):   # 「高中時」「當中時」 are not 中時
+        if not_cited(t, m.start(), m.end()):
             continue
         if (name in pubs or any(x.lower() in pubs.lower() for x in OUTLET_ALIAS.get(name, [])) or (REPOST.search(t[m.end():m.end() + 12]) and not REPOST.match(t[m.end():].lstrip()))   # 「路透報導，新頭殼轉載」: the original may be unattached, the repost may not
                 or SEARCHED.search(t[max(0, m.start() - 20):m.start()])
@@ -717,14 +752,17 @@ def wrong_without_rebuttal(c: dict) -> bool:
     return c.get("verdict") == "錯誤" and bool(ev) and not any("反駁" in (e.get("role") or "") for e in ev)
 
 
-CLOSED = re.compile(r"簽結|不起訴|無罪|查無不法")
-CLEARED = re.compile(r"證實|清白|造謠|抹黑|誣告|冤枉")
+CLOSED = re.compile(r"簽結|(?<!起訴或)不起訴|無罪|查無不法")
+CLEARED = re.compile(r"證實(?:清白|無|沒有|並無|根本)|清白|造謠|抹黑|誣告|冤枉")
 
 
 def closed_case_as_proof(c: dict) -> bool:
-    """§4: a closed case, 不起訴 or 無罪 does not prove someone innocent nor the accuser a liar."""
-    return (c.get("verdict") in TRUE_SET and bool(CLOSED.search(c.get("explanation") or ""))
-            and bool(CLEARED.search(c.get("text") or "")))
+    """§4: a closed case, 不起訴 or 無罪 does not prove someone innocent nor the accuser a liar. 大致屬實 is the most
+    §4 allows for such a claim, with the explanation giving the actual legal result, so it passes; words inside quotes
+    (the post's own 「抹黑」) don't count."""
+    return (c.get("verdict") in TRUE_SET and c.get("verdict") != "大致屬實"
+            and bool(CLOSED.search(c.get("explanation") or ""))
+            and bool(CLEARED.search(QUOTED.sub("", c.get("text") or ""))))
 
 
 ADMITTED = re.compile(r"(?<![不否])認罪")
@@ -753,6 +791,7 @@ def title_states_unproven(r: dict, ratio: float = 0.7) -> str:
 
 
 UNCHECKED_PART = re.compile(r"本次未查[^。]*")
+NOT_ACCUSATION = re.compile(r"檢舉[^、，；]{0,6}獎金|詐騙園區|防詐|反詐")   # a crime word that accuses no one
 
 
 def roundup_unchecked_crime(r: dict) -> str:
@@ -760,7 +799,7 @@ def roundup_unchecked_crime(r: dict) -> str:
     if r.get("verdict_tag") not in TRUE_V or not ROUNDUP.search(r.get("summary") or ""):
         return ""
     m = UNCHECKED_PART.search(r.get("summary") or "")
-    return m.group(0) if m and CRIME.search(m.group(0)) else ""
+    return m.group(0) if m and CRIME.search(NOT_ACCUSATION.sub("", m.group(0))) else ""
 
 
 def undated_sources(c: dict) -> int:
@@ -771,12 +810,18 @@ def undated_sources(c: dict) -> int:
 
 
 ONGOING = re.compile(r"仍在|仍未|尚未|審查中|審理中|偵查中|至今|迄今|目前仍")
+SAID_BEFORE = re.compile(r"稱|表示|說|指出?|自述|供稱|作證|回應")    # 「某部長稱協定尚未生效」 reports what was said then
+NOT_A_STATE = re.compile(r"偵查中羈押|審判中羈押|尚未死亡")              # a legal term or testimony, not a status
 
 
 def ongoing_without_as_of(text: str) -> bool:
-    """§6.1: a state that can change (「尚未」「審理中」) says 「截至〇〇」 so a reader knows when it was true."""
+    """§6.1: a state that can change (「尚未」「審理中」) says 「截至〇〇」 so a reader knows when it was true; a dated
+    clause (「2025-12 時尚未付委」, 「當時仍在審」) already says when."""
     t = QUOTED.sub("", text or "")
-    return bool(ONGOING.search(t)) and not re.search(r"截至|截止|為止|\d{4}[-年]\d{1,2}[-月]", t)
+    if re.search(r"截至|截止|為止|當時|\d{4}[-年]\d{1,2}(?:[-月]|(?!\d))", t):
+        return False
+    return any((m := ONGOING.search(cl)) and not SAID_BEFORE.search(cl[:m.start()]) and not NOT_A_STATE.search(cl)
+               for cl in re.split(r"[，。；！？]", t))
 
 
 REPOSTER = re.compile(r"Yahoo|雅虎|LINE ?TODAY|LINE ?Today|MSN|PChome|HiNet|Google 新聞", re.I)
@@ -785,7 +830,8 @@ REPOSTER = re.compile(r"Yahoo|雅虎|LINE ?TODAY|LINE ?Today|MSN|PChome|HiNet|Go
 def reposted_publisher(c: dict) -> list[str]:
     """§6.2: a portal that reposts another outlet's story: name the outlet that wrote it."""
     return sorted({e.get("publisher") for e in c.get("evidence") or []
-                   if isinstance(e, dict) and REPOSTER.search(e.get("publisher") or "")})
+                   if isinstance(e, dict) and REPOSTER.search(e.get("publisher") or "")
+                   and "編輯室" not in (e.get("publisher") or "")})         # 「Yahoo 新聞編輯室」 writes its own stories
 
 
 INTERNAL_DATA = re.compile(r"政策庫|同主題報告")
@@ -811,6 +857,25 @@ def scam_beside_company(text: str) -> bool:
 
 
 
+QUOTED_SPEAKER = re.compile(r"^(?:（截圖）\s*([^，。；：:「」（）\s]{2,6})[：:]|([^，。；：:「」（）\s]{2,6})(?:[：:]\s*「|稱|表示|說[：:]))")
+POST_ITSELF = re.compile(r"貼文|截圖|發文者|作者|附圖|網傳|報導|新聞|檢方|水利署|自")   # 自稱: the person on themself    # 「貼文稱…」 is the post's own claim, judged on substance
+
+
+def quote_judged_true(c: dict) -> bool:
+    """A claim that reports someone's words (「某某：…」「某某稱…」) judged 正確 or 大致屬實: such a claim is 確實說過
+    (§6.3), or it reads as the site vouching for what was said. A reminder, since a roundup item can start with a
+    name as its heading (「某某：涉案，一審判決」) and rightly be judged on the record."""
+    m = QUOTED_SPEAKER.match(c.get("text") or "")
+    return c.get("verdict") in ("正確", "大致屬實") and bool(m) and not POST_ITSELF.search(m.group(1) or m.group(2))
+
+
+def said_label_without_said_claim(r: dict) -> bool:
+    """The summary is labelled 確實說過 but no claim is (§6.3: the claim and the summary both say 確實說過)."""
+    claims = r.get("claims") or []
+    label = (r.get("summary") or "").split("：", 1)[0].strip()
+    return label == "確實說過" and bool(claims) and all(c.get("verdict") != "確實說過" for c in claims)
+
+
 def warn_report(r: dict) -> list[tuple[str, str, str]]:
     """(field, warning, text) — privacy patterns in a report's reader-facing text, for a person to judge."""
     out = []
@@ -826,7 +891,7 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
         if isinstance(t, str) and not field.endswith(".text") and field != "event_title" and loaded_sentence(t):
             out.append((field, "用語：評價字眼", t))
     for field, t in texts:                  # 本站's own wording: a crime word without the case stage
-        u = QUOTED.sub("", t) if isinstance(t, str) else ""
+        u = LEGAL_NAME.sub("", QUOTED.sub("", t)) if isinstance(t, str) else ""   # 「貪污治罪條例」 names a law, not a crime
         if u and not field.endswith(".text") and CRIME.search(u) and not STAGE.search(u) and not CRIME_SAID.search(u):
             out.append((field, "用語：罪名沒寫案件階段", t))
     out += [(f"{s.get('id')}.points", "寫法：適合寫成時間軸", h) for s in r.get("statements") or []
@@ -882,6 +947,10 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
             for i, c in claims if wrong_without_rebuttal(c)]
     out += [(f"claims[{i}].verdict", "判定：不起訴／簽結當成證實清白", c.get("text") or "")
             for i, c in claims if closed_case_as_proof(c)]
+    out += [(f"claims[{i}].verdict", "判定：轉述某人的話判正確（應判確實說過）", c.get("text") or "")
+            for i, c in claims if quote_judged_true(c)]
+    if said_label_without_said_claim(r):
+        out.append(("summary", "判定：摘要標確實說過，主張沒有判確實說過", r.get("summary") or ""))
     if re.search(r"說法屬實", r.get("summary") or "") and any(c.get("verdict") == "確實說過" for _, c in claims):
         out.append(("summary", "用語：確實說過只代表說過（摘要寫了說法屬實）", r.get("summary") or ""))
     said = " ".join([c.get("text") or "" for _, c in claims] + [e.get("title") or "" for _, c in claims
@@ -909,7 +978,7 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
 SUICIDE_TITLE = re.compile(r"輕生|自殺|自縊|燒炭|跳樓|墜樓身亡")
 
 
-def warn_payload(payload: dict) -> list[tuple[str, str, str]]:
+def warn_payload(payload: dict, redact=()) -> list[tuple[str, str, str]]:
     """(where, warning, text) across the built page: a judged post with an empty 貼文稱 line, the same post judged
     differently under the same fact by different reports, an opinion post whose 貼文稱 line lists factual claims, 正確 with no A/B source, and media-only facts
     without 「據〇〇報導」."""
@@ -939,7 +1008,10 @@ def warn_payload(payload: dict) -> list[tuple[str, str, str]]:
     for f in payload.get("facts") or []:       # §9.3: source headlines are kept verbatim, so suicide wording has to be redacted
         for e in list(f.get("sources") or []) + [e for m in f.get("mentions") or [] for c in (m.get("report") or {}).get("claims") or []
                                                  for e in c.get("evidence") or []]:
-            if SUICIDE_TITLE.search(e.get("title") or ""):
+            title = e.get("title") or ""
+            for rx, repl in redact:                # the public page shows the title after public-redact.txt
+                title = rx.sub(repl, title)
+            if SUICIDE_TITLE.search(title):
                 out.append((f.get("key", ""), "隱私：來源標題有自殺字眼", e.get("title") or ""))
     for (key, pid), rv in seen.items():
         if len(set(rv.values())) > 1:

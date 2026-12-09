@@ -188,6 +188,20 @@ def test_trail_edits_a_search_trail_field_shown_on_the_page():
         one(r, {}, {"op": "trail", "i": 0, "field": "text", "new": "y", "why": "測試原因"}, "t")
 
 
+def test_source_date_fills_an_empty_date_as_a_record():
+    r = {"claims": [{"text": "x", "evidence": [{"url": "https://news.example/1", "date": ""},
+                                                {"url": "https://news.example/2", "date": "2026-01-02"}]}]}
+    before, after, note, correction = one(r, {}, {"op": "source_date", "i": 0, "url": "https://news.example/1",
+                                              "date": "2026-03-04", "why": "依報導頁面"}, "t")
+    assert r["claims"][0]["evidence"][0]["date"] == "2026-03-04" and not correction and note.startswith("寫法：來源補上日期")
+    for url, date in (("https://news.example/2", "2026-05-06"),       # already dated: fix_evidence corrects a date
+                      ("https://news.example/1", "2026/03/04")):      # filled now; and not a YYYY-MM-DD date anyway
+        with pytest.raises(ValueError):
+            one(r, {}, {"op": "source_date", "i": 0, "url": url, "date": date, "why": "測試原因"}, "t")
+    from twmemokit.tools.edit_cap import record_only
+    assert record_only(["source_date", "trail"])
+
+
 def test_verdict_op_rejudges_one_claim_like_rejudge():
     r = {"summary": "正確：甲。", "verdict_tag": "正確", "color": "green", "checked_by": "ai-draft",
          "claims": [{"text": "x", "verdict": "正確", "explanation": "共 120 人"}]}
@@ -296,3 +310,19 @@ def test_differ_splits_an_item_into_its_two_columns_and_drops_a_repeat():
     assert after == {"post": "示範市蓋了 3 座橋", "fact": "示範市蓋了 2 座橋"} and not correction and "只改格式" in note
     one(r, {}, {"op": "differ", "sid": "s1", "i": 1, "drop": True, "why": "與上一項相同"}, "t")
     assert r["statements"][0]["differs"] == [{"post": "示範市蓋了 3 座橋", "fact": "示範市蓋了 2 座橋"}]
+
+
+def test_add_claim_keeps_the_search_trail_of_an_unverified_claim():
+    r = {"claims": []}
+    one(r, {}, {"op": "add_claim", "verdict": "證據不足", "text": "示範市長說謊", "explanation": "查無紀錄。",
+                "search_summary": "查過：示範日報", "missing": "示範市政府的會議紀錄", "why": "拆出主張"}, "t")
+    assert r["claims"][0]["search_summary"] == "查過：示範日報" and r["claims"][0]["missing"] == "示範市政府的會議紀錄"
+
+
+def test_revision_note_rewords_one_note_and_keeps_numbers():
+    r = {"claims": [], "revisions": [{"date": "t0", "change": "s3：依政策庫更正第 17 條修法階段"}]}
+    one(r, {}, {"op": "revision_note", "old": "依政策庫更正", "new": "依立法院議事紀錄更正", "why": "內部資料名稱"}, "t")
+    assert r["revisions"][0]["change"] == "s3：依立法院議事紀錄更正第 17 條修法階段"
+    for bad in ({"old": "第 17 條", "new": "第 18 條"}, {"old": "不存在", "new": "x"}):
+        with pytest.raises(ValueError):
+            one(r, {}, {"op": "revision_note", **bad, "why": "測試原因"}, "t")

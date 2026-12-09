@@ -390,6 +390,9 @@ def test_explanation_names_only_attached_outlets():
     assert unattached_outlets({"explanation": "據聯合報報導屬實。", "evidence": [udn]}) == []      # same paper's site
     assert unattached_outlets({"explanation": "路透報導，新頭殼轉載。", "evidence": [ltn]}) == ["新頭殼"]
     assert unattached_outlets({"explanation": "搜尋中央社、公視均找不到。", "evidence": [ltn]}) == []
+    for not_cited in ("本次未查到中央社、公視報導這件事。", "貼文附的公視新聞截圖寫著標語。", "只有中時報導（D 級，不作為判定依據）。",
+                      "辯論由 TVBS、三立合辦。", "據自由時報報導，路透引述官員說法。", "當天下午他出面說明報導內容。"):
+        assert unattached_outlets({"explanation": not_cited, "evidence": [ltn]}) == [], not_cited
 
 
 def test_restated_verdict_and_outlet_as_topic():
@@ -528,11 +531,31 @@ def test_wrong_needs_a_rebutting_source():
 def test_a_closed_case_is_not_proof_of_innocence():
     c = _claim(text="示範議員遭抹黑，已證實清白", verdict="事件屬實", explanation="據示範日報報導，地檢署已簽結。")
     assert "判定：不起訴／簽結當成證實清白" in _warns({"claims": [c]})
+    c["verdict"] = "大致屬實"           # the most §4 allows, with the legal result in the explanation
+    assert "判定：不起訴／簽結當成證實清白" not in _warns({"claims": [c]})
+    c = _claim(text="示範大橋被「抹黑」後證實重要", explanation="據示範日報報導，地檢署已簽結。")
+    assert "判定：不起訴／簽結當成證實清白" not in _warns({"claims": [c]})
 
 
 def test_said_only_means_said():
     r = {"summary": "確實說過：示範市長說法屬實。", "claims": [_claim(verdict="確實說過")]}
     assert any(w.startswith("用語：確實說過只代表說過") for w in _warns(r))
+
+
+def test_a_quote_judged_true_is_flagged():
+    assert "判定：轉述某人的話判正確（應判確實說過）" in _warns({"claims": [_claim(text="（截圖）示範市長：橋三年內完工")]})
+    assert "判定：轉述某人的話判正確（應判確實說過）" in _warns({"claims": [_claim(text="示範市長稱橋三年內完工", verdict="大致屬實")]})
+    assert "判定：轉述某人的話判正確（應判確實說過）" not in _warns({"claims": [_claim(text="示範市長：橋三年內完工", verdict="確實說過")]})
+    assert "判定：轉述某人的話判正確（應判確實說過）" not in _warns({"claims": [_claim(text="示範市三座橋已完工")]})
+    assert "判定：轉述某人的話判正確（應判確實說過）" not in _warns({"claims": [_claim(text="示範區：三座橋已完工")]})
+    assert "判定：轉述某人的話判正確（應判確實說過）" not in _warns({"claims": [_claim(text="貼文稱三座橋已完工")]})
+
+
+def test_a_said_summary_needs_a_said_claim():
+    r = {"summary": "確實說過：示範市長說要蓋三座橋。", "claims": [_claim()]}
+    assert "判定：摘要標確實說過，主張沒有判確實說過" in _warns(r)
+    r["claims"] = [_claim(verdict="確實說過")]
+    assert "判定：摘要標確實說過，主張沒有判確實說過" not in _warns(r)
 
 
 def test_a_plea_needs_a_source_that_says_so():
@@ -554,6 +577,8 @@ def test_a_roundup_with_an_unchecked_crime_is_flagged():
     r = {"summary": "大致屬實（彙整，抽查 3／5）：示範清單大致屬實。本次未查：示範議員貪污", "verdict_tag": "大致屬實",
          "claims": [_claim(verdict="大致屬實")]}
     assert any(w.startswith("判定：彙整未查的罪名指控") for w in _warns(r))
+    r["summary"] = "大致屬實（彙整，抽查 3／5）：示範清單大致屬實。本次未查：詐騙園區、檢舉賄選獎金"
+    assert not any(w.startswith("判定：彙整未查的罪名指控") for w in _warns(r))
 
 
 def test_sources_dates_portals_and_as_of():
@@ -563,8 +588,14 @@ def test_sources_dates_portals_and_as_of():
     ws = _warns({"claims": [c]})
     assert any(w.startswith("寫法：來源沒有日期") for w in ws) and any(w.startswith("寫法：轉載平台沒標原始媒體") for w in ws)
     assert "寫法：狀態沒寫截至何時" in ws
+    c2 = _claim(); c2["evidence"] = [{**c2["evidence"][0], "publisher": "Yahoo 新聞編輯室"}]
+    assert not any(w.startswith("寫法：轉載平台沒標原始媒體") for w in _warns({"claims": [c2]}))
     c["explanation"] = "據示範日報報導，截至 2026-01-02 示範橋尚未完工。"
     assert "寫法：狀態沒寫截至何時" not in _warns({"claims": [c]})
+    for dated in ("據示範日報報導，2026-01 時示範橋尚未完工。", "據示範日報報導，當時示範橋仍在施工。",
+                  "據示範日報報導，示範局長稱示範橋尚未完工。", "草案把偵查中羈押期限縮短。"):
+        c["explanation"] = dated
+        assert "寫法：狀態沒寫截至何時" not in _warns({"claims": [c]})
 
 
 def test_scam_method_beside_a_company_and_internal_data_names():
@@ -596,3 +627,22 @@ def test_wider_than_checked_skips_the_transcript_disclosure():
     from twmemokit.facts_lint import wider_than_checked
     assert not wider_than_checked({"verdict": "確實說過", "explanation": "據示範日報報導；本站未核對逐字稿。"})
     assert wider_than_checked({"verdict": "正確", "explanation": "據示範日報報導；人數未核對。"})
+
+
+def test_suicide_title_is_checked_after_the_public_redaction():
+    import re
+    from twmemokit.facts_lint import warn_payload
+    payload = {"facts": [{"key": "k", "sources": [{"title": "示範市少女輕生案"}], "mentions": []}]}
+    assert any(w == "隱私：來源標題有自殺字眼" for _, w, _ in warn_payload(payload))
+    assert not any(w == "隱私：來源標題有自殺字眼" for _, w, _ in warn_payload(payload, [(re.compile("輕生案"), "身亡案")]))
+
+
+def test_generic_words_before_kindergarten_are_not_a_name():
+    from twmemokit.facts_lint import warnings
+    assert not any("幼兒園" in w for w in warnings("示範市各幼兒園與這件幼兒園案件都在調查"))
+
+
+def test_more_false_alarms_are_quiet():
+    from twmemokit.facts_lint import loaded_sentence, warnings
+    assert not loaded_sentence("示範市議員說倉庫存放邦克列酸")
+    assert not any("幼兒園" in w for w in warnings("北市法務局召開幼兒園消費爭議協調會"))

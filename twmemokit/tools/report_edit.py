@@ -4,20 +4,27 @@ before and after in timeline/rewrites/report-edits.jsonl.
     uv run python -m twmemokit.tools.report_edit FILE.json      # [{"op": …, "rid": …, "why": …, …}, …]
 
 ops:
-  add_claim      {"verdict", "text", "explanation", "evidence": [{"url", "title", "publisher", "date"}]}
+  add_claim      {"verdict", "text", "explanation", "evidence": [{"url", "title", "publisher", "date"}],
+                  "search_summary"?, "missing"?, "closest_finding"?}  (無法確認／證據不足 need the search record)
                  a claim split out or one the report left out; appended, so existing claim numbers stay put
   post_verdict   {"pid", "verdict", "note", "said"?}   a post's own verdict and note (§6.3)
   add_evidence   {"i", "url", "title", "publisher", "date"}   (tier from twmemokit/evidence_tiers.py)
   drop_evidence  {"i", "url"}                           a source that is about something else
   fact_drop_evidence {"key", "url"}                     the same for a canonical fact's own source list
   not_posts      {"i", "pids"}                          a post the claim was matched to by wording but doesn't say it
-  fix_evidence   {"i", "url", "set": {"date"/"title": …}}  a source's date or title written wrong
+  fix_evidence   {"i", "url", "set": {"date"/"title"/"role": …}}  a source's date or title written wrong, or its role
+                                                        (支持／反駁／背景) labelled wrong — e.g. the source an 錯誤 rests on
+                                                        marked 背景 (facts_lint 「錯誤沒有反駁的來源」)
   fact_point     {"key" or "sid", "old", "new"}         one point of a canonical fact or of a statement in this report;
                                                         a structured point (twmemokit/fact_points.py) keeps its date, role, actors
                                                         (wording: true if wording only)
   drop_unchecked {"i"}                                  a claim that only lists what was not checked (「未查證項目：…」, 無法確認):
                                                         removed, later claim numbers shift (statements follow); put the items
                                                         in the summary's 「本次未查」 with a summary edit in the same file (wording only)
+  revision_note  {"old", "new"}                         wording in one revision note (the public 更正紀錄 shows them):
+                                                        an internal name or banned phrase; numbers must stay (wording only)
+  source_date    {"i", "url", "date"}                   a source with no date gets its publication date (YYYY[-MM[-DD]] or
+                                                        日期不明, §6.1); fills an empty date only (a record, not a correction)
   confidence     {"i", "new"}                           a claim's confidence (高／中／低; a record, not a correction)
   trail          {"i", "field", "new"}                  a search-trail line the page shows (facts_data.TRAIL_FIELDS:
                                                         search_summary, closest_finding, missing; a record, not a correction)
@@ -51,7 +58,7 @@ added or dropped are corrections (改判／更正事實／補來源／移除不�
 withdraw a human confirmation (§8.9); `"wording": true` on a summary or fact_text edit marks it wording only.
 
 Edit cap: a report changed by 8 runs (report_edit, rejudge, fix_wording, …) is refused until a person approves more
-(twmemokit/tools/edit_cap.py). A run made only of record ops (edit_cap.RECORD_OPS: search_summary, trail, confidence)
+(twmemokit/tools/edit_cap.py). A run made only of record ops (edit_cap.RECORD_OPS: search_summary, trail, confidence, source_date)
 is not counted and not refused; their revisions carry "record": true. A run mixing them with other ops counts once.
 
 Checks on write (twmemokit/report_io.py): an edit that adds a blocking facts_lint problem the report did not have is
@@ -118,6 +125,7 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
     if op == "add_claim":
         c = {"text": e["text"], "verdict": e["verdict"], "explanation": e["explanation"],
              "evidence": [_source(x) for x in e.get("evidence") or []]}
+        c.update({k: e[k] for k in ("search_summary", "missing", "closest_finding") if e.get(k)})   # an unverified claim's search trail
         if any(x.get("text") == c["text"] for x in r["claims"]):   # a run applied twice must not add it again
             raise ValueError(f"a claim with this text already exists: {c['text'][:30]}")
         r["claims"].append(c)
@@ -189,6 +197,25 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
             raise ValueError("no change (already applied?)")
         c[e["field"]] = e["new"]
         return before, e["new"], f"寫法：查詢紀錄（{why}，只改紀錄）", False
+    if op == "revision_note":                       # wording in a revision note the page shows (更正紀錄)
+        hits = [v for v in r.get("revisions") or [] if e["old"] in (v.get("change") or v.get("note") or "")]
+        if len(hits) != 1:
+            raise ValueError(f"{len(hits)} revision notes contain {e['old']!r} (need exactly one)")
+        k = "change" if "change" in hits[0] else "note"
+        before = hits[0][k]
+        if sorted(re.findall(r"\d+", e["old"])) != sorted(re.findall(r"\d+", e["new"])):
+            raise ValueError("a revision note's numbers must stay")
+        hits[0][k] = before.replace(e["old"], e["new"], 1)
+        return before, hits[0][k], f"寫法：修改紀錄用字（{why}，只改用字）", False
+    if op == "source_date":                         # a source written without its publication date (§6.1)
+        c = r["claims"][e["i"]]
+        x = next(x for x in c.get("evidence") or [] if isinstance(x, dict) and x.get("url") == e["url"])
+        if (x.get("date") or "").strip():
+            raise ValueError(f"source already dated: {x.get('date')} (use fix_evidence to correct a date)")
+        if not re.fullmatch(r"\d{4}(?:-\d{2}(?:-\d{2})?)?|日期不明", e["date"]):
+            raise ValueError(f"date must be YYYY, YYYY-MM, YYYY-MM-DD or 日期不明: {e['date']!r}")
+        x["date"] = e["date"]
+        return "", e["date"], f"寫法：來源補上日期（{why}，只改紀錄）", False
     if op == "post_verdict":
         pv = r.setdefault("post_verdicts", {})
         before = dict(pv.get(e["pid"]) or {})
@@ -232,7 +259,7 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
         if c["not_posts"] == sorted(before):
             raise ValueError("no change (already applied?)")
         return before, c["not_posts"], f"寫法：主張不列在沒說這句話的貼文（{why}，只改配對）", False
-    if op == "fix_evidence":                        # a source's date or title written wrong
+    if op == "fix_evidence":                        # a source's date, title or role written wrong
         c = r["claims"][e["i"]]
         x = next(x for x in c.get("evidence") or [] if x.get("url") == e["url"])
         before = {k: x.get(k) for k in e["set"]}
