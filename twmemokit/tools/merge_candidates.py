@@ -64,7 +64,7 @@ def verdict_ok(key: str, a: str, b: str, why: str) -> None:
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    why = a[a.index("--why") + 1] if "--why" in a else ""
+    why = a[a.index("--why") + 1] if "--why" in a[:-1] else ""
     if a[:1] == ["not-same"] and len(a) >= 3:
         not_same(a[1], a[2], why)
     elif a[:1] == ["verdict-ok"] and len(a) >= 4:

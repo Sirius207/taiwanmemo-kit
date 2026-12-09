@@ -717,3 +717,26 @@ def test_true_type_verdict_on_one_general_outlet_is_flagged():
     assert not thin_c_only({**one, "evidence": one["evidence"] + [{"url": "https://www.example.gov.tw/x", "tier": "A"}]})
     assert promoted("寫法：來源沒有日期（2 筆）") and promoted("判定：錯誤沒有反駁的來源")
     assert not promoted("判定：屬實類只有一家一般媒體")      # a reminder until the organizer decides to promote it
+
+
+def test_false_alarm_fixes_keep_real_problems():
+    """What the 2026-12 false-alarm fixes must still catch (fictional examples)."""
+    from twmemokit.facts_lint import accused_no_response, one_side_claim, quote_judged_true, thin_c_only, title_issue, warn_report, warnings
+    assert "隱私：健康狀況" in warnings("一名示範村民確診失智無法出庭")
+    assert "隱私：健康狀況" in warnings("王示範感染愛滋的說法")
+    assert any(w == "用語：罪名沒寫案件階段" for _, w, _ in warn_report({"summary": "事件屬實：王示範收賄違反規則"}))
+    assert title_issue("王示範收賄違反黨內規則")
+    assert quote_judged_true({"verdict": "正確", "text": "王示範稱對手的指控不實"})
+    assert quote_judged_true({"verdict": "正確", "text": "王示範：「調降水費」、「增加班次」"})
+    assert accused_no_response({"type": "司法", "actors": ["王示範"], "text": "被告王示範涉嫌收賄 30 萬元。"}) == "涉嫌"
+    assert accused_no_response({"type": "司法", "actors": ["王示範"], "text": "被起訴的王示範涉嫌收賄。"}) != ""
+    ev = [{"url": "https://www.example-news.tw/1", "tier": "C", "publisher": "示範日報"}]
+    assert one_side_claim({"verdict": "事件屬實", "evidence": ev, "text": "示範市少了 40 座公廁",
+                           "explanation": "示範市少了 40 座公廁。議員王示範指出此事。"})
+    assert not one_side_claim({"verdict": "事件屬實", "evidence": ev, "text": "李範例當天到示範市站台",
+                               "explanation": "據示範日報報導，議員王示範稱李範例當天到示範市站台；這是王示範的說法。"})
+    assert one_side_claim({"verdict": "事件屬實", "evidence": ev, "text": "王示範揭露示範市少了 40 座公廁",
+                           "explanation": "據示範日報報導，議員王示範指示範市少了 40 座公廁。"})
+    assert thin_c_only({"verdict": "事件屬實", "evidence": [{"url": "example.com/x", "tier": "C"}, "not a dict"]})
+    assert thin_c_only({"verdict": "事件屬實", "evidence": ev + [{"url": "https://www.example-daily.tw/2", "tier": "C",
+                                                              "publisher": "示範時報", "role": "被查核對象"}]})

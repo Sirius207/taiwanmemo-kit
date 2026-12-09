@@ -148,7 +148,7 @@ TIMELINE_DATES, TIMELINE_SPAN_DAYS, TIMELINE_SAYS = 3, 7, 3
 _NOT_A_STEP = re.compile(rf"(?:截至[^，。；（(]{{0,8}}[（(]?\s*|[至到–~－]\s*|或\s*)(?:{_ANY_DATE.pattern})"
                          rf"|[（(][^）)]{{0,30}}寫\s*(?:{_ANY_DATE.pattern})\s*[）)]"
                          rf"|據[^，。；]{{0,40}}?報導(?:[、及與和][^，。；]{{0,40}}?報導)*|(?:{_ANY_DATE.pattern})\s*(?:報導|刊出|翻譯|整理)"
-                         r"|(?:公文|資料|紀錄)顯示[^。；]*")
+                         r"|(?:公文|資料|紀錄)顯示[^。；，]*")
 
 
 def fact_dates(f: dict) -> list[datetime.date]:
