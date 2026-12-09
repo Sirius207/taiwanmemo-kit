@@ -4,7 +4,8 @@ before and after in timeline/rewrites/report-edits.jsonl.
     uv run python -m twmemokit.tools.report_edit FILE.json      # [{"op": …, "rid": …, "why": …, …}, …]
 
 ops:
-  add_claim      {"verdict", "text", "explanation", "evidence": [{"url", "title", "publisher", "date"}]}
+  add_claim      {"verdict", "text", "explanation", "evidence": [{"url", "title", "publisher", "date"}],
+                  "search_summary"?, "missing"?, "closest_finding"?}  (無法確認／證據不足 need the search record)
                  a claim split out or one the report left out; appended, so existing claim numbers stay put
   post_verdict   {"pid", "verdict", "note", "said"?}   a post's own verdict and note (§6.3)
   add_evidence   {"i", "url", "title", "publisher", "date"}   (tier from twmemokit/evidence_tiers.py)
@@ -122,6 +123,7 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
     if op == "add_claim":
         c = {"text": e["text"], "verdict": e["verdict"], "explanation": e["explanation"],
              "evidence": [_source(x) for x in e.get("evidence") or []]}
+        c.update({k: e[k] for k in ("search_summary", "missing", "closest_finding") if e.get(k)})   # an unverified claim's search trail
         if any(x.get("text") == c["text"] for x in r["claims"]):   # a run applied twice must not add it again
             raise ValueError(f"a claim with this text already exists: {c['text'][:30]}")
         r["claims"].append(c)

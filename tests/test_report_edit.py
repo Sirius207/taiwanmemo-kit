@@ -310,3 +310,10 @@ def test_differ_splits_an_item_into_its_two_columns_and_drops_a_repeat():
     assert after == {"post": "示範市蓋了 3 座橋", "fact": "示範市蓋了 2 座橋"} and not correction and "只改格式" in note
     one(r, {}, {"op": "differ", "sid": "s1", "i": 1, "drop": True, "why": "與上一項相同"}, "t")
     assert r["statements"][0]["differs"] == [{"post": "示範市蓋了 3 座橋", "fact": "示範市蓋了 2 座橋"}]
+
+
+def test_add_claim_keeps_the_search_trail_of_an_unverified_claim():
+    r = {"claims": []}
+    one(r, {}, {"op": "add_claim", "verdict": "證據不足", "text": "示範市長說謊", "explanation": "查無紀錄。",
+                "search_summary": "查過：示範日報", "missing": "示範市政府的會議紀錄", "why": "拆出主張"}, "t")
+    assert r["claims"][0]["search_summary"] == "查過：示範日報" and r["claims"][0]["missing"] == "示範市政府的會議紀錄"
