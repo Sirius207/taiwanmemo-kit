@@ -188,6 +188,20 @@ def test_trail_edits_a_search_trail_field_shown_on_the_page():
         one(r, {}, {"op": "trail", "i": 0, "field": "text", "new": "y", "why": "測試原因"}, "t")
 
 
+def test_source_date_fills_an_empty_date_as_a_record():
+    r = {"claims": [{"text": "x", "evidence": [{"url": "https://news.example/1", "date": ""},
+                                                {"url": "https://news.example/2", "date": "2026-01-02"}]}]}
+    before, after, note, correction = one(r, {}, {"op": "source_date", "i": 0, "url": "https://news.example/1",
+                                              "date": "2026-03-04", "why": "依報導頁面"}, "t")
+    assert r["claims"][0]["evidence"][0]["date"] == "2026-03-04" and not correction and note.startswith("寫法：來源補上日期")
+    for url, date in (("https://news.example/2", "2026-05-06"),       # already dated: fix_evidence corrects a date
+                      ("https://news.example/1", "2026/03/04")):      # filled now; and not a YYYY-MM-DD date anyway
+        with pytest.raises(ValueError):
+            one(r, {}, {"op": "source_date", "i": 0, "url": url, "date": date, "why": "測試原因"}, "t")
+    from twmemokit.tools.edit_cap import record_only
+    assert record_only(["source_date", "trail"])
+
+
 def test_verdict_op_rejudges_one_claim_like_rejudge():
     r = {"summary": "正確：甲。", "verdict_tag": "正確", "color": "green", "checked_by": "ai-draft",
          "claims": [{"text": "x", "verdict": "正確", "explanation": "共 120 人"}]}
