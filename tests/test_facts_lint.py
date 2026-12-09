@@ -390,6 +390,9 @@ def test_explanation_names_only_attached_outlets():
     assert unattached_outlets({"explanation": "據聯合報報導屬實。", "evidence": [udn]}) == []      # same paper's site
     assert unattached_outlets({"explanation": "路透報導，新頭殼轉載。", "evidence": [ltn]}) == ["新頭殼"]
     assert unattached_outlets({"explanation": "搜尋中央社、公視均找不到。", "evidence": [ltn]}) == []
+    for not_cited in ("本次未查到中央社、公視報導這件事。", "貼文附的公視新聞截圖寫著標語。", "只有中時報導（D 級，不作為判定依據）。",
+                      "辯論由 TVBS、三立合辦。", "據自由時報報導，路透引述官員說法。", "當天下午他出面說明報導內容。"):
+        assert unattached_outlets({"explanation": not_cited, "evidence": [ltn]}) == [], not_cited
 
 
 def test_restated_verdict_and_outlet_as_topic():

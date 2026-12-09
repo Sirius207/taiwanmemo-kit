@@ -605,9 +605,37 @@ def from_others_comment(line: str, caption: str, ocr: str, poster: str) -> bool:
 OUTLETS = list(_L.get("outlets") or [])
 OUTLET_ALIAS = dict(_L.get("outlet_alias") or {})   # other ways an attached source shows the same outlet: names, domain
 OUTLET_RX = re.compile("|".join(sorted(map(re.escape, OUTLETS), key=len, reverse=True)))
-REPOST = re.compile(r"轉載|轉述|引述|引用")
-SEARCHED = re.compile(r"搜尋|查過|查詢|檢索")
-SUBJECT = re.compile(r"刪|凍|砍|告|控")
+REPOST = re.compile(r"轉載|轉述|引述|引用|刊登")
+SEARCHED = re.compile(r"搜尋|查過|查詢|檢索|查閱|另查|查了")
+SUBJECT = re.compile(r"刪|凍|砍|告|控|廢止|停播|關掉|對")
+# a name in these clauses is not cited as a source (§6.2): what was NOT found (NOT_REPORTED), the post's own image, a D-tier outlet
+# named only to say it is not used, or the outlet as the topic (its programme, its apology, its bid)
+NOT_REPORTED = re.compile(r"未查到|沒有查到|沒有找到|未找到|找不到|沒有提到|沒有這句|沒有看到|沒看到|沒有寫|未能|無法開啟|未取得|也沒有|只在")
+CLAUSE_TOPIC = re.compile(r"合辦|得標|標案|抗議|專題|下架|老三台|條款|邀約|專訪中|新聞網|改標題|無線台|報導中當事人|評價|開播")   # the outlet is what the sentence is about
+RELAYED = re.compile(r"據.{1,20}?(?:報導|整理)|整理稱|整理，")                       # 「據中央社報導，路透引述…」: the relay is the source
+IMAGE = re.compile(r"截圖|畫面|圖卡|新聞卡|附圖|貼文附")
+NOT_USED = re.compile(r"D ?級|不作為判定依據|不作為依據")
+TOPIC_AFTER = re.compile(r"^(?:致歉|道歉|得標|排第|貼文|節目|記者|稿|的標題|新聞排|《|\0|刪|凍)")
+PART_OF_WORD = {"天下": "當", "明報": "說大", "上報": "線", "中時": "台訪高國初當小那這"}   # 「當天下午」「說明報導」「四季線上報導」「訪中時說」
+
+
+def _clause(t: str, start: int, end: int) -> str:
+    a = max(t.rfind(x, 0, start) for x in "。；") + 1
+    b = min([i for i in (t.find(x, end) for x in "。；") if i >= 0] or [len(t)])
+    return t[a:b]
+
+
+def not_cited(t: str, start: int, end: int) -> bool:
+    """The outlet named at t[start:end] is not cited as this claim's source (see NOT_REPORTED, IMAGE, NOT_USED…)."""
+    name, cl = t[start:end], _clause(t, start, end)
+    if t[max(0, start - 1):start] and t[start - 1] in PART_OF_WORD.get(name, ""):
+        return True
+    before = cl[:cl.find(name)] if name in cl else ""
+    after = cl[cl.find(name) + len(name):] if name in cl else ""
+    return bool(NOT_REPORTED.search(cl) or IMAGE.search(cl) or NOT_USED.search(cl) or CLAUSE_TOPIC.search(cl)
+                or RELAYED.search(before) or (REPOST.search(after) and not REPOST.match(after.lstrip()))   # the outlet that reposted is still a source
+                or REPOST.search(t[max(0, start - 4):start]) or TOPIC_AFTER.match(t[end:].lstrip())
+                or SEARCHED.search(t[t.rfind("。", 0, start) + 1:start]))
 
 
 def unattached_outlets(c: dict) -> list[str]:
@@ -620,7 +648,7 @@ def unattached_outlets(c: dict) -> list[str]:
     out = []
     for m in OUTLET_RX.finditer(t):
         name = m.group()
-        if name == "中時" and t[max(0, m.start() - 1):m.start()] in ("高", "國", "初", "當", "小", "那", "這"):   # 「高中時」「當中時」 are not 中時
+        if not_cited(t, m.start(), m.end()):
             continue
         if (name in pubs or any(x.lower() in pubs.lower() for x in OUTLET_ALIAS.get(name, [])) or (REPOST.search(t[m.end():m.end() + 12]) and not REPOST.match(t[m.end():].lstrip()))   # 「路透報導，新頭殼轉載」: the original may be unattached, the repost may not
                 or SEARCHED.search(t[max(0, m.start() - 20):m.start()])
