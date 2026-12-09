@@ -102,9 +102,18 @@ const verified = (f, long) => f.status && f.status !== "已證實"
 $("#theme").addEventListener("click", toggleTheme);
 // the exported static site also ships the data as data/facts.js (window.FACTS_DATA), so the page
 // works when opened straight from disk, where browsers block fetch() of file:// URLs
+// data/facts.json writes each report once (`reports`) and each mention points at it by id
+// (twmemokit/facts_export.pack_reports): put the report objects back before the page reads them
+function unpackReports(d) {
+  if (d && d.reports) {
+    for (const f of d.facts || []) for (const m of f.mentions || []) if (typeof m.report === "string") m.report = d.reports[m.report];
+    delete d.reports;
+  }
+  return d;
+}
 (window.FACTS_DATA ? Promise.resolve(window.FACTS_DATA)
   : fetch("data/facts.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }))
-  .then((d) => { DATA = d; init(); })
+  .then((d) => { DATA = unpackReports(d); init(); })
   .catch(() => {
     $("#list").removeAttribute("aria-busy");
     $("#list").innerHTML = `<p class="muted">資料載入失敗。若是直接開啟本機檔案，請改用網頁伺服器開啟，或重新整理再試。</p>`;

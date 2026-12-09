@@ -49,7 +49,7 @@ LLMS_DEFAULT = """# {title}
 
 ## 資料
 
-- [facts.json]({site}data/facts.json): 全部事實的結構化資料。
+- [facts.json]({site}data/facts.json): 全部事實的結構化資料。查核報告只寫一次：`reports` 以 id 對應報告內容，各事實 `mentions[].report` 是那個 id。
 """
 
 
@@ -62,6 +62,37 @@ class TextLintError(RuntimeError):
 INTERNAL = re.compile(r"/\*<internal(?:=(.*?))?>\*/.*?/\*</internal>\*/", re.S)
 # words that must not be left in the public JS or CSS after the cut: they describe internal review work
 INTERNAL_WORDS = re.compile(r"敏感度|有官方來源|待人工審|公開版隱藏|public-hide|sens_cats|risk_reasons|<internal|</internal>")
+
+
+def pack_reports(payload: dict) -> dict:
+    """The payload with each report written once: a report cited by several facts was copied into every mention, which
+    made data/facts.json pass the 25 MiB file limit of Cloudflare Pages. `reports` maps an id (a hash of the report's
+    content, so the same report gets the same id in the public and review copies) to the report, and each mention's
+    `report` holds that id. The page and unpack_reports() put the reports back."""
+    import hashlib
+    reports: dict[str, dict] = {}
+
+    def ref(r):
+        if not isinstance(r, dict):
+            return r
+        j = json.dumps(r, ensure_ascii=False, sort_keys=True)
+        rid = "r" + hashlib.sha1(j.encode()).hexdigest()[:12]
+        reports.setdefault(rid, r)
+        return rid
+    facts = [{**f, "mentions": [{**m, "report": ref(m["report"])} if "report" in m else m for m in f.get("mentions") or []]}
+             if f.get("mentions") else f for f in payload.get("facts") or []]
+    return {**payload, "facts": facts, "reports": reports}
+
+
+def unpack_reports(data: dict) -> dict:
+    """data/facts.json as written by pack_reports(), with each mention's report object back in place (changes `data`
+    in place; an id missing from `reports` raises KeyError). Data without `reports` is returned as it is."""
+    reports = data.pop("reports", None) or {}
+    for f in data.get("facts") or []:
+        for m in f.get("mentions") or []:
+            if isinstance(m.get("report"), str):
+                m["report"] = reports[m["report"]]
+    return data
 
 
 def strip_internal(text: str) -> str:
@@ -113,7 +144,7 @@ def export(out_dir: Path, fc_dir: Path = factcheck.FACTCHECK_DIR, events_dir: Pa
         f = out_dir / name
         f.write_text(strip_internal(f.read_text(encoding="utf-8")), encoding="utf-8")
     (out_dir / "data").mkdir(parents=True, exist_ok=True)
-    data = json.dumps(payload, ensure_ascii=False)
+    data = json.dumps(pack_reports(payload), ensure_ascii=False, separators=(",", ":"))
     (out_dir / "data" / "facts.json").write_text(data, encoding="utf-8")
     # the same data and the 查核原則 text as scripts, so the page also works opened from disk (file://),
     # where browsers block fetch()
@@ -308,7 +339,7 @@ def main() -> None:
     bad = leaks(out)
     for u in bad:
         print("  NOT ALLOWED:", u)
-    if privacy_lint.report(json.loads((out / "data" / "facts.json").read_text(encoding="utf-8"))) or bad:
+    if privacy_lint.report(unpack_reports(json.loads((out / "data" / "facts.json").read_text(encoding="utf-8")))) or bad:
         shutil.rmtree(out)
         raise SystemExit("export stopped: fix the privacy or leak findings above (the public copy was removed)")
     print(f"exported {out}")

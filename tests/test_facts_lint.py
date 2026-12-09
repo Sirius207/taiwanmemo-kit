@@ -751,3 +751,35 @@ def test_single_outlet_searched_is_listed_apart():
     assert "判定：屬實類只有一家一般媒體" in rules(c)
     searched = {**c, "search_summary": "來源查證：示範通訊社、示範電視站內搜尋，只找到示範日報"}
     assert rules(searched).count("判定：屬實類查無第二家來源（已查）") == 1
+
+
+def test_sensitivity_5_without_a_human_check_is_listed():
+    from twmemokit.tools.sens_unconfirmed import unconfirmed
+    ai = [{"by": "Claude", "kind": "初查"}]
+    human = ai + [{"by": "人工", "kind": "確認"}]
+    payload = {"facts": [{"key": "a", "sens": {"score": 5}, "reviews": ai},
+                         {"key": "b", "sens": {"score": 5}, "reviews": human},
+                         {"key": "c", "sens": {"score": 4}, "reviews": ai},
+                         {"key": "d", "sens": {"score": 5}, "reviews": ai}]}
+    assert [f["key"] for f in unconfirmed(payload, hidden={"d"})] == ["a"]
+
+
+def test_a_governments_own_record_backs_what_it_said():
+    from twmemokit.facts_lint import thin_c_only
+    gov = {"url": "https://www.example.gov.cn/1", "tier": "中國官方", "publisher": "示範市政府"}
+    news = {"url": "https://www.example-news.tw/1", "tier": "C", "publisher": "示範日報"}
+    assert not thin_c_only({"verdict": "確實說過", "text": "發言人稱示範方案可行", "evidence": [gov]})
+    assert not thin_c_only({"verdict": "事件屬實", "text": "示範市政府宣布新措施", "evidence": [gov, news]})
+    assert thin_c_only({"verdict": "事件屬實", "text": "示範醫院宣布新技術", "evidence": [gov, news]})   # not the government speaking
+    assert thin_c_only({"verdict": "事件屬實", "text": "示範公司更改名稱", "evidence": [gov, news]})
+    assert thin_c_only({"verdict": "事件屬實", "text": "示範飯店房間藏有樓梯", "evidence": [gov, news]})
+
+
+def test_reports_are_written_once_and_put_back():
+    from twmemokit.facts_export import pack_reports, unpack_reports
+    rep = {"summary": "事件屬實：示範", "claims": [{"text": "示範市少了 40 座公廁", "verdict": "事件屬實"}]}
+    payload = {"facts": [{"key": "a", "mentions": [{"report": rep}]}, {"key": "b", "mentions": [{"report": dict(rep)}]},
+                         {"key": "c", "mentions": []}, {"key": "d", "mentions": [{"posts": []}]}]}
+    packed = pack_reports(payload)
+    assert len(packed["reports"]) == 1 and isinstance(packed["facts"][0]["mentions"][0]["report"], str)
+    assert unpack_reports(packed) == payload

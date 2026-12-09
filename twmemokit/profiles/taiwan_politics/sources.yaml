@@ -56,6 +56,10 @@ b:
   - airitilibrary.com
   # 端傳媒: in-depth reporting with its own fact-checking
   - theinitium.com
+  # 美國之音: a public international broadcaster, like dw.com and nhk.or.jp
+  - voanews.com
+  - voachinese.com
+  - voacantonese.com
 c:
   # general mainstream media (commercial TV, newspapers, online media) — §2.2 「自由時報、聯合報等一般媒體一律是 C」
   - ltn.com.tw
@@ -116,6 +120,14 @@ c:
   - thecollectivehk.com
   - bjnews.com.cn
   - caixin.com
+  - ttv.com.tw          # 台視
+  - nexttv.com.tw       # 壹電視
+  - e-info.org.tw       # 環境資訊中心
+  - worldjournal.com    # 世界日報
+  - singtaousa.com      # 星島日報（美國）
+  - now.com             # Now 新聞（香港）
+  - theglobeandmail.com
+  - middleeasteye.net
 d:
   # outlets with an explicit political editorial line, or found by a regulator to have failed basic fact-checking,
   # and their sister outlets (§2.2) — on any side. Shown as 參考 (reference)
