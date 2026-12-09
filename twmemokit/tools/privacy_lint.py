@@ -76,7 +76,8 @@ def main():
     ap.add_argument("--facts", type=Path, default=DEFAULT)
     ap.add_argument("--today", type=lambda s: __import__("datetime").date.fromisoformat(s), default=None)
     a = ap.parse_args()
-    return report(json.loads(a.facts.read_text()), a.today)
+    from twmemokit.facts_export import unpack_reports       # an exported data/facts.json writes each report once
+    return report(unpack_reports(json.loads(a.facts.read_text())), a.today)
 
 
 def report(payload: dict, today=None) -> int:

@@ -47,8 +47,7 @@ def from_facts(facts_path: Path, region: str | list[str], topics: list[str] | No
     """Facts with a [region, topic] pair for `region` — one region, or several for a book of small cities — (and
     one of `topics`, if given), keyed by fact key. `where` ("台南／食安") tells the model where each fact belongs."""
     regions = [region] if isinstance(region, str) else list(region)
-    from twmemokit.facts_export import unpack_reports
-    facts = unpack_reports(json.loads(Path(facts_path).read_text(encoding="utf-8")))
+    facts = json.loads(Path(facts_path).read_text(encoding="utf-8"))
     out = {}
     for key, f in facts.items():
         pairs = [tuple(p) for p in f.get("region_topics") or [] if len(p) == 2]

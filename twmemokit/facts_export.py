@@ -49,7 +49,7 @@ LLMS_DEFAULT = """# {title}
 
 ## 資料
 
-- [facts.json]({site}data/facts.json): 全部事實的結構化資料。
+- [facts.json]({site}data/facts.json): 全部事實的結構化資料。查核報告只寫一次：`reports` 以 id 對應報告內容，各事實 `mentions[].report` 是那個 id。
 """
 
 
@@ -79,13 +79,14 @@ def pack_reports(payload: dict) -> dict:
         rid = "r" + hashlib.sha1(j.encode()).hexdigest()[:12]
         reports.setdefault(rid, r)
         return rid
-    facts = [{**f, "mentions": [{**m, "report": ref(m.get("report"))} for m in f.get("mentions") or []]}
+    facts = [{**f, "mentions": [{**m, "report": ref(m["report"])} if "report" in m else m for m in f.get("mentions") or []]}
              if f.get("mentions") else f for f in payload.get("facts") or []]
     return {**payload, "facts": facts, "reports": reports}
 
 
 def unpack_reports(data: dict) -> dict:
-    """data/facts.json as written by pack_reports(), with each mention's report object back in place."""
+    """data/facts.json as written by pack_reports(), with each mention's report object back in place (changes `data`
+    in place; an id missing from `reports` raises KeyError). Data without `reports` is returned as it is."""
     reports = data.pop("reports", None) or {}
     for f in data.get("facts") or []:
         for m in f.get("mentions") or []:
