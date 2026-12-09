@@ -762,3 +762,12 @@ def test_sensitivity_5_without_a_human_check_is_listed():
                          {"key": "c", "sens": {"score": 4}, "reviews": ai},
                          {"key": "d", "sens": {"score": 5}, "reviews": ai}]}
     assert [f["key"] for f in unconfirmed(payload, hidden={"d"})] == ["a"]
+
+
+def test_a_governments_own_record_backs_what_it_said():
+    from twmemokit.facts_lint import thin_c_only
+    gov = {"url": "https://www.example.gov.cn/1", "tier": "中國官方", "publisher": "示範市政府"}
+    news = {"url": "https://www.example-news.tw/1", "tier": "C", "publisher": "示範日報"}
+    assert not thin_c_only({"verdict": "確實說過", "text": "發言人稱示範方案可行", "evidence": [gov]})
+    assert not thin_c_only({"verdict": "事件屬實", "text": "示範醫院宣布新技術", "evidence": [gov, news]})
+    assert thin_c_only({"verdict": "事件屬實", "text": "示範飯店房間藏有樓梯", "evidence": [gov, news]})

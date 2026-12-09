@@ -116,6 +116,14 @@ c:
   - thecollectivehk.com
   - bjnews.com.cn
   - caixin.com
+  - ttv.com.tw          # 台視
+  - nexttv.com.tw       # 壹電視
+  - e-info.org.tw       # 環境資訊中心
+  - worldjournal.com    # 世界日報
+  - singtaousa.com      # 星島日報（美國）
+  - now.com             # Now 新聞（香港）
+  - theglobeandmail.com
+  - middleeasteye.net
 d:
   # outlets with an explicit political editorial line, or found by a regulator to have failed basic fact-checking,
   # and their sister outlets (§2.2) — on any side. Shown as 參考 (reference)

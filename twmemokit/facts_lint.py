@@ -1026,6 +1026,7 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
 
 
 THIN_OK_V = {"事件屬實", "大致屬實", "確實說過"}
+OWN_WORDS = re.compile(r"宣布|發布|公告|發言人|表示|稱")
 SOURCE_SEARCHED = "來源查證"           # the search_summary note the 來源強度 rule asks for when no second source turns up
 
 
@@ -1036,6 +1037,8 @@ def thin_c_only(c: dict) -> bool:
     tiers = [tier_for(e["url"], e.get("tier")) for e in ev]
     if {"A", "B"} & set(tiers):
         return False
+    if "中國官方" in tiers and (c.get("verdict") == "確實說過" or OWN_WORDS.search(c.get("text") or "")):
+        return False                    # what that government said or announced: its own record is the first-hand source
     return len({e.get("publisher") or urlparse(e["url"]).netloc or e["url"] for e, t in zip(ev, tiers, strict=True) if t == "C"}) < 2
 
 
