@@ -34,5 +34,8 @@
     box.removeAttribute("aria-busy");
   }
   (window.FACTS_DATA ? Promise.resolve(window.FACTS_DATA) : fetch("data/facts.json").then((r) => r.json()))
-    .then(render).catch(() => { box.innerHTML = `<p class="muted">資料載入失敗，請重新整理再試。</p>`; });
+    .then((d) => {             // reports are written once and referenced by id (facts_export.pack_reports)
+      if (d && d.reports) for (const f of d.facts || []) for (const m of f.mentions || []) if (typeof m.report === "string") m.report = d.reports[m.report];
+      return render(d);
+    }).catch(() => { box.innerHTML = `<p class="muted">資料載入失敗，請重新整理再試。</p>`; });
 })();

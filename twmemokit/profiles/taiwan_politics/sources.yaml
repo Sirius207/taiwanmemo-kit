@@ -56,6 +56,10 @@ b:
   - airitilibrary.com
   # 端傳媒: in-depth reporting with its own fact-checking
   - theinitium.com
+  # 美國之音: a public international broadcaster, like dw.com and nhk.or.jp
+  - voanews.com
+  - voachinese.com
+  - voacantonese.com
 c:
   # general mainstream media (commercial TV, newspapers, online media) — §2.2 「自由時報、聯合報等一般媒體一律是 C」
   - ltn.com.tw
