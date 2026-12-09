@@ -22,7 +22,7 @@ import re
 from pathlib import Path
 
 from twmemokit.facts_lint import lint_fact, lint_report, warn_fact, warn_report
-from twmemokit.lint_baseline import promoted
+from twmemokit.lint_baseline import base, promoted
 
 
 class LintRefused(ValueError):
@@ -33,9 +33,9 @@ def new_issues(before: dict | None, after: dict, rules, others=()) -> list[tuple
     """(field, rule, text) that `rules(after)` finds and `rules(before)` did not (nor `rules` of any of `others`: the
     other report of a merge brings its own old problems)."""
     old = [x for d in (before, *others) if d for x in rules(d)]
-    fields = {(f, rule) for f, rule, _ in old}
-    texts = {(rule, t) for _, rule, t in old}
-    return [(f, rule, t) for f, rule, t in rules(after) if (f, rule) not in fields and (rule, t) not in texts]
+    fields = {(f, base(rule)) for f, rule, _ in old}        # 「（聯合報、三立）」 → 「（三立）」 is the same problem, fewer
+    texts = {(base(rule), t) for _, rule, t in old}
+    return [(f, rule, t) for f, rule, t in rules(after) if (f, base(rule)) not in fields and (base(rule), t) not in texts]
 
 
 def _refuse(what: str, bad: list[tuple[str, str, str]]) -> None:
