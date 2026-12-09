@@ -740,3 +740,14 @@ def test_false_alarm_fixes_keep_real_problems():
     assert thin_c_only({"verdict": "事件屬實", "evidence": [{"url": "example.com/x", "tier": "C"}, "not a dict"]})
     assert thin_c_only({"verdict": "事件屬實", "evidence": ev + [{"url": "https://www.example-daily.tw/2", "tier": "C",
                                                               "publisher": "示範時報", "role": "被查核對象"}]})
+
+
+def test_single_outlet_searched_is_listed_apart():
+    from twmemokit.facts_lint import warn_payload
+    c = {"text": "示範市少了 40 座公廁", "verdict": "事件屬實",
+         "evidence": [{"url": "https://www.example-news.tw/1", "tier": "C", "publisher": "示範日報"}]}
+    def rules(claim):
+        return [w for _, w, _ in warn_payload({"facts": [{"key": "k", "mentions": [{"report_id": "r", "report": {"claims": [claim]}}]}]})]
+    assert "判定：屬實類只有一家一般媒體" in rules(c)
+    searched = {**c, "search_summary": "來源查證：示範通訊社、示範電視站內搜尋，只找到示範日報"}
+    assert rules(searched).count("判定：屬實類查無第二家來源（已查）") == 1
