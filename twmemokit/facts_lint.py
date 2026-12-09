@@ -811,6 +811,25 @@ def scam_beside_company(text: str) -> bool:
 
 
 
+QUOTED_SPEAKER = re.compile(r"^(?:（截圖）\s*([^，。；：:「」（）\s]{2,6})[：:]|([^，。；：:「」（）\s]{2,6})(?:[：:]\s*「|稱|表示|說[：:]))")
+POST_ITSELF = re.compile(r"貼文|截圖|發文者|作者|附圖|網傳|報導|新聞")    # 「貼文稱…」 is the post's own claim, judged on substance
+
+
+def quote_judged_true(c: dict) -> bool:
+    """A claim that reports someone's words (「某某：…」「某某稱…」) judged 正確 or 大致屬實: such a claim is 確實說過
+    (§6.3), or it reads as the site vouching for what was said. A reminder, since a roundup item can start with a
+    name as its heading (「某某：涉案，一審判決」) and rightly be judged on the record."""
+    m = QUOTED_SPEAKER.match(c.get("text") or "")
+    return c.get("verdict") in ("正確", "大致屬實") and bool(m) and not POST_ITSELF.search(m.group(1) or m.group(2))
+
+
+def said_label_without_said_claim(r: dict) -> bool:
+    """The summary is labelled 確實說過 but no claim is (§6.3: the claim and the summary both say 確實說過)."""
+    claims = r.get("claims") or []
+    label = (r.get("summary") or "").split("：", 1)[0].strip()
+    return label == "確實說過" and bool(claims) and all(c.get("verdict") != "確實說過" for c in claims)
+
+
 def warn_report(r: dict) -> list[tuple[str, str, str]]:
     """(field, warning, text) — privacy patterns in a report's reader-facing text, for a person to judge."""
     out = []
@@ -882,6 +901,10 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
             for i, c in claims if wrong_without_rebuttal(c)]
     out += [(f"claims[{i}].verdict", "判定：不起訴／簽結當成證實清白", c.get("text") or "")
             for i, c in claims if closed_case_as_proof(c)]
+    out += [(f"claims[{i}].verdict", "判定：轉述某人的話判正確（應判確實說過）", c.get("text") or "")
+            for i, c in claims if quote_judged_true(c)]
+    if said_label_without_said_claim(r):
+        out.append(("summary", "判定：摘要標確實說過，主張沒有判確實說過", r.get("summary") or ""))
     if re.search(r"說法屬實", r.get("summary") or "") and any(c.get("verdict") == "確實說過" for _, c in claims):
         out.append(("summary", "用語：確實說過只代表說過（摘要寫了說法屬實）", r.get("summary") or ""))
     said = " ".join([c.get("text") or "" for _, c in claims] + [e.get("title") or "" for _, c in claims

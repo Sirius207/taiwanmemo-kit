@@ -535,6 +535,22 @@ def test_said_only_means_said():
     assert any(w.startswith("用語：確實說過只代表說過") for w in _warns(r))
 
 
+def test_a_quote_judged_true_is_flagged():
+    assert "判定：轉述某人的話判正確（應判確實說過）" in _warns({"claims": [_claim(text="（截圖）示範市長：橋三年內完工")]})
+    assert "判定：轉述某人的話判正確（應判確實說過）" in _warns({"claims": [_claim(text="示範市長稱橋三年內完工", verdict="大致屬實")]})
+    assert "判定：轉述某人的話判正確（應判確實說過）" not in _warns({"claims": [_claim(text="示範市長：橋三年內完工", verdict="確實說過")]})
+    assert "判定：轉述某人的話判正確（應判確實說過）" not in _warns({"claims": [_claim(text="示範市三座橋已完工")]})
+    assert "判定：轉述某人的話判正確（應判確實說過）" not in _warns({"claims": [_claim(text="示範區：三座橋已完工")]})
+    assert "判定：轉述某人的話判正確（應判確實說過）" not in _warns({"claims": [_claim(text="貼文稱三座橋已完工")]})
+
+
+def test_a_said_summary_needs_a_said_claim():
+    r = {"summary": "確實說過：示範市長說要蓋三座橋。", "claims": [_claim()]}
+    assert "判定：摘要標確實說過，主張沒有判確實說過" in _warns(r)
+    r["claims"] = [_claim(verdict="確實說過")]
+    assert "判定：摘要標確實說過，主張沒有判確實說過" not in _warns(r)
+
+
 def test_a_plea_needs_a_source_that_says_so():
     r = {"summary": "事件屬實：示範議員認罪。", "claims": [_claim(text="示範議員坦承收錢")]}
     assert "用語：寫了認罪，主張與來源都沒有" in _warns(r)
