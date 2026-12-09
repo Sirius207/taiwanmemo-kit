@@ -775,12 +775,18 @@ def undated_sources(c: dict) -> int:
 
 
 ONGOING = re.compile(r"仍在|仍未|尚未|審查中|審理中|偵查中|至今|迄今|目前仍")
+SAID_BEFORE = re.compile(r"稱|表示|說|指出?|自述|供稱|作證|回應")    # 「某部長稱協定尚未生效」 reports what was said then
+NOT_A_STATE = re.compile(r"偵查中羈押|審判中羈押|尚未死亡")              # a legal term or testimony, not a status
 
 
 def ongoing_without_as_of(text: str) -> bool:
-    """§6.1: a state that can change (「尚未」「審理中」) says 「截至〇〇」 so a reader knows when it was true."""
+    """§6.1: a state that can change (「尚未」「審理中」) says 「截至〇〇」 so a reader knows when it was true; a dated
+    clause (「2025-12 時尚未付委」, 「當時仍在審」) already says when."""
     t = QUOTED.sub("", text or "")
-    return bool(ONGOING.search(t)) and not re.search(r"截至|截止|為止|\d{4}[-年]\d{1,2}[-月]", t)
+    if re.search(r"截至|截止|為止|當時|\d{4}[-年]\d{1,2}(?:[-月]|(?!\d))", t):
+        return False
+    return any((m := ONGOING.search(cl)) and not SAID_BEFORE.search(cl[:m.start()]) and not NOT_A_STATE.search(cl)
+               for cl in re.split(r"[，。；！？]", t))
 
 
 REPOSTER = re.compile(r"Yahoo|雅虎|LINE ?TODAY|LINE ?Today|MSN|PChome|HiNet|Google 新聞", re.I)

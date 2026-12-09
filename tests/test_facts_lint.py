@@ -587,6 +587,10 @@ def test_sources_dates_portals_and_as_of():
     assert "寫法：狀態沒寫截至何時" in ws
     c["explanation"] = "據示範日報報導，截至 2026-01-02 示範橋尚未完工。"
     assert "寫法：狀態沒寫截至何時" not in _warns({"claims": [c]})
+    for dated in ("據示範日報報導，2026-01 時示範橋尚未完工。", "據示範日報報導，當時示範橋仍在施工。",
+                  "據示範日報報導，示範局長稱示範橋尚未完工。", "草案把偵查中羈押期限縮短。"):
+        c["explanation"] = dated
+        assert "寫法：狀態沒寫截至何時" not in _warns({"claims": [c]})
 
 
 def test_scam_method_beside_a_company_and_internal_data_names():
