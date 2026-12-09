@@ -751,3 +751,14 @@ def test_single_outlet_searched_is_listed_apart():
     assert "判定：屬實類只有一家一般媒體" in rules(c)
     searched = {**c, "search_summary": "來源查證：示範通訊社、示範電視站內搜尋，只找到示範日報"}
     assert rules(searched).count("判定：屬實類查無第二家來源（已查）") == 1
+
+
+def test_sensitivity_5_without_a_human_check_is_listed():
+    from twmemokit.tools.sens_unconfirmed import unconfirmed
+    ai = [{"by": "Claude", "kind": "初查"}]
+    human = ai + [{"by": "人工", "kind": "確認"}]
+    payload = {"facts": [{"key": "a", "sens": {"score": 5}, "reviews": ai},
+                         {"key": "b", "sens": {"score": 5}, "reviews": human},
+                         {"key": "c", "sens": {"score": 4}, "reviews": ai},
+                         {"key": "d", "sens": {"score": 5}, "reviews": ai}]}
+    assert [f["key"] for f in unconfirmed(payload, hidden={"d"})] == ["a"]
