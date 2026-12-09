@@ -92,7 +92,7 @@ PLACES = "|".join(_L.get("places") or ["-"])    # counties, cities, districts (p
 # a victim of a sexual or abuse case named by relation or job title can be found by people who know them (§9.1)
 VICTIM_TIE = re.compile(r"(?:性侵|猥褻|性騷|偷拍|虐童|虐待|不當對待).{0,15}(?:女?課長|女?科長|外甥|姪子|姪女|繼女|養女|下屬|部屬|同事)"
                         r"|(?:課長|科長|外甥|姪子|姪女|繼女|養女|下屬|部屬)(?:遭|被).{0,8}(?:性侵|猥褻|性騷|偷拍|虐)")
-GENERIC_KG = re.compile(rf"(?:一家|私立|公立|該|這家|某|一所|家|間|市立|非營利|立案|區|市|縣|對|的|在|起|與|和|及|於|席|另|各|件|是|全|多|名|些|為|到|向|被|由|從|{PLACES})$")
+GENERIC_KG = re.compile(rf"(?:一家|私立|公立|該|這家|某|一所|家|間|市立|非營利|立案|區|市|縣|對|的|在|起|與|和|及|於|席|另|各|件|是|全|多|名|些|為|到|向|被|由|從|取得|召開|遭|後|說|稱|要求|沒有|{PLACES})$")
 VERDICTS = {"正確", "大致屬實", "缺乏脈絡", "部分錯誤", "錯誤", "證據不足", "無法確認", "屬於意見", "事實釐清",
             "確實說過", "事件屬實", "政策屬實", "數據正確"}
 MUST_EXPLAIN = {"正確", "大致屬實", "缺乏脈絡", "部分錯誤", "錯誤", "確實說過", "事件屬實", "政策屬實", "數據正確"}  # say what it rests on or what is off (無法確認／證據不足 show their search trail)
@@ -113,7 +113,7 @@ TITLE_ATTRIB = re.compile(rf"網傳|被指|遭指|被控|指控|質疑|說法|�
 
 
 # in 本站's summaries, explanations and post notes: the clearly evaluative words, checked sentence by sentence
-OWN_LOADED = re.compile(r"逼問|正告|痛批|狂批|怒批|怒嗆|狂嗆|開嗆|嗆聲|(?<!變)酸(?!性|雨|辣|菜|奶|鹼|痛|梅|甜|楚)|轟(?!炸|動|隆)|卸責|甩鍋|護航|抹黑|作秀|打臉|賣國|洗腦|封殺|癱瘓|扭曲|謠言|造謠|惡意(?!程式|檔案|軟體|連結)|掐頭去尾|側翼|強推|強行|羞辱|阻擾|推給|說謊"
+OWN_LOADED = re.compile(r"逼問|正告|痛批|狂批|怒批|怒嗆|狂嗆|開嗆|嗆聲|(?<![變列])酸(?!性|雨|辣|菜|奶|鹼|痛|梅|甜|楚)|轟(?!炸|動|隆)|卸責|甩鍋|護航|抹黑|作秀|打臉|賣國|洗腦|封殺|癱瘓|扭曲|謠言|造謠|惡意(?!程式|檔案|軟體|連結)|掐頭去尾|側翼|強推|強行|羞辱|阻擾|推給|說謊"
                         # §10.4 point 4: words that judge someone's motive or side (2026-12 review)
                         r"|改口|親藍|親綠|脫產|喬事|等同官方確認|問[一-鿿]答[一-鿿]")
 # principles §9.4: a crime word in our own text says the case stage in the same sentence
@@ -397,7 +397,7 @@ def lint_payload(payload: dict) -> list[tuple[str, str, str]]:
 ATTACK = re.compile(r"說謊|撒謊|謊稱|騙票|造謠|謠言|抹黑|潑髒水|甩鍋|卸責|推給|推卸|護航|洗白|斷章取義|掐頭去尾|扭曲|捏造|惡意|刻意|癱瘓|擺爛|作秀"
                     r"|賣台|舔共|打臉|吃案|黑箱|自肥|強行|強推|硬推|封殺|阻擾|阻撓|羞辱|偽造|送財團|圖利財團|親中媒體|網軍|水軍|側翼"
                     r"|謊報|詐騙|圖利|貪污|收賄|共諜|賄選|造假|假帳號|假圖"
-                    r"|逼問|正告|痛批|狂批|怒批|怒嗆|狂嗆|開嗆|嗆聲|(?<!變)酸(?!性|雨|辣|菜|奶|鹼|痛|梅|甜|楚)|轟(?!炸|動|隆)")      # tone verbs (逼問, 酸, 正告…): rewrite as 追問, 批評, 稱
+                    r"|逼問|正告|痛批|狂批|怒批|怒嗆|狂嗆|開嗆|嗆聲|(?<![變列])酸(?!性|雨|辣|菜|奶|鹼|痛|梅|甜|楚)|轟(?!炸|動|隆)")      # tone verbs (逼問, 酸, 正告…): rewrite as 追問, 批評, 稱
 _SHUO = r"(?<![小傳學遊游據解演])說(?!明書|服|法不一)"
 SAID_BY = re.compile(rf"網傳|被指|遭指|被控|指控|嘆|質疑|說法|回應|表示|認為|主張|報告|報導|聲明|起訴書|判決|掌握|疑似|新聞卡|標題"
                      rf"|批評|轟|嗆|罵|怒|{_ZHI}|{_CHENG}|{_PI}|{_SHUO}")
@@ -523,8 +523,8 @@ def judicial_detail_thin(c: dict) -> bool:
 
 
 AGENCY_SHORT = {"中央選舉委員會": ("中選會",), "臺灣高等檢察署": ("高檢署",), "台灣高等檢察署": ("高檢署",),
-                "公民監督國會聯盟": ("公督盟",), "內政部移民署": ("移民署",), "國防部空軍司令部": ("空軍",),
-                "全國法規資料庫": ("法第", "條例", "憲法")}   # a publisher the explanation calls by its short name
+                "公民監督國會聯盟": ("公督盟",), "內政部移民署": ("移民署",), "國防部空軍司令部": ("空軍",), "中華民國空軍": ("空軍",),
+                "全國法規資料庫": ("法第", "條例", "憲法", "》第", "法》")}   # a publisher the explanation calls by its short name
 
 
 def unsourced_explanation(c: dict) -> bool:
@@ -858,7 +858,7 @@ def scam_beside_company(text: str) -> bool:
 
 
 QUOTED_SPEAKER = re.compile(r"^(?:（截圖）\s*([^，。；：:「」（）\s]{2,6})[：:]|([^，。；：:「」（）\s]{2,6})(?:[：:]\s*「|稱|表示|說[：:]))")
-POST_ITSELF = re.compile(r"貼文|截圖|發文者|作者|附圖|網傳|報導|新聞")    # 「貼文稱…」 is the post's own claim, judged on substance
+POST_ITSELF = re.compile(r"貼文|截圖|發文者|作者|附圖|網傳|報導|新聞|檢方|水利署|自")   # 自稱: the person on themself    # 「貼文稱…」 is the post's own claim, judged on substance
 
 
 def quote_judged_true(c: dict) -> bool:

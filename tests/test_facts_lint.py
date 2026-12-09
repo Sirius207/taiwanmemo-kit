@@ -640,3 +640,9 @@ def test_suicide_title_is_checked_after_the_public_redaction():
 def test_generic_words_before_kindergarten_are_not_a_name():
     from twmemokit.facts_lint import warnings
     assert not any("幼兒園" in w for w in warnings("示範市各幼兒園與這件幼兒園案件都在調查"))
+
+
+def test_more_false_alarms_are_quiet():
+    from twmemokit.facts_lint import loaded_sentence, warnings
+    assert not loaded_sentence("示範市議員說倉庫存放邦克列酸")
+    assert not any("幼兒園" in w for w in warnings("北市法務局召開幼兒園消費爭議協調會"))
