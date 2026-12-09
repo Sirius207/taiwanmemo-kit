@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from urllib.parse import urlparse
 
 from twmemokit import profile
 from twmemokit.evidence_tiers import tier_for
@@ -68,6 +69,7 @@ _SEX_OFFENCE = r"(?:猥褻|性侵|性騷|性剝削|性影像|性交易|強制性
 PRIVACY_RULES["性犯罪被害人寫了年齡"] = ("§9.1", rf"{_VICTIM_AGE}[^。！？!?\n]*?{_SEX_OFFENCE}|{_SEX_OFFENCE}[^。！？!?\n]*?{_VICTIM_AGE}")
 PRIVACY_IN_TITLES = {"性犯罪被害人寫了年齡"}     # privacy_lint.py also reads source titles for these (the page shows them)
 PRIVACY = {name: re.compile(pat) for name, (_, pat) in PRIVACY_RULES.items()}
+HEALTH_LAW = re.compile(r"(?:失智|精神疾病|愛滋|HIV)[^，。；]{0,8}?(?:條例|草案|法案|(?<![無說辦違方作看想手])法(?=[第修草，。；]|$))")   # 「某某疾病照護條例草案」 names a bill, not a person's health
 # 選罷法 §53: no polls about candidates or the election from 10 days before the vote until polls close; the
 # live site counts as publishing, so poll facts must be hidden (public-hide.txt) and the site redeployed before
 # the window opens. privacy_lint.py warns from POLL_WARN_DAYS before it and blocks the deploy inside it.
@@ -118,7 +120,7 @@ OWN_LOADED = re.compile(r"逼問|正告|痛批|狂批|怒批|怒嗆|狂嗆|開�
                         r"|改口|親藍|親綠|脫產|喬事|等同官方確認|問[一-鿿]答[一-鿿]")
 # principles §9.4: a crime word in our own text says the case stage in the same sentence
 CRIME = re.compile(r"謊報|圖利|詐騙|詐欺|遭詐|造假|偽造|吃案|貪污|收賄|共諜|賄選|洗錢|背信|侵占")
-CRIME_SAID = re.compile(r"評論|評價|說法|貼文|網傳|報導|稱|指|批|質疑")      # someone's claim, not 本站's finding
+CRIME_SAID = re.compile(r"評論|評價|說法|貼文|網傳|報導|稱|指|批|質疑|談話|所提")      # someone's claim, not 本站's finding
 STAGE = re.compile(r"簽結|起訴|判決|判刑|判處|判\d|判[一二三四五六七八九十]|[一二三]審|更[一二三]審|改判|宣判|定讞|不起訴|緩起訴|他字案|偵查|偵辦|移送|未確定|尚未判決|上訴|無罪|檢方指|涉嫌|罪嫌|羈押|收押|聲押|交保|搜索|約談|法第|條文|續押|裁定|判有罪|有罪|查扣")
 OWN_ATTRIB = re.compile(r"主張|認為|表示|報告|報導|所稱|說|評論|評價")
 
@@ -130,7 +132,9 @@ def loaded_sentence(text: str) -> bool:
 
 
 # statute and place names that contain a loaded or crime word (貪污治罪條例, 澄清湖), and debates about a legal standard
-LEGAL_NAME = re.compile(r"[\u4e00-\u9fff]{0,10}條例|詐騙園區|[\u4e00-\u9fff]{0,6}修正案|澄清湖|[\u4e00-\u9fff]{0,2}認定標準")
+# a platform's rule (「遭平台以違反某某規則停權」), and a class of offender a rule names (「背信犯不得擔任理事」)
+LEGAL_NAME = re.compile(r"[\u4e00-\u9fff]{0,10}條例|詐騙園區|[\u4e00-\u9fff]{0,6}修正案|澄清湖|[\u4e00-\u9fff]{0,2}認定標準"
+                        r"|違反[\u4e00-\u9fff、]{0,8}?(?:規則|政策)|[\u4e00-\u9fff]{2}犯(?=不得|可以?|者)")
 
 
 def title_issue(title: str) -> bool:
@@ -160,7 +164,7 @@ def lint(text: str) -> list[str]:
 def warnings(text: str) -> list[str]:
     """Privacy patterns for a person to judge (not blocking)."""
     t = QUOTED.sub("", text or "")
-    out = [f"隱私：{name}" for name, pat in PRIVACY.items() if pat.search(t)]
+    out = [f"隱私：{name}" for name, pat in PRIVACY.items() if pat.search(HEALTH_LAW.sub("", t) if name == "健康狀況" else t)]
     if any(not GENERIC_KG.search(m.group(1)) for m in KINDERGARTEN.finditer(t)):
         out.append("隱私：幼兒園名稱")
     if VICTIM_TIE.search(t):
@@ -437,7 +441,9 @@ def wrong_beside_true(mention: dict) -> list[tuple[dict, str, str]]:
 
 
 # principles §4: a figure or accusation from one side (councillor, party, candidate) alone doesn't make a claim 正確
-ONE_SIDE = re.compile(r"(議員|立委|黨團|發言人|參選人|候選人|黨部|競總|陣營)[^。；，]{0,14}?(質詢|指出|指稱|爆料|記者會|批評|批|稱|指)")
+# 「開記者會」 is an event, not a statement; 「只指」 is about what a word refers to
+ONE_SIDE = re.compile(rf"(議員|立委|黨團|發言人|參選人|候選人|黨部|競總|陣營)([^。；，]{{0,14}}?)"
+                      rf"(質詢|指出|指稱|爆料|(?<![開行])記者會|批評|{_PI}|{_CHENG}|(?<!只){_ZHI})")
 SAYS = re.compile(r"說|稱|指|批|表示|質疑|宣稱|強調")
 # the explanation already says what else supports it: the other side confirmed or did not deny, or a record
 BACKED = re.compile(r"未否認|沒有否認|證實|承認|坦承|附圖為|議事錄|會議紀錄|公報|說是")
@@ -462,6 +468,9 @@ TITLED = re.compile(r"(?:立委|議員|市長|縣長|鄉長|鎮長|局長|部長
                     r"[一-鿿]{2,3}")                              # 「立委王示範」, not 「董事長勾結」
 CHARGES = re.compile(r"起訴|彈劾|糾正|罪嫌")                                  # an official act that names whom it charges after it
 CENSURED = re.compile(r"(?:糾正|彈劾)[^。；]{0,20}?(?:府|院|部|署|局|處|所|公司)")
+PASSIVE = re.compile(r"[被遭](?!告)[^，。；的]{0,10}$")
+AGENCY_NAMED = re.compile(r"[一-鿿]{2,8}(?:政府|市府|縣府|公所|(?<![內全外細幹])部|署|局|(?<![好益壞難用到])處|公司)(?=[^。；，]{0,4}$)")   # 「…稱示範市政府隱匿」
+SPEAKS = re.compile(r"\s*(?:\d{4}[-年]\d{1,2}(?:[-月]\d{1,2}日?)?\s*)?(?:稱|表示|說|指出|批評|質疑)")
 
 
 def accused_no_response(f: dict) -> str:
@@ -469,7 +478,9 @@ def accused_no_response(f: dict) -> str:
     from them (§8.1), else "". Points count: a 支持方 point, or a point where the accused speaks. Left alone: a final or
     favourable outcome, a statute or proposal, a vote, an international-only fact, a regime's charge, and an unnamed
     suspect (「一名陳姓男子」), whose answer the reader cannot place anyway."""
-    if f.get("type") in ("法規", "提案", "表決") or SETTLED.search(f.get("text") or "") or ACCUSE_REGIME.search(f.get("text") or ""):
+    pts = " ".join(point_parts(p)["text"] for p in f.get("points") or [])
+    if f.get("type") in ("法規", "提案", "表決") or SETTLED.search((f.get("text") or "") + " " + pts) \
+            or ACCUSE_REGIME.search(f.get("text") or ""):
         return ""
     rt = f.get("region_topics") or []
     if rt and all(isinstance(x, list) and x and x[0] == "國際" for x in rt):
@@ -492,9 +503,15 @@ def accused_no_response(f: dict) -> str:
             return ""                       # a named side spoke before the charge, outside the sentence where it makes it
     start = max(body.rfind(c, 0, m.start()) for c in "。；：") + 1        # the accused is named in the accusation's sentence
     sent = body[start:sentence_end(m.end())]
-    if not CHARGES.match(m.group(0)):       # 「王示範涉嫌…」: the accused comes first; 「起訴王示範」「糾正某局」 name them after
+    if body[m.end():m.end() + 1] != "的" and (pv := PASSIVE.search(sent[:m.start() - start])):   # 「被起訴的王示範」 names them after  # 「…共 3 人被起訴」「…，遭某地檢署起訴」: the accused is the subject
+        cut = sent.rfind("，", 0, pv.start())                  # of the clause before 被／遭, or of the clause before that
+        sent = sent[cut + 1:pv.start()] if sent[cut + 1:pv.start()].strip() else sent[sent.rfind("，", 0, max(cut, 0)) + 1:max(cut, 0)]
+    elif not CHARGES.match(m.group(0)):     # 「王示範涉嫌…」: the accused comes first; 「起訴王示範」「糾正某局」 name them after
         sent = sent[:m.start() - start]
-    named = any(a in sent for a in accused) or TITLED.search(sent) or CENSURED.search(sent)
+    def accused_in(rx: re.Pattern) -> bool:  # a name followed by 「稱」「表示」 is the one speaking, not the one accused
+        return any(not SPEAKS.match(sent, x.end()) for x in rx.finditer(sent))
+    named = any(accused_in(re.compile(re.escape(a))) for a in accused) or accused_in(TITLED) or CENSURED.search(sent) \
+        or any(not ACCUSER.search(x.group(0)) for x in AGENCY_NAMED.finditer(sent))
     return m.group(0) if named else ""
 
 
@@ -515,7 +532,7 @@ def judicial_detail_thin(c: dict) -> bool:
         return False
     if not (c.get("no_official_record") or no_record_text(c.get("text") or "")):
         return False
-    ev = [(tier_for(e.get("url") or "", e.get("tier")), e.get("publisher") or e.get("url", "").split("/")[2:3][0] if e.get("url") else "")
+    ev = [(tier_for(e.get("url") or "", e.get("tier")), e.get("publisher") or urlparse(e["url"]).netloc if e.get("url") else "")
           for e in c.get("evidence") or [] if e.get("url")]
     if any(t in ("A", "B") for t, _ in ev):
         return False
@@ -682,14 +699,43 @@ def media_only_unattributed(f: dict) -> bool:
     return f.get("needs_sources") in ("c_only", "single") and not MEDIA_SAID.search(f.get("text") or "")
 
 
+def _bigrams(t: str) -> set[str]:
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+BACK_REF = re.compile(r"此事|這件事|此說|上述|這項")
+
+
+def support_sentences(explanation: str, claim: str) -> list[str]:
+    """The sentences of an explanation (quotes left out) the verdict rests on: the one sharing the most two-character
+    pieces with the claim, any other sharing at least two, and any that refers back (「此事」「上述」). The rest
+    usually tell who reacted or who spotted an error."""
+    cb = _bigrams(QUOTED.sub("", claim))
+    sents = [x for x in re.split(r"[。；]", QUOTED.sub("", explanation or "")) if x.strip()]
+    if not sents:
+        return []
+    top = max(sents, key=lambda x: len(_bigrams(x) & cb))
+    return [x for x in sents if x is top or len(_bigrams(x) & cb) >= 2 or BACK_REF.search(x)]
+
+
 def one_side_claim(c: dict) -> bool:
-    """A 正確-type verdict whose explanation rests on a politician's statement, with no A/B source."""
-    if c.get("verdict") not in ("正確", "數據正確", "事件屬實") or SAYS.search(c.get("text") or ""):
+    """A 正確-type verdict whose explanation rests on a politician's statement, with no A/B source. Only the sentences
+    the verdict rests on are read (support_sentences), and a politician who is the claim's own subject (「立委某某質詢…」
+    for a claim about that questioning, with no figure or 「揭露」 in it) is what happened, not a side's account of it."""
+    text = c.get("text") or ""
+    if c.get("verdict") not in ("正確", "數據正確", "事件屬實") or SAYS.search(text):
         return False
     tiers = {tier_for(e.get("url") or "", e.get("tier")) for e in c.get("evidence") or [] if e.get("role") != "被查核對象"}
     e = c.get("explanation") or ""
     backed = BACKED.search(e) or (RESPONDED.search(e) and not DENIED.search(e))
-    return bool(ONE_SIDE.search(e)) and not backed and not tiers & {"A", "中國官方"}   # a B outlet relaying the councillor is still one side
+    def own_act(m: re.Match) -> bool:   # 「王某與部長爭…」 for 「立委王某質詢部長」: the act is the claim, not a figure from it
+        name = m.group(2).strip()[:3]
+        return len(name) >= 2 and name[:2] in text and not re.search(r"\d|揭露|爆料|指出", text)
+    def labelled(m: re.Match) -> bool:  # the explanation already says so: 「這是某某的說法」
+        name = m.group(2).strip()[:3]
+        return len(name) >= 2 and bool(re.search(rf"{re.escape(name[:2])}[一-鿿]?的(?:說法|指控|主張)", e))
+    side = any(not own_act(m) and not labelled(m) for x in support_sentences(e, text) for m in ONE_SIDE.finditer(x))
+    return side and not backed and not tiers & {"A", "中國官方"}   # a B outlet relaying the councillor is still one side
 
 
 TRUE_SET = {"正確", "大致屬實", "事件屬實", "政策屬實", "數據正確", "確實說過"}
@@ -825,12 +871,13 @@ def ongoing_without_as_of(text: str) -> bool:
 
 
 REPOSTER = re.compile(r"Yahoo|雅虎|LINE ?TODAY|LINE ?Today|MSN|PChome|HiNet|Google 新聞", re.I)
+REPOSTED_AT = re.compile(r"[（(][^）)]*(?:刊登|轉載)[^）)]*[）)]")        # 「某新聞網（Yahoo 新聞刊登）」 names the outlet
 
 
 def reposted_publisher(c: dict) -> list[str]:
     """§6.2: a portal that reposts another outlet's story: name the outlet that wrote it."""
     return sorted({e.get("publisher") for e in c.get("evidence") or []
-                   if isinstance(e, dict) and REPOSTER.search(e.get("publisher") or "")
+                   if isinstance(e, dict) and REPOSTER.search(REPOSTED_AT.sub("", e.get("publisher") or ""))
                    and "編輯室" not in (e.get("publisher") or "")})         # 「Yahoo 新聞編輯室」 writes its own stories
 
 
@@ -857,7 +904,9 @@ def scam_beside_company(text: str) -> bool:
 
 
 
-QUOTED_SPEAKER = re.compile(r"^(?:（截圖）\s*([^，。；：:「」（）\s]{2,6})[：:]|([^，。；：:「」（）\s]{2,6})(?:[：:]\s*「|稱|表示|說[：:]))")
+# 「某某：「…」」 is a quote only when the quote ends the clause; 「某某：「晨星」基金會…」 names something
+QUOTED_SPEAKER = re.compile(r"^(?:（截圖）\s*([^，。；：:「」（）\s]{2,6})[：:]|([^，。；：:「」（）\s]{2,6})(?:[：:]\s*「[^」]+」(?=[，。；、]|$)|稱|表示|說[：:]))")
+JUDGES_SAYING = re.compile(r"，[^，]*(?:與.{0,12}不符|有誤)$")      # the claim goes on to judge what was said: its substance is judged
 POST_ITSELF = re.compile(r"貼文|截圖|發文者|作者|附圖|網傳|報導|新聞|檢方|水利署|自")   # 自稱: the person on themself    # 「貼文稱…」 is the post's own claim, judged on substance
 
 
@@ -866,7 +915,8 @@ def quote_judged_true(c: dict) -> bool:
     (§6.3), or it reads as the site vouching for what was said. A reminder, since a roundup item can start with a
     name as its heading (「某某：涉案，一審判決」) and rightly be judged on the record."""
     m = QUOTED_SPEAKER.match(c.get("text") or "")
-    return c.get("verdict") in ("正確", "大致屬實") and bool(m) and not POST_ITSELF.search(m.group(1) or m.group(2))
+    return (c.get("verdict") in ("正確", "大致屬實") and bool(m) and not POST_ITSELF.search(m.group(1) or m.group(2))
+            and not JUDGES_SAYING.search(c.get("text") or ""))
 
 
 def said_label_without_said_claim(r: dict) -> bool:
@@ -975,6 +1025,19 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
     return out
 
 
+THIN_OK_V = {"事件屬實", "大致屬實", "確實說過"}
+
+
+def thin_c_only(c: dict) -> bool:
+    """No A/B source and fewer than two general-media (C) outlets (principles 來源強度: C only needs two or three
+    independent outlets). Outlets are told apart by publisher, else by the site's domain."""
+    ev = [e for e in c.get("evidence") or [] if isinstance(e, dict) and e.get("url") and e.get("role") != "被查核對象"]
+    tiers = [tier_for(e["url"], e.get("tier")) for e in ev]
+    if {"A", "B"} & set(tiers):
+        return False
+    return len({e.get("publisher") or urlparse(e["url"]).netloc or e["url"] for e, t in zip(ev, tiers, strict=True) if t == "C"}) < 2
+
+
 SUICIDE_TITLE = re.compile(r"輕生|自殺|自縊|燒炭|跳樓|墜樓身亡")
 
 
@@ -992,6 +1055,8 @@ def warn_payload(payload: dict, redact=()) -> list[tuple[str, str, str]]:
                 if c.get("verdict") == "正確" and not {tier_for(e.get("url") or "", e.get("tier"))
                                                       for e in c.get("evidence") or []} & {"A", "B"}:
                     out.append((m.get("report_id", ""), "判定：正確沒有 A／B 級來源", c.get("text") or ""))
+                elif c.get("verdict") in THIN_OK_V and thin_c_only(c):
+                    out.append((m.get("report_id", ""), "判定：屬實類只有一家一般媒體", c.get("text") or ""))
             for p in m.get("posts") or []:
                 pid, v = p.get("post_id"), p.get("verdict")
                 if v and v not in ("屬於意見",) and not p.get("claims"):
@@ -1019,16 +1084,36 @@ def warn_payload(payload: dict, redact=()) -> list[tuple[str, str, str]]:
     return list(dict.fromkeys(out))
 
 
-def same_claim_conflicts(payload: dict, ratio: float = 0.6) -> list[tuple[str, str, str]]:
+NUMBERS = re.compile(r"[\d,.\-–~～]+")
+
+
+def verdict_ok_pairs() -> set[tuple[str, frozenset]]:
+    """(fact key, {report, report}) the organizer decided may be judged differently (paths.MERGE_DECISIONS
+    "verdict_ok", written by `merge_candidates verdict-ok`)."""
+    import json
+    from twmemokit import paths
+    p = paths.MERGE_DECISIONS
+    d = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    return {(x["fact"], frozenset((x["a"], x["b"]))) for x in d.get("verdict_ok") or []}
+
+
+def same_claim_conflicts(payload: dict, ratio: float = 0.6, ok: set | None = None) -> list[tuple[str, str, str]]:
     """Claims under the same fact, from different reports, that say nearly the same thing but one is judged 屬實-type
-    and the other not (the 老福法 subsidy case): the same substance should get the same verdict."""
+    and the other not (a subsidy cut judged 事件屬實 in one report and 缺乏脈絡 in another): the same substance should get the same verdict. Numbers are left out
+    of the comparison (two claims sharing a figure can say different things), two roundup overviews are not compared,
+    and pairs the organizer decided may differ (`ok`, default verdict_ok_pairs()) are skipped."""
     from difflib import SequenceMatcher
+    ok = verdict_ok_pairs() if ok is None else ok
     out = []
     for f in payload.get("facts") or []:
-        cs = [(m.get("report_id", ""), c.get("text") or "", c.get("verdict")) for m in f.get("mentions") or []
+        key = f.get("key", "")
+        cs = [(m.get("report_id", ""), c.get("text") or "", c.get("verdict"), ROUNDUP.search(c.get("explanation") or ""))
+              for m in f.get("mentions") or []
               for c in (m.get("report") or {}).get("claims") or [] if c.get("verdict") not in ("屬於意見", None)]
-        for i, (r1, t1, v1) in enumerate(cs):
-            for r2, t2, v2 in cs[i + 1:]:
-                if r1 != r2 and (v1 in TRUE_V) != (v2 in TRUE_V) and SequenceMatcher(None, t1, t2).ratio() >= ratio:
-                    out.append((f.get("key", ""), "同一件事判定不一致", f"{r1}「{t1[:30]}」{v1}／{r2}「{t2[:30]}」{v2}"))
+        for i, (r1, t1, v1, u1) in enumerate(cs):
+            for r2, t2, v2, u2 in cs[i + 1:]:
+                if r1 == r2 or (v1 in TRUE_V) == (v2 in TRUE_V) or (u1 and u2) or (key, frozenset((r1, r2))) in ok:
+                    continue
+                if SequenceMatcher(None, NUMBERS.sub("", t1), NUMBERS.sub("", t2)).ratio() >= ratio:
+                    out.append((key, "同一件事判定不一致", f"{r1}「{t1[:30]}」{v1}／{r2}「{t2[:30]}」{v2}"))
     return out
