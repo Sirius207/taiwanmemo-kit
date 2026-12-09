@@ -717,14 +717,17 @@ def wrong_without_rebuttal(c: dict) -> bool:
     return c.get("verdict") == "錯誤" and bool(ev) and not any("反駁" in (e.get("role") or "") for e in ev)
 
 
-CLOSED = re.compile(r"簽結|不起訴|無罪|查無不法")
-CLEARED = re.compile(r"證實|清白|造謠|抹黑|誣告|冤枉")
+CLOSED = re.compile(r"簽結|(?<!起訴或)不起訴|無罪|查無不法")
+CLEARED = re.compile(r"證實(?:清白|無|沒有|並無|根本)|清白|造謠|抹黑|誣告|冤枉")
 
 
 def closed_case_as_proof(c: dict) -> bool:
-    """§4: a closed case, 不起訴 or 無罪 does not prove someone innocent nor the accuser a liar."""
-    return (c.get("verdict") in TRUE_SET and bool(CLOSED.search(c.get("explanation") or ""))
-            and bool(CLEARED.search(c.get("text") or "")))
+    """§4: a closed case, 不起訴 or 無罪 does not prove someone innocent nor the accuser a liar. 大致屬實 is the most
+    §4 allows for such a claim, with the explanation giving the actual legal result, so it passes; words inside quotes
+    (the post's own 「抹黑」) don't count."""
+    return (c.get("verdict") in TRUE_SET and c.get("verdict") != "大致屬實"
+            and bool(CLOSED.search(c.get("explanation") or ""))
+            and bool(CLEARED.search(QUOTED.sub("", c.get("text") or ""))))
 
 
 ADMITTED = re.compile(r"(?<![不否])認罪")
@@ -753,6 +756,7 @@ def title_states_unproven(r: dict, ratio: float = 0.7) -> str:
 
 
 UNCHECKED_PART = re.compile(r"本次未查[^。]*")
+NOT_ACCUSATION = re.compile(r"檢舉[^、，；]{0,6}獎金|詐騙園區|防詐|反詐")   # a crime word that accuses no one
 
 
 def roundup_unchecked_crime(r: dict) -> str:
@@ -760,7 +764,7 @@ def roundup_unchecked_crime(r: dict) -> str:
     if r.get("verdict_tag") not in TRUE_V or not ROUNDUP.search(r.get("summary") or ""):
         return ""
     m = UNCHECKED_PART.search(r.get("summary") or "")
-    return m.group(0) if m and CRIME.search(m.group(0)) else ""
+    return m.group(0) if m and CRIME.search(NOT_ACCUSATION.sub("", m.group(0))) else ""
 
 
 def undated_sources(c: dict) -> int:

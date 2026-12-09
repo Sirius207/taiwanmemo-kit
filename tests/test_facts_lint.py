@@ -528,6 +528,10 @@ def test_wrong_needs_a_rebutting_source():
 def test_a_closed_case_is_not_proof_of_innocence():
     c = _claim(text="示範議員遭抹黑，已證實清白", verdict="事件屬實", explanation="據示範日報報導，地檢署已簽結。")
     assert "判定：不起訴／簽結當成證實清白" in _warns({"claims": [c]})
+    c["verdict"] = "大致屬實"           # the most §4 allows, with the legal result in the explanation
+    assert "判定：不起訴／簽結當成證實清白" not in _warns({"claims": [c]})
+    c = _claim(text="示範大橋被「抹黑」後證實重要", explanation="據示範日報報導，地檢署已簽結。")
+    assert "判定：不起訴／簽結當成證實清白" not in _warns({"claims": [c]})
 
 
 def test_said_only_means_said():
@@ -570,6 +574,8 @@ def test_a_roundup_with_an_unchecked_crime_is_flagged():
     r = {"summary": "大致屬實（彙整，抽查 3／5）：示範清單大致屬實。本次未查：示範議員貪污", "verdict_tag": "大致屬實",
          "claims": [_claim(verdict="大致屬實")]}
     assert any(w.startswith("判定：彙整未查的罪名指控") for w in _warns(r))
+    r["summary"] = "大致屬實（彙整，抽查 3／5）：示範清單大致屬實。本次未查：詐騙園區、檢舉賄選獎金"
+    assert not any(w.startswith("判定：彙整未查的罪名指控") for w in _warns(r))
 
 
 def test_sources_dates_portals_and_as_of():
