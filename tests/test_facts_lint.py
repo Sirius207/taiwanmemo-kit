@@ -646,3 +646,74 @@ def test_more_false_alarms_are_quiet():
     from twmemokit.facts_lint import loaded_sentence, warnings
     assert not loaded_sentence("示範市議員說倉庫存放邦克列酸")
     assert not any("幼兒園" in w for w in warnings("北市法務局召開幼兒園消費爭議協調會"))
+
+
+def test_false_alarms_left_out_2026_12():
+    """Wording the reminders used to flag wrongly (fictional examples)."""
+    from twmemokit.facts_lint import (accused_no_response, one_side_claim, quote_judged_true, reposted_publisher,
+                                      same_claim_conflicts, warn_report, warnings)
+    # a bill's name is not a person's health
+    assert "隱私：健康狀況" not in warnings("示範黨提出精神疾病病人權益條例修正")
+    assert "隱私：健康狀況" in warnings("一名示範村民確診失智")
+    # a crime word that is someone's speech, a platform's rule, or a class of offender a law names
+    def crime(t):
+        return any(w == "用語：罪名沒寫案件階段" for _, w, _ in warn_report({"summary": t}))
+    assert not crime("事件屬實：示範電台的直播帳號遭平台以違反詐騙相關社群規則下架")
+    assert not crime("政策屬實：示範公會章程寫明背信犯不得擔任理事")
+    assert not crime("確實說過：主委談話所提收賄案例有據")
+    assert crime("事件屬實：王示範收賄 3 萬")
+    # one side: only the sentence the verdict rests on, quotes left out, a press conference is an event,
+    # and the politician the claim is about is not a side's account
+    ev = [{"url": "https://www.example-news.tw/1", "tier": "C", "publisher": "示範日報"}]
+    base = {"verdict": "事件屬實", "evidence": ev}
+    assert not one_side_claim({**base, "text": "王示範是示範市議員",
+                               "explanation": "依議會網站，王示範是示範市議員。貼文的「示範市議員」只指王示範一人。"})
+    assert not one_side_claim({**base, "text": "李範例到議會開記者會",
+                               "explanation": "據示範日報報導，李範例與示範黨立委在議會開記者會。"})
+    assert not one_side_claim({**base, "text": "立委陳示範質詢部長",
+                               "explanation": "據示範日報報導，立委陳示範質詢部長的漁船補助標準。"})
+    assert not one_side_claim({**base, "text": "李範例的海報把活動日期印錯",
+                               "explanation": "據示範日報報導，李範例的海報把活動日期印錯；議員王示範指出後，海報重印。"})
+    assert one_side_claim({**base, "text": "示範市少了 40 座公廁",
+                           "explanation": "據示範日報報導，議員王示範指示範市少了 40 座公廁。"})
+    # 「某某：「名稱」公司…」 names something; a claim that judges what was said is judged on substance
+    assert not quote_judged_true({"verdict": "正確", "text": "王示範：「晨星」基金會承辦市集活動，審計單位查核中"})
+    assert not quote_judged_true({"verdict": "大致屬實", "text": "王示範稱市府「從未收到通知」，與公文日期不符"})
+    assert quote_judged_true({"verdict": "正確", "text": "王示範：「明年調降水費」"})
+    # 「原媒體（平台刊登）」 already names the outlet
+    assert reposted_publisher({"evidence": [{"publisher": "示範新聞網（Yahoo新聞刊登）"}]}) == []
+    assert reposted_publisher({"evidence": [{"publisher": "Yahoo新聞"}]}) == ["Yahoo新聞"]
+    # accusations: a settled point, the speaker, a passive charge on an unnamed subject, the prosecutors themselves
+    assert accused_no_response({"type": "司法", "actors": ["王示範"], "text": "前鄉長王示範遭起訴的案件：",
+                                "points": ["採購案：2019 判刑 3 年定讞。"]}) == ""
+    assert accused_no_response({"type": "言論", "actors": ["李範例"],
+                                "text": "議員李範例 2026-03 稱示範協會是遭人謊稱能代辦補助的受害者。"}) == ""
+    assert accused_no_response({"type": "事件", "actors": ["示範局"],
+                                "text": "步道由示範局發包，承包商以次級木料施工，監工與包商共 3 人被起訴。"}) == ""
+    assert accused_no_response({"type": "事件", "actors": [],
+                                "text": "一名男子私設賭場，獲利逾 300 萬元，遭示範地檢署起訴。"}) == ""
+    # same claim, different verdicts: numbers left out, two roundups not compared, organizer's decisions skipped
+    def fact(c1, c2):
+        return {"facts": [{"key": "k", "mentions": [{"report_id": "r1", "report": {"claims": [c1]}},
+                                                    {"report_id": "r2", "report": {"claims": [c2]}}]}]}
+    nums = fact({"text": "對方有三十年藍圖：2031 年接管港區、2035 年統一票價、2040 年完成合併", "verdict": "部分錯誤"},
+                {"text": "王示範的長期構想：2031 年重整港區、2035 年共用票證、2040 年討論合併", "verdict": "正確"})
+    assert same_claim_conflicts(nums, ok=set()) == []
+    roundups = fact({"text": "貼文列出 40 項爭議，包括甲、乙", "verdict": "無法確認", "explanation": "這是彙整清單，本站抽查四項"},
+                    {"text": "貼文列出數十項爭議，包括甲、乙", "verdict": "大致屬實", "explanation": "這是彙整清單，本站抽查五項"})
+    assert same_claim_conflicts(roundups, ok=set()) == []
+    same = fact({"text": "王示範曾說停建水庫是好事", "verdict": "大致屬實"}, {"text": "王示範說停建水庫是好處", "verdict": "缺乏脈絡"})
+    assert len(same_claim_conflicts(same, ok=set())) == 1
+    assert same_claim_conflicts(same, ok={("k", frozenset(("r1", "r2")))}) == []
+
+
+def test_true_type_verdict_on_one_general_outlet_is_flagged():
+    from twmemokit.facts_lint import thin_c_only
+    from twmemokit.lint_baseline import promoted
+    one = {"verdict": "事件屬實", "evidence": [{"url": "https://www.example-news.tw/1", "tier": "C", "publisher": "示範日報"}]}
+    assert thin_c_only(one)
+    two = {**one, "evidence": one["evidence"] + [{"url": "https://www.example-daily.tw/2", "tier": "C", "publisher": "示範時報"}]}
+    assert not thin_c_only(two)
+    assert not thin_c_only({**one, "evidence": one["evidence"] + [{"url": "https://www.example.gov.tw/x", "tier": "A"}]})
+    assert promoted("寫法：來源沒有日期（2 筆）") and promoted("判定：錯誤沒有反駁的來源")
+    assert not promoted("判定：屬實類只有一家一般媒體")      # a reminder until the organizer decides to promote it

@@ -142,19 +142,28 @@ _ANY_DATE = re.compile(r"(?<![\d.])(?:(\d{4})\s*[-/年]\s*)?(\d{1,2})\s*(?:[-/]|
 # someone saying something: a side's claim, answer or rebuttal (支持方、質疑方 and the like)
 SAYS = re.compile(r"稱|表示|回應|批評|質疑|指出|反駁|澄清|否認|強調|主張|宣布")
 TIMELINE_DATES, TIMELINE_SPAN_DAYS, TIMELINE_SAYS = 3, 7, 3
+# dates that are not a step of the story: an as-of date (「截至查核日（DATE）」), a range's end (「至 DATE」), the second
+# spelling of one date (「X 或 Y」「（某報寫 DATE）」), when a report came out (「據某報 DATE、某台 DATE 報導」「DATE 刊出」),
+# and the dates a cited document shows (「公文顯示 DATE…」): evidence for the sentence, not events of the fact
+_NOT_A_STEP = re.compile(rf"(?:截至[^，。；（(]{{0,8}}[（(]?\s*|[至到–~－]\s*|或\s*)(?:{_ANY_DATE.pattern})"
+                         rf"|[（(][^）)]{{0,30}}寫\s*(?:{_ANY_DATE.pattern})\s*[）)]"
+                         rf"|據[^，。；]{{0,40}}?報導(?:[、及與和][^，。；]{{0,40}}?報導)*|(?:{_ANY_DATE.pattern})\s*(?:報導|刊出|翻譯|整理)"
+                         r"|(?:公文|資料|紀錄)顯示[^。；]*")
 
 
 def fact_dates(f: dict) -> list[datetime.date]:
     """The distinct dates a fact's text and points mention (a month-only date counts as its first day; an MM-DD date
-    takes the fact's year)."""
+    takes the year of the full date before it, else the fact's year). Dates in _NOT_A_STEP are left out."""
     year = str(f.get("date") or "")[:4]
     texts = [f.get("text") or ""] + [point_text(p) for p in f.get("points") or []]
     texts += [point_parts(p)["date"] for p in f.get("points") or [] if isinstance(p, dict)]
     out = set()
     for t in texts:
-        t = re.sub(r"(?:截至[^，。；（(]{0,8}[（(]?\s*|[至到–~－]\s*|或\s*)(?:" + _ANY_DATE.pattern + ")", "", t)   # an as-of date, a range's end, 「X 或 Y」: not a step
+        t = _NOT_A_STEP.sub("", t)
+        last = year                          # an MM-DD date takes the year of the full date before it in the same text
         for m in _ANY_DATE.finditer(t):
-            y, mo, d = (m[1] or year, m[2], m[3]) if m[2] else (m[4], m[5], "1")
+            last = m[1] or m[4] or last
+            y, mo, d = (m[1] or last, m[2], m[3]) if m[2] else (m[4], m[5], "1")
             try:
                 out.add(datetime.date(int(y), int(mo), int(d)))
             except (TypeError, ValueError):

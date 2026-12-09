@@ -335,6 +335,12 @@ def test_timeline_hint_for_a_story_over_time_or_several_sides():
     assert timeline_hint({"date": "2026-09-08", "text": "校方 09-08 公告停課 3 天，預計 09-10 復課。"}) == ""     # 2 dates, one side
     assert timeline_hint(over_time | {"points": [STRUCT]}) == ""                                   # already a timeline
     assert timeline_hint({"date": "2026", "text": "預算 3.5 億元，1.2 萬人受影響。"}) == ""            # numbers are not dates
+    # report dates, a second spelling of a date, and dates a cited document shows are not steps
+    assert len(fact_dates({"date": "2025-04-10", "text": "據示範日報 2025-04-02、示範時報 2025-04-09 報導，燈節 2025-04-12 至 14 日舉行。"})) == 1
+    assert len(fact_dates({"text": "據 Example Post 2019-05-14 報導、Example Daily 2019-05-20 報導，工廠 2018 年 3 月（Example Daily 寫 2018-03-08）出售。"})) == 1
+    assert len(fact_dates({"text": "王示範稱沒接到通知；示範局 2025-09-20 回應，公文顯示 2025-09-03 發文、09-05 再次催辦。"})) == 1
+    # an MM-DD date takes the year of the full date before it, not the fact's year
+    assert [d.isoformat() for d in fact_dates({"date": "2025-11-02", "text": "2023-03-10 把 03-28 的行程傳出"})] == ["2023-03-10", "2023-03-28"]
     assert ("points", "寫法：適合寫成時間軸", timeline_hint(over_time)) in warn_fact(over_time)
 
 
