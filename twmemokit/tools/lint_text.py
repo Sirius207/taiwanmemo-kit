@@ -110,7 +110,9 @@ def payload_reminders(hide: set[str]) -> tuple[list, int]:
         return " ".join(t for t in (r.caption, r.ocr_text) if t) if r else ""
     payload = facts_payload(FC, EVENTS_DIR, post_text=post_text, mode="internal")
     rows, skipped = [], 0
-    for where, w, text in warn_payload(payload):
+    from twmemokit import paths
+    from twmemokit.facts_data import load_redact
+    for where, w, text in warn_payload(payload, load_redact(paths.REDACT)):
         if is_hidden(where, hide):
             skipped += 1
         else:

@@ -627,3 +627,16 @@ def test_wider_than_checked_skips_the_transcript_disclosure():
     from twmemokit.facts_lint import wider_than_checked
     assert not wider_than_checked({"verdict": "確實說過", "explanation": "據示範日報報導；本站未核對逐字稿。"})
     assert wider_than_checked({"verdict": "正確", "explanation": "據示範日報報導；人數未核對。"})
+
+
+def test_suicide_title_is_checked_after_the_public_redaction():
+    import re
+    from twmemokit.facts_lint import warn_payload
+    payload = {"facts": [{"key": "k", "sources": [{"title": "示範市少女輕生案"}], "mentions": []}]}
+    assert any(w == "隱私：來源標題有自殺字眼" for _, w, _ in warn_payload(payload))
+    assert not any(w == "隱私：來源標題有自殺字眼" for _, w, _ in warn_payload(payload, [(re.compile("輕生案"), "身亡案")]))
+
+
+def test_generic_words_before_kindergarten_are_not_a_name():
+    from twmemokit.facts_lint import warnings
+    assert not any("幼兒園" in w for w in warnings("示範市各幼兒園與這件幼兒園案件都在調查"))

@@ -328,6 +328,7 @@ def test_timeline_hint_for_a_story_over_time_or_several_sides():
         "2025-12 教育局公告午餐改由公開招標", "09-08 校方公告停課 3 天", "9 月 20 日議會質詢"]}
     assert [d.isoformat() for d in fact_dates(over_time)] == ["2025-12-01", "2026-09-08", "2026-09-20"]
     assert timeline_hint(over_time).startswith("內文與要點有 3 個日期")
+    assert len(fact_dates({"date": "2026-09-08", "text": "09-08 停課，截至 2026-12-09 仍未復課"})) == 1   # the as-of date is not a step
     sides = {"date": "2026-09-08", "text": "校方 09-08 稱停課是預防，議員林文昊 09-09 質疑檢驗太慢，教育局回應會檢討。", "points": []}
     assert "各方說法" in timeline_hint(sides)
     assert timeline_hint({"date": "2026-09-08", "text": "校方 09-08 公告停課 3 天，預計 09-10 復課。"}) == ""     # 2 dates, one side
