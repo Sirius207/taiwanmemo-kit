@@ -317,3 +317,12 @@ def test_add_claim_keeps_the_search_trail_of_an_unverified_claim():
     one(r, {}, {"op": "add_claim", "verdict": "證據不足", "text": "示範市長說謊", "explanation": "查無紀錄。",
                 "search_summary": "查過：示範日報", "missing": "示範市政府的會議紀錄", "why": "拆出主張"}, "t")
     assert r["claims"][0]["search_summary"] == "查過：示範日報" and r["claims"][0]["missing"] == "示範市政府的會議紀錄"
+
+
+def test_revision_note_rewords_one_note_and_keeps_numbers():
+    r = {"claims": [], "revisions": [{"date": "t0", "change": "s3：依政策庫更正第 17 條修法階段"}]}
+    one(r, {}, {"op": "revision_note", "old": "依政策庫更正", "new": "依立法院議事紀錄更正", "why": "內部資料名稱"}, "t")
+    assert r["revisions"][0]["change"] == "s3：依立法院議事紀錄更正第 17 條修法階段"
+    for bad in ({"old": "第 17 條", "new": "第 18 條"}, {"old": "不存在", "new": "x"}):
+        with pytest.raises(ValueError):
+            one(r, {}, {"op": "revision_note", **bad, "why": "測試原因"}, "t")

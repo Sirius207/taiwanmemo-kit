@@ -21,6 +21,8 @@ ops:
   drop_unchecked {"i"}                                  a claim that only lists what was not checked (「未查證項目：…」, 無法確認):
                                                         removed, later claim numbers shift (statements follow); put the items
                                                         in the summary's 「本次未查」 with a summary edit in the same file (wording only)
+  revision_note  {"old", "new"}                         wording in one revision note (the public 更正紀錄 shows them):
+                                                        an internal name or banned phrase; numbers must stay (wording only)
   source_date    {"i", "url", "date"}                   a source with no date gets its publication date (YYYY[-MM[-DD]] or
                                                         日期不明, §6.1); fills an empty date only (a record, not a correction)
   confidence     {"i", "new"}                           a claim's confidence (高／中／低; a record, not a correction)
@@ -195,6 +197,16 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
             raise ValueError("no change (already applied?)")
         c[e["field"]] = e["new"]
         return before, e["new"], f"寫法：查詢紀錄（{why}，只改紀錄）", False
+    if op == "revision_note":                       # wording in a revision note the page shows (更正紀錄)
+        hits = [v for v in r.get("revisions") or [] if e["old"] in (v.get("change") or v.get("note") or "")]
+        if len(hits) != 1:
+            raise ValueError(f"{len(hits)} revision notes contain {e['old']!r} (need exactly one)")
+        k = "change" if "change" in hits[0] else "note"
+        before = hits[0][k]
+        if sorted(re.findall(r"\d+", e["old"])) != sorted(re.findall(r"\d+", e["new"])):
+            raise ValueError("a revision note's numbers must stay")
+        hits[0][k] = before.replace(e["old"], e["new"], 1)
+        return before, hits[0][k], f"寫法：修改紀錄用字（{why}，只改用字）", False
     if op == "source_date":                         # a source written without its publication date (§6.1)
         c = r["claims"][e["i"]]
         x = next(x for x in c.get("evidence") or [] if isinstance(x, dict) and x.get("url") == e["url"])
