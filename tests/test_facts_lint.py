@@ -585,6 +585,8 @@ def test_sources_dates_portals_and_as_of():
     ws = _warns({"claims": [c]})
     assert any(w.startswith("寫法：來源沒有日期") for w in ws) and any(w.startswith("寫法：轉載平台沒標原始媒體") for w in ws)
     assert "寫法：狀態沒寫截至何時" in ws
+    c2 = _claim(); c2["evidence"] = [{**c2["evidence"][0], "publisher": "Yahoo 新聞編輯室"}]
+    assert not any(w.startswith("寫法：轉載平台沒標原始媒體") for w in _warns({"claims": [c2]}))
     c["explanation"] = "據示範日報報導，截至 2026-01-02 示範橋尚未完工。"
     assert "寫法：狀態沒寫截至何時" not in _warns({"claims": [c]})
     for dated in ("據示範日報報導，2026-01 時示範橋尚未完工。", "據示範日報報導，當時示範橋仍在施工。",

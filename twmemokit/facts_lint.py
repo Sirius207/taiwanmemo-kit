@@ -795,7 +795,8 @@ REPOSTER = re.compile(r"Yahoo|雅虎|LINE ?TODAY|LINE ?Today|MSN|PChome|HiNet|Go
 def reposted_publisher(c: dict) -> list[str]:
     """§6.2: a portal that reposts another outlet's story: name the outlet that wrote it."""
     return sorted({e.get("publisher") for e in c.get("evidence") or []
-                   if isinstance(e, dict) and REPOSTER.search(e.get("publisher") or "")})
+                   if isinstance(e, dict) and REPOSTER.search(e.get("publisher") or "")
+                   and "編輯室" not in (e.get("publisher") or "")})         # 「Yahoo 新聞編輯室」 writes its own stories
 
 
 INTERNAL_DATA = re.compile(r"政策庫|同主題報告")
