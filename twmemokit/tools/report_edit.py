@@ -11,7 +11,9 @@ ops:
   drop_evidence  {"i", "url"}                           a source that is about something else
   fact_drop_evidence {"key", "url"}                     the same for a canonical fact's own source list
   not_posts      {"i", "pids"}                          a post the claim was matched to by wording but doesn't say it
-  fix_evidence   {"i", "url", "set": {"date"/"title": …}}  a source's date or title written wrong
+  fix_evidence   {"i", "url", "set": {"date"/"title"/"role": …}}  a source's date or title written wrong, or its role
+                                                        (支持／反駁／背景) labelled wrong — e.g. the source an 錯誤 rests on
+                                                        marked 背景 (facts_lint 「錯誤沒有反駁的來源」)
   fact_point     {"key" or "sid", "old", "new"}         one point of a canonical fact or of a statement in this report;
                                                         a structured point (twmemokit/fact_points.py) keeps its date, role, actors
                                                         (wording: true if wording only)
@@ -232,7 +234,7 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
         if c["not_posts"] == sorted(before):
             raise ValueError("no change (already applied?)")
         return before, c["not_posts"], f"寫法：主張不列在沒說這句話的貼文（{why}，只改配對）", False
-    if op == "fix_evidence":                        # a source's date or title written wrong
+    if op == "fix_evidence":                        # a source's date, title or role written wrong
         c = r["claims"][e["i"]]
         x = next(x for x in c.get("evidence") or [] if x.get("url") == e["url"])
         before = {k: x.get(k) for k in e["set"]}
