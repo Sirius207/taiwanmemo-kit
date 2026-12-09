@@ -1026,6 +1026,7 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
 
 
 THIN_OK_V = {"事件屬實", "大致屬實", "確實說過"}
+SOURCE_SEARCHED = "來源查證"           # the search_summary note the 來源強度 rule asks for when no second source turns up
 
 
 def thin_c_only(c: dict) -> bool:
@@ -1055,8 +1056,9 @@ def warn_payload(payload: dict, redact=()) -> list[tuple[str, str, str]]:
                 if c.get("verdict") == "正確" and not {tier_for(e.get("url") or "", e.get("tier"))
                                                       for e in c.get("evidence") or []} & {"A", "B"}:
                     out.append((m.get("report_id", ""), "判定：正確沒有 A／B 級來源", c.get("text") or ""))
-                elif c.get("verdict") in THIN_OK_V and thin_c_only(c):
-                    out.append((m.get("report_id", ""), "判定：屬實類只有一家一般媒體", c.get("text") or ""))
+                elif c.get("verdict") in THIN_OK_V and thin_c_only(c):   # searched and nothing more found: listed apart
+                    rule = "判定：屬實類查無第二家來源（已查）" if SOURCE_SEARCHED in (c.get("search_summary") or "") else "判定：屬實類只有一家一般媒體"
+                    out.append((m.get("report_id", ""), rule, c.get("text") or ""))
             for p in m.get("posts") or []:
                 pid, v = p.get("post_id"), p.get("verdict")
                 if v and v not in ("屬於意見",) and not p.get("claims"):
