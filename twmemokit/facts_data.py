@@ -588,7 +588,7 @@ def public_checks(reviews: list[dict]) -> dict:
         row["last"] = max(row["last"], r.get("last") or "")
         if r.get("people"):                 # people who checked it; a fact with several reports shows the most
             row["people"] = max(row.get("people", 0), r["people"])
-    order = {"初查": 0, "複查": 1, "確認": 2}
+    order = {"初查": 0, "複查": 1, "複核": 2, "確認": 3}
     return {"rows": sorted(rows.values(), key=lambda x: order.get(x["kind"], 9)),
             "confirmed": any(k == "確認" for k, _ in rows)}
 
@@ -797,7 +797,7 @@ def _reviews(r: dict) -> list[dict]:
         elif RECHECK.search(ch):
             out.append({"by": "Claude", "kind": "複查", "date": (v.get("date") or "")[:10], "note": ch})
     for v in r.get("reviews") or []:                 # `key`: the review covers one fact, not the whole report
-        out.append({"by": v.get("by") or "其他模型", "kind": "複查", "date": (v.get("date") or "")[:10],
+        out.append({"by": v.get("by") or "其他模型", "kind": v.get("kind") or "複查", "date": (v.get("date") or "")[:10],
                     "note": v.get("summary") or "", "key": v.get("key") or ""})
     for v in r.get("human_checks") or []:
         out.append({"by": "人工", "kind": "確認", "date": (v.get("date") or "")[:10], "note": "",
@@ -823,7 +823,7 @@ def review_summary(items: list[dict]) -> list[dict]:
         if "_who" in row:
             row["who"] = sorted(row.pop("_who"))
             row["people"] = len(row["who"])
-    order = {"初查": 0, "複查": 1, "確認": 2}
+    order = {"初查": 0, "複查": 1, "複核": 2, "確認": 3}
     return sorted(rows.values(), key=lambda r: (order.get(r["kind"], 3), r["by"] != "Claude" and not r["by"].startswith("Claude")))
 
 
