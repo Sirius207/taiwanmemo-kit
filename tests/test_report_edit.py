@@ -326,3 +326,13 @@ def test_revision_note_rewords_one_note_and_keeps_numbers():
     for bad in ({"old": "第 17 條", "new": "第 18 條"}, {"old": "不存在", "new": "x"}):
         with pytest.raises(ValueError):
             one(r, {}, {"op": "revision_note", **bad, "why": "測試原因"}, "t")
+
+
+def test_a_statement_can_drop_a_source_and_fix_its_date():
+    r = {"claims": [], "statements": [{"id": "s1", "date": "2025", "evidence": ["https://news.example/1", "https://news.example/2"]}]}
+    one(r, {}, {"op": "fact_drop_evidence", "sid": "s1", "url": "https://news.example/2", "why": "另一件事的報導"}, "t")
+    assert r["statements"][0]["evidence"] == ["https://news.example/1"]
+    before, after, note, correction = one(r, {}, {"op": "fact_date", "sid": "s1", "date": "2025-08-25", "why": "一審宣判日"}, "t")
+    assert (before, after, r["statements"][0]["date"]) == ("2025", "2025-08-25", "2025-08-25") and correction
+    with pytest.raises(ValueError):
+        one(r, {}, {"op": "fact_date", "sid": "s1", "date": "2025/08/25", "why": "測試原因"}, "t")
