@@ -626,7 +626,8 @@ revisions: [{date, from, to, reason}]
 4. `uv run python -m twmemokit.tools.privacy_lint`：公開版的隱私檢查，部署前的關卡。
 5. `uv run python -m twmemokit.tools.judicial_a`：司法主張待補官方來源，分「未查」「查無」（§3.5）。
 6. 改已寫好的報告用工具（寫入時會檢查，見本節開頭），不直接改 JSON：`twmemokit/tools/rewrite_sources.py apply`（說明寫明出處）、`twmemokit/tools/fix_wording.py punct`（標點）、`apply`（說明的其他用字）、`lines`（主張文字與「貼文稱：」列）、`twmemokit/tools/judicial_a.py add／searched／downgrade`（司法來源）、`twmemokit/tools/rejudge.py`（一般主張改判，會列入更正紀錄並撤回人工確認）。工具會檢查數字沒有少、引號裡是貼文原文、改判有查詢紀錄，並留下修改前後。
-7. 公開版匯出（`twmemokit/facts_export.py`）會再擋一次：文字規則，以及公開版的程式裡不能留下內部功能的字眼。
+7. **獨立複核**（`twmemokit/tools/review_check.py`）：敏感度 4–5 的報告，由沒看過撰寫過程的 agent 只讀報告、來源全文與 `review_check list <報告 id>` 產生的 8–12 題是非清單（依內容挑規則：司法字詞 → §3.5、指控 → §8.1、引述 → §3.1、一方說法 → §4…），逐題答「符合／不符／無法判斷」並寫理由，`review_check save` 存進報告的 `reviews`（算紀錄，不計改寫上限）。「不符」用上面的工具修，修完再複核；報告之後有實質修改，複核就要重做。`review_check queue` 列出待複核的報告，部署前會印數量，不擋。
+8. 公開版匯出（`twmemokit/facts_export.py`）會再擋一次：文字規則，以及公開版的程式裡不能留下內部功能的字眼。
 
 ## 7. 寫作規範
 

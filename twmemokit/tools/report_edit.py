@@ -10,7 +10,8 @@ ops:
   post_verdict   {"pid", "verdict", "note", "said"?}   a post's own verdict and note (§6.3)
   add_evidence   {"i", "url", "title", "publisher", "date"}   (tier from twmemokit/evidence_tiers.py)
   drop_evidence  {"i", "url"}                           a source that is about something else
-  fact_drop_evidence {"key", "url"}                     the same for a canonical fact's own source list
+  fact_drop_evidence {"key" or "sid", "url"}            the same for a canonical fact's or a statement's own source list
+  fact_date      {"key" or "sid", "date"}               the date a fact or statement is filed under (YYYY[-MM[-DD]]), written wrong
   not_posts      {"i", "pids"}                          a post the claim was matched to by wording but doesn't say it
   fix_evidence   {"i", "url", "set": {"date"/"title"/"role": …}}  a source's date or title written wrong, or its role
                                                         (支持／反駁／背景) labelled wrong — e.g. the source an 錯誤 rests on
@@ -245,13 +246,25 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
             if e["url"] in (st.get("evidence") or []):
                 st["evidence"] = [u for u in st["evidence"] if u != e["url"]]
         return e["url"], None, f"移除不相符的來源（{why}）", True
-    if op == "fact_drop_evidence":                  # a source on a canonical fact's own list (D-tier, unrelated)
-        f = canon[e["key"]]
+    if op == "fact_drop_evidence":                  # a source on a fact's own list (D-tier, unrelated, swapped)
+        f = canon[e["key"]] if e.get("key") else next(x for x in r["statements"] if str(x.get("id")) == str(e["sid"]))
         if e["url"] not in (f.get("evidence") or []):
             raise ValueError(f"not on the fact: {e['url']}")
         f["evidence"] = [u for u in f["evidence"] if u != e["url"]]
-        f["revisions"] = (f.get("revisions") or []) + [{"date": now[:10], "note": f"移除不相符的來源：{why}"}]
+        if e.get("key"):
+            f["revisions"] = (f.get("revisions") or []) + [{"date": now[:10], "note": f"移除不相符的來源：{why}"}]
         return e["url"], None, f"移除不相符的來源（{why}）", True
+    if op == "fact_date":                           # the date a fact or statement is filed under, written wrong
+        f = canon[e["key"]] if e.get("key") else next(x for x in r["statements"] if str(x.get("id")) == str(e["sid"]))
+        if not re.fullmatch(r"\d{4}(?:-\d{2}(?:-\d{2})?)?", e["date"]):
+            raise ValueError(f"date must be YYYY, YYYY-MM or YYYY-MM-DD: {e['date']!r}")
+        before = f.get("date") or ""
+        if before == e["date"]:
+            raise ValueError("no change (already applied?)")
+        f["date"] = e["date"]
+        if e.get("key"):
+            f["revisions"] = (f.get("revisions") or []) + [{"date": now[:10], "note": f"更正日期：{before} → {e['date']}（{why}）"}]
+        return before, e["date"], f"更正事實：日期 {before or '（空白）'} → {e['date']}（{why}）", True
     if op == "not_posts":                           # a claim matched by wording to a post that doesn't say it (§6.3)
         c = r["claims"][e["i"]]
         before = list(c.get("not_posts") or [])
