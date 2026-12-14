@@ -336,3 +336,21 @@ def test_a_statement_can_drop_a_source_and_fix_its_date():
     assert (before, after, r["statements"][0]["date"]) == ("2025", "2025-08-25", "2025-08-25") and correction
     with pytest.raises(ValueError):
         one(r, {}, {"op": "fact_date", "sid": "s1", "date": "2025/08/25", "why": "測試原因"}, "t")
+
+
+def test_a_perspective_is_corrected_to_what_its_source_says():
+    r = {"claims": [], "perspectives": [{"who": "示範律師", "says": "稱是意外，「鐵鎚」只是外號。", "source": "https://news.example/3"}]}
+    before, after, note, correction = one(r, {}, {"op": "perspective", "i": 0, "new": "稱是意外。", "why": "來源沒有說外號"}, "t")
+    assert r["perspectives"][0]["says"] == "稱是意外。" and correction and note.startswith("更正說明")
+    with pytest.raises(ValueError):
+        one(r, {}, {"op": "perspective", "i": 0, "new": "稱是意外。", "why": "測試原因"}, "t")
+
+
+def test_drop_subject_removes_a_name_the_sources_dont_carry():
+    r = {"claims": [{"subjects": [{"name": "示範甲", "role": "被提及"}, {"name": "示範乙", "role": "被提及"}]}],
+         "statements": [{"id": "s1", "actors": ["示範甲", "示範乙"]}]}
+    one(r, {}, {"op": "drop_subject", "i": 0, "name": "示範乙", "why": "來源沒有他"}, "t")
+    one(r, {}, {"op": "drop_subject", "sid": "s1", "name": "示範乙", "why": "來源沒有他"}, "t")
+    assert r["claims"][0]["subjects"] == [{"name": "示範甲", "role": "被提及"}] and r["statements"][0]["actors"] == ["示範甲"]
+    with pytest.raises(ValueError):
+        one(r, {}, {"op": "drop_subject", "sid": "s1", "name": "示範乙", "why": "測試原因"}, "t")

@@ -33,6 +33,9 @@ ops:
   search_summary {"i", "new"}                           what was actually searched and found (not public)
   explanation    {"i", "new"}                           an explanation whose facts change (wording-only fixes go
                                                         through fix_wording.py instead)
+  drop_subject   {"i" or "sid", "name"}                 a person listed in claims[i].subjects or a statement's actors that its
+                                                        sources don't name (a correction)
+  perspective    {"i", "new"}                           what perspectives[i] says, when it goes beyond its source (a correction)
   summary        {"old", "new"}                         the report summary (a changed label is a 改判)
   verdict        {"i", "verdict", "why", "explanation"?, "summary"?: [old, new], "text"?, "drop_evidence"?: [url],
                   "numbers_dropped"?}                   a claim's verdict changed, exactly as rejudge.py does it
@@ -296,6 +299,27 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
         if before == e["new"]:
             raise ValueError("no change (already applied?)")
         c["explanation"] = e["new"]
+        return before, e["new"], f"更正說明（{why}）", True
+    if op == "drop_subject":                        # a person tied to a claim or statement its sources don't name (§8.1)
+        if "sid" in e:
+            f = next(x for x in r["statements"] if str(x.get("id")) == str(e["sid"]))
+            before = list(f.get("actors") or [])
+            f["actors"] = [a for a in before if a != e["name"]]
+            after = f["actors"]
+        else:
+            c = r["claims"][e["i"]]
+            before = list(c.get("subjects") or [])
+            c["subjects"] = [x for x in before if (x.get("name") if isinstance(x, dict) else x) != e["name"]]
+            after = c["subjects"]
+        if after == before:
+            raise ValueError(f"{e['name']!r} not listed")
+        return before, after, f"更正事實：移除{e['name']}（{why}）", True
+    if op == "perspective":                         # what one side is reported to say, written beyond its source (§8.1)
+        p = r["perspectives"][e["i"]]
+        before = p.get("says") or ""
+        if before == e["new"]:
+            raise ValueError("no change (already applied?)")
+        p["says"] = e["new"]
         return before, e["new"], f"更正說明（{why}）", True
     if op == "claim_text":                         # the claim's wording changes content (privacy: counts, names) — a correction
         c = r["claims"][e["i"]]
