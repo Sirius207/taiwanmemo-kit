@@ -8,6 +8,7 @@
 
 ### 新增
 
+- 2026-12-14 `report_edit` 新增 `perspective`（更正 `perspectives[i]` 寫某方說的話，超出來源時；算更正）與 `drop_subject`（從主張的 `subjects` 或事實陳述的 `actors` 拿掉來源沒提到的人；算更正）。
 - 2026-12-10 `report_edit`：`fact_drop_evidence` 也可用 `sid` 拿掉報告裡事實陳述的來源；新增 `fact_date` 更正事實或陳述的日期（算更正）。
 - 2026-12-10 獨立複核（原則 §6.4 第 7 點）：`tools/review_check.py` 的 `list` 依報告內容產生 8–12 題是非清單，`save` 把沒看過撰寫過程的 agent 的答案（符合／不符／無法判斷＋理由）存進 `reviews`（紀錄，不計改寫上限），`queue`／`count` 列出敏感度 4–5 沒有有效複核的報告；報告之後有實質修改，複核失效。查核紀錄列顯示「複核」。
 - 2026-12-09 `tools/sens_unconfirmed`：列出敏感度 5、沒有人工確認的事實（公開版隱藏的不算），`--count` 只印數量，給部署前檢查用。
