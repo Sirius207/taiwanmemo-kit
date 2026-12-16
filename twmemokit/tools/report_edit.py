@@ -65,7 +65,7 @@ Revisions: a new or changed post verdict, a fact whose content changes, a summar
 added or dropped are corrections (改判／更正事實／補來源／移除不相符的來源, listed on the public 更正紀錄 page) and
 withdraw a human confirmation (§8.9); `"wording": true` on a summary or fact_text edit marks it wording only.
 
-Edit cap: a report changed by 8 runs (report_edit, rejudge, fix_wording, …) is refused until a person approves more
+Edit cap: a report changed by 12 runs (report_edit, rejudge, fix_wording, …) is refused until a person approves more
 (twmemokit/tools/edit_cap.py). A run made only of record ops (edit_cap.RECORD_OPS: search_summary, trail, confidence, source_date)
 is not counted and not refused; their revisions carry "record": true. A run mixing them with other ops counts once.
 
