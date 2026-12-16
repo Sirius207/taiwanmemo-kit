@@ -374,3 +374,32 @@ def test_key_date_fixes_a_source_pointing_at_another_post():
                 {"j": 0, "set": {"date": "1/2"}}, {"j": 0, "set": {"who": "x"}}):
         with pytest.raises(ValueError):
             one(r, {}, {"op": "key_date", **bad, "why": "測試原因"}, "t")
+
+
+def test_key_dates_can_be_added_and_dropped_on_a_claim_or_the_report():
+    r = {"claims": [{"text": "示範市停辦活動"}], "key_dates": [{"date": "2025-01-02", "event": "別件事", "source_url": ""}]}
+    one(r, {}, {"op": "add_key_date", "i": 0, "date": "2025-03", "event": "示範市宣布停辦", "source_url": "https://example.com/a",
+                "why": "主張沒有關鍵日期"}, "t")
+    assert r["claims"][0]["key_dates"] == [{"date": "2025-03", "event": "示範市宣布停辦", "source_url": "https://example.com/a"}]
+    one(r, {}, {"op": "key_date", "i": 0, "j": 0, "set": {"date": "2025-03-04"}, "why": "查到日期"}, "t")
+    assert r["claims"][0]["key_dates"][0]["date"] == "2025-03-04"
+    before, after, note, correction = one(r, {}, {"op": "drop_key_date", "j": 0, "why": "說的是別件事"}, "t")
+    assert r["key_dates"] == [] and before["event"] == "別件事" and correction
+    for bad in ({"op": "add_key_date", "date": "3/4", "event": "x"}, {"op": "add_key_date", "date": "2025", "event": ""},
+                {"op": "drop_key_date", "j": 5}):
+        with pytest.raises(ValueError):
+            one(r, {}, {**bad, "why": "測試原因"}, "t")
+
+
+def test_drop_perspective_takes_the_name_off_with_the_words():
+    r = {"claims": [], "perspectives": [{"who": "王小明", "says": "來源沒有的話"}, {"who": "示範市府", "says": "有來源"}]}
+    before, after, note, correction = one(r, {}, {"op": "drop_perspective", "i": 0, "why": "來源沒有這句話"}, "t")
+    assert [p["who"] for p in r["perspectives"]] == ["示範市府"] and "王小明" in note and correction
+    with pytest.raises(ValueError):
+        one(r, {}, {"op": "drop_perspective", "i": 4, "why": "測試原因"}, "t")
+
+
+def test_drop_subject_on_a_canonical_fact():
+    canon = {"demo-case": {"text": "示範幼兒園案", "actors": ["示範市府", "某某幼兒園"]}}
+    one({"claims": []}, canon, {"op": "drop_subject", "key": "demo-case", "name": "某某幼兒園", "why": "§9 被害人就讀的學校"}, "t")
+    assert canon["demo-case"]["actors"] == ["示範市府"]
