@@ -443,7 +443,11 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
             raise ValueError(f"date must be YYYY[-MM[-DD]] or 日期不明 and event non-empty: {new!r}")
         if new in kd:
             raise ValueError("no change (already applied?)")
-        kd.append(new)
+        at = len(kd)                                 # keep the list in date order; 日期不明 goes last
+        if new["date"] != "日期不明":
+            at = next((n for n, d in enumerate(kd) if isinstance(d, dict)
+                       and (d.get("date") == "日期不明" or str(d.get("date") or "") > new["date"])), len(kd))
+        kd.insert(at, new)
         return None, new, f"補關鍵日期（{why}）", True
     if op == "key_date":                          # one key date written wrong (its date, wording or source)
         kd = (r["claims"][e["i"]] if "i" in e else r).get("key_dates") or []

@@ -391,6 +391,15 @@ def test_key_dates_can_be_added_and_dropped_on_a_claim_or_the_report():
             one(r, {}, {**bad, "why": "測試原因"}, "t")
 
 
+def test_an_added_key_date_goes_in_date_order():
+    r = {"claims": [], "key_dates": [{"date": "2025-01-02", "event": "甲", "source_url": ""},
+                                     {"date": "2026-01-06", "event": "丙", "source_url": ""},
+                                     {"date": "日期不明", "event": "丁", "source_url": ""}]}
+    one(r, {}, {"op": "add_key_date", "date": "2025-10-23", "event": "乙", "why": "漏了這天"}, "t")
+    one(r, {}, {"op": "add_key_date", "date": "日期不明", "event": "戊", "why": "漏了這件"}, "t")
+    assert [d["event"] for d in r["key_dates"]] == ["甲", "乙", "丙", "丁", "戊"]
+
+
 def test_drop_perspective_takes_the_name_off_with_the_words():
     r = {"claims": [], "perspectives": [{"who": "王小明", "says": "來源沒有的話"}, {"who": "示範市府", "says": "有來源"}]}
     before, after, note, correction = one(r, {}, {"op": "drop_perspective", "i": 0, "why": "來源沒有這句話"}, "t")
