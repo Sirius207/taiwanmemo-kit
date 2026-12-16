@@ -244,7 +244,10 @@ _SKIP = re.compile(r"<!-- ai:skip -->.*?<!-- /ai:skip -->\n?|<!--.*?-->\n?", re.
 
 def principles_for_model() -> str:
     """The principles minus the parts only people need (page layout, storage formats)."""
-    return re.sub(r"\n{3,}", "\n\n", _SKIP.sub("", profile.principles()))
+    from twmemokit.core_rules import page
+    text = re.sub(r"\n{3,}", "\n\n", _SKIP.sub("", profile.principles()))
+    core = page()
+    return core + "\n\n---\n\n" + text if core else text
 
 
 def system_prompt() -> str:
