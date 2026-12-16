@@ -354,3 +354,23 @@ def test_drop_subject_removes_a_name_the_sources_dont_carry():
     assert r["claims"][0]["subjects"] == [{"name": "示範甲", "role": "被提及"}] and r["statements"][0]["actors"] == ["示範甲"]
     with pytest.raises(ValueError):
         one(r, {}, {"op": "drop_subject", "sid": "s1", "name": "示範乙", "why": "測試原因"}, "t")
+
+
+def test_stmt_claims_unlinks_a_claim_the_statement_says_nothing_about():
+    r = {"claims": [{"text": "示範市修了甲法"}, {"text": "示範市修了乙法"}], "statements": [{"id": "s1", "text": "甲法修正", "claims": [0, 1]}]}
+    before, after, note, correction = one(r, {}, {"op": "stmt_claims", "sid": "s1", "claims": [0], "why": "乙法與這則事實無關"}, "t")
+    assert (before, after, correction) == ([0, 1], [0], False) and r["statements"][0]["claims"] == [0]
+    for bad in ([0], [], [2], [True], "0"):
+        with pytest.raises(ValueError):
+            one(r, {}, {"op": "stmt_claims", "sid": "s1", "claims": bad, "why": "測試原因"}, "t")
+
+
+def test_key_date_fixes_a_source_pointing_at_another_post():
+    r = {"claims": [], "key_dates": [{"date": "2025-01-02", "event": "貼文發布", "source_url": "https://example.com/other"}]}
+    before, after, note, correction = one(r, {}, {"op": "key_date", "j": 0, "set": {"source_url": "https://example.com/this"},
+                                              "why": "連到另一則貼文"}, "t")
+    assert r["key_dates"][0]["source_url"] == "https://example.com/this" and correction and "關鍵日期" in note
+    for bad in ({"j": 0, "set": {"source_url": "https://example.com/this"}}, {"j": 3, "set": {"date": "2025"}},
+                {"j": 0, "set": {"date": "1/2"}}, {"j": 0, "set": {"who": "x"}}):
+        with pytest.raises(ValueError):
+            one(r, {}, {"op": "key_date", **bad, "why": "測試原因"}, "t")

@@ -49,6 +49,10 @@ ops:
                                                          one 說法有出入 item of a statement: written as its two columns
                                                          (貼文寫／查到的事實; numbers must stay), or removed when the fact
                                                          already lists the same difference (wording only)
+  stmt_claims    {"sid", "claims": [i, …]}             which claims a statement backs (§8.1): a statement linked to a claim
+                                                        it says nothing about is unlinked (not a correction: the fact is unchanged)
+  key_date       {"j", "set": {"date"/"event"/"source_url": …}}  one key date of the report written wrong, e.g. its
+                                                        source pointing at another post (a correction)
   link_key       {"sid", "key"}                          a statement about the same matter as a canonical fact (§8.5) links to
                                                         it and shows its wording; its own text stays in the report
   event_title    {"new"}                                the report's event title, reworded neutrally (wording only;
@@ -401,6 +405,31 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
         ds[i] = new
         s["differs"] = ds
         return before, new, f"寫法：說法有出入分成貼文寫與查到的事實（{why}，只改格式）", False
+    if op == "stmt_claims":                       # which claims a statement backs (§8.1)
+        s = next(x for x in r["statements"] if str(x.get("id")) == str(e["sid"]))
+        new = e["claims"]
+        n = len(r.get("claims") or [])
+        if not isinstance(new, list) or not new or any(not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < n for i in new):
+            raise ValueError(f"claims must be a non-empty list of claim numbers 0..{n - 1}: {new!r}")
+        before = list(s.get("claims") or [])
+        if sorted(set(new)) == sorted(before):
+            raise ValueError("no change (already applied?)")
+        s["claims"] = sorted(set(new))
+        return before, s["claims"], f"寫法：事實陳述對應的主張（{why}，只改配對）", False
+    if op == "key_date":                          # one key date written wrong (its date, wording or source)
+        kd = r.get("key_dates") or []
+        j = e["j"]
+        if not isinstance(j, int) or not 0 <= j < len(kd) or not isinstance(kd[j], dict):
+            raise ValueError(f"no key date {j} (the report has {len(kd)})")
+        if not e.get("set") or set(e["set"]) - {"date", "event", "source_url"}:
+            raise ValueError("set: date, event or source_url")
+        if "date" in e["set"] and not re.fullmatch(r"\d{4}(?:-\d{2}(?:-\d{2})?)?|日期不明", e["set"]["date"]):
+            raise ValueError(f"date must be YYYY[-MM[-DD]] or 日期不明: {e['set']['date']!r}")
+        before = {k: kd[j].get(k) for k in e["set"]}
+        if before == e["set"]:
+            raise ValueError("no change (already applied?)")
+        kd[j].update(e["set"])
+        return before, e["set"], f"更正關鍵日期（{why}）", True
     if op == "link_key":                          # the same matter as a canonical fact (§8.5): the statement shows that fact
         if e["key"] not in canon:
             raise ValueError(f"no canonical fact {e['key']!r}; write it first (stmt.canon)")
