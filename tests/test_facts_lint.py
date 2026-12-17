@@ -790,3 +790,35 @@ def test_roundup_claim_pointing_at_its_item_claims_is_not_single_outlet():
     roundup = {"verdict": "大致屬實", "evidence": [], "explanation": "彙整型貼文，本站抽查 3 項，各項見本報告其他主張。"}
     assert not thin_c_only(roundup)
     assert thin_c_only({**roundup, "explanation": "示範市長說過這句話。"})
+
+
+# ---- quote_not_in_source, key_date_mismatch (reminders, 2026-12-17) ----
+
+def test_a_quote_that_no_source_headline_or_excerpt_carries_is_a_reminder():
+    from twmemokit.facts_lint import quote_not_in_source, warn_report
+    ev = [{"url": "https://news.example/a", "title": "示範市長：新橋「三年內一定完工」", "quote": "我們會把預算……全部用在橋上"}]
+    ok = {"text": "示範市長稱新橋三年完工", "verdict": "確實說過", "evidence": ev,
+          "explanation": "示範日報報導，市長說「三年內一定完工！」，又表示「我們會把預算…用在橋上」。"}
+    assert quote_not_in_source(ok) == []                         # punctuation ignored; 「…」 pieces each found
+    bad = {**ok, "explanation": "市長表示「明年就能通車並且免收過路費」。"}
+    assert quote_not_in_source(bad) == ["明年就能通車並且免收過路費"]
+    assert quote_not_in_source({**bad, "explanation": "貼文稱「明年就能通車並且免收過路費」。"}) == []   # the post's own words
+    assert quote_not_in_source({**bad, "explanation": "議員稱「中配」。"}) == []                       # a term, not a sentence
+    assert quote_not_in_source({**bad, "evidence": []}) == []                                         # nothing to compare with
+    rows = warn_report({"claims": [bad]})
+    assert ("claims[0]", "寫法：引號裡的話在來源標題與摘錄都找不到（打開來源核對）", "明年就能通車並且免收過路費") in rows
+
+
+def test_a_key_date_far_from_its_source_date_is_a_reminder():
+    from twmemokit.facts_lint import key_date_mismatch, warn_report
+    ev = [{"url": "https://news.example/b/", "title": "示範市議會三讀", "date": "2026-03-10"},
+          {"url": "https://news.example/c", "title": "示範日報", "date": "2026-03"}]
+    r = {"key_dates": [{"date": "2026-03-08", "event": "三讀", "source_url": "https://news.example/b"},       # 2 days: fine
+                       {"date": "2026-02-01", "event": "提案", "source_url": "https://news.example/b"},       # 37 days
+                       {"date": "2026-01-01", "event": "公告", "source_url": "https://news.example/c"},       # month only: skipped
+                       {"date": "2026-02", "event": "協商", "source_url": "https://news.example/b"}],         # month only: skipped
+         "claims": [{"text": "示範市議會三讀", "verdict": "事件屬實", "evidence": ev,
+                     "key_dates": [{"date": "2026-03-20", "event": "公布", "source_url": "https://news.example/b/"}]}]}
+    assert key_date_mismatch(r) == [("key_dates[1]", "2026-02-01 提案／來源日期 2026-03-10"),
+                                    ("claims[0].key_dates[0]", "2026-03-20 公布／來源日期 2026-03-10")]
+    assert sum(w.startswith("寫法：關鍵日期和所引來源的日期相差超過 3 天") for _, w, _ in warn_report(r)) == 2
