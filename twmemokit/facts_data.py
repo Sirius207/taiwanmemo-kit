@@ -787,25 +787,38 @@ def _model_name(model: str | None) -> str:
     return next((v for k, v in MODELS if k in m), "Claude" if "claude" in m else (model or "AI"))
 
 
+WITHDRAWN = "撤回人工確認"       # the tools' revision when a confirmed report is changed (principles §8.9)
+
+
 def _reviews(r: dict) -> list[dict]:
     """Who checked a report and when (查核 line): the first check, Claude's later re-checks
     from the revision log, reviews by another model (`reviews`), and human checks. A human check is a
     「人工確認」 revision, an entry in `human_checks` ({"reviewer": a pseudonymous id, "date"}; one per person
-    who opened the sources and checked the fact), or `checked_by: human-confirmed`."""
+    who opened the sources and checked the fact), or `checked_by: human-confirmed`. A 「撤回人工確認」 revision
+    withdraws every human check before it (§8.9): only checks after the last withdrawal count, and the withdrawal
+    itself is none."""
     out = [{"by": _model_name(r.get("model")), "kind": "初查", "date": (r.get("checked_at") or "")[:10], "note": ""}]
-    for v in r.get("revisions") or []:
-        ch = v.get("change") or v.get("note") or ""
+    revs = [v for v in r.get("revisions") or [] if isinstance(v, dict)]
+    ch_of = lambda v: v.get("change") or v.get("note") or ""   # noqa: E731
+    last_out = max((i for i, v in enumerate(revs) if ch_of(v).startswith(WITHDRAWN)), default=-1)
+    out_date = revs[last_out].get("date") or "" if last_out >= 0 else ""
+    for i, v in enumerate(revs):
+        ch = ch_of(v)
+        if ch.startswith(WITHDRAWN):
+            continue
         if "人工確認" in ch:
-            out.append({"by": "人工", "kind": "確認", "date": (v.get("date") or "")[:10], "note": ch,
-                        "who": v.get("by") or "整理者"})
+            if i > last_out:
+                out.append({"by": "人工", "kind": "確認", "date": (v.get("date") or "")[:10], "note": ch,
+                            "who": v.get("by") or "整理者"})
         elif RECHECK.search(ch):
             out.append({"by": "Claude", "kind": "複查", "date": (v.get("date") or "")[:10], "note": ch})
     for v in r.get("reviews") or []:                 # `key`: the review covers one fact, not the whole report
         out.append({"by": v.get("by") or "其他模型", "kind": v.get("kind") or "複查", "date": (v.get("date") or "")[:10],
                     "note": v.get("summary") or "", "key": v.get("key") or ""})
-    for v in r.get("human_checks") or []:
-        out.append({"by": "人工", "kind": "確認", "date": (v.get("date") or "")[:10], "note": "",
-                    "who": v.get("reviewer") or "整理者"})
+    for v in r.get("human_checks") or []:            # a check dated on or before the withdrawal was withdrawn with it
+        if not out_date or (v.get("date") or "") > out_date:
+            out.append({"by": "人工", "kind": "確認", "date": (v.get("date") or "")[:10], "note": "",
+                        "who": v.get("reviewer") or "整理者"})
     if r.get("checked_by") == "human-confirmed" and not any(x["by"] == "人工" for x in out):
         out.append({"by": "人工", "kind": "確認", "date": "", "note": "", "who": "整理者"})
     return out
