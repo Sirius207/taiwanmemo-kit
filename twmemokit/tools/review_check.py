@@ -48,43 +48,29 @@ def checklist(r: dict) -> list[dict]:
     claims = list(enumerate(r.get("claims") or []))
     t = _texts(r)
     where = lambda pred: [f"claims[{i}]" for i, c in claims if pred(c)]   # noqa: E731
-    qs = [
-        ("§4", "每項主張的判定與說明一致，說明寫出依據哪些來源；判定沒有比說明寫的查證範圍更寬。", []),
-        ("§0、§8.7", "打開至少兩個附上的來源全文：說明與事實陳述裡的關鍵數字、日期、人名與事件，來源確實這樣寫（不是同主題的另一件事）。", []),
-        ("§6.3", "摘要的標籤對應核心主張的判定；每則貼文的判定與註記跟著那則貼文自己說的話。", []),
-        ("§8.1", "事實陳述只寫查證後的事實，每句對得到來源；一方的說法寫出是誰說的，沒有寫成本站確認的事。", []),
-    ]
-    if JUDICIAL.search(t):
-        qs.append(("§3.5", "司法程序寫出案件階段（起訴、一審判決尚未確定…），用字照原始文件；確定的屬實類判定除了新聞，附了判決書或檢察署新聞稿。",
-                   where(lambda c: JUDICIAL.search(c.get("text", "") + (c.get("explanation") or "")))))
-    if CLOSED.search(t):
-        qs.append(("§4", "不起訴、簽結、無罪沒有寫成「證實清白」或「對方造謠」。", where(lambda c: CLOSED.search(c.get("explanation") or ""))))
-    if ACCUSE.search(t):
-        qs.append(("§8.1、§10.4", "對可辨識的人或機關的指控，寫了被指控方的回應（或寫明截至何時查無回應）；沒有推測動機。",
-                   where(lambda c: ACCUSE.search(c.get("text", "")))))
-    if any(QUOTE.match(c.get("text") or "") or c.get("verdict") == "確實說過" for _, c in claims):
-        qs.append(("§3.1、§6.3", "轉述某人的話的主張判「確實說過」，引號內是原話；說明寫出話的內容是否正確另查，沒有讀成本站認可那句話。",
-                   where(lambda c: QUOTE.match(c.get("text") or "") or c.get("verdict") == "確實說過")))
-    if any(c.get("verdict") in TRUE_V and ONE_SIDE.search(c.get("explanation") or "") for _, c in claims):
-        qs.append(("§4", "只有議員、黨團、陣營一方提出的數字或指控，沒有獨立紀錄或被指涉方承認時，沒有判正確、事件屬實或數據正確。",
-                   where(lambda c: c.get("verdict") in TRUE_V and ONE_SIDE.search(c.get("explanation") or ""))))
-    if any(c.get("verdict") in WRONG_V for _, c in claims):
-        qs.append(("§4", "判錯誤、部分錯誤、缺乏脈絡的主張，附了能反駁貼文的紀錄或報導，不是只因為沒找到。", where(lambda c: c.get("verdict") in WRONG_V)))
-    if any(c.get("verdict") in ("無法確認", "證據不足") for _, c in claims):
-        qs.append(("§0.4、§4", "無法確認、證據不足的主張寫了查過哪裡、還缺什麼；沒有把「沒查到」寫成反駁。",
-                   where(lambda c: c.get("verdict") in ("無法確認", "證據不足"))))
-    if ROUNDUP.search(r.get("summary") or ""):
-        qs.append(("§6.3", "彙整報告寫明抽查了哪幾項、其餘未查；未查的罪名指控沒有讓總判定變成屬實類。", []))
-    if PRIVATE.search(t):
-        qs.append(("§9", "沒有寫出一般人、未成年人、被害人的姓名或能認出身分的細節（學校班級、單位職級）；死亡寫「身亡」，沒有方式、地點細節與健康狀況。", []))
-    for rule, q in (("§6.1", "日期寫的是那一步發生的日子；會變的狀態寫了「截至 YYYY-MM-DD」，是本站查核的日子。"),
-                    ("§7", "本站自己的文字用語中立，評價字眼只出現在標明是誰說的引號裡。"),
-                    ("§8.3", "只有一般媒體來源的事實寫成「據〇〇報導」；說明點名的媒體都附在來源裡。"),
-                    ("§6.0", "報告單獨讀得懂：沒有「見其他報告」「同上」、內部編號或帳號。")):
+    from twmemokit.core_rules import questions
+    hits = {        # when (core_rules.yaml) -> the claims it points at, or None when it does not apply to this report
+        "judicial": where(lambda c: JUDICIAL.search(c.get("text", "") + (c.get("explanation") or ""))) if JUDICIAL.search(t) else None,
+        "closed": where(lambda c: CLOSED.search(c.get("explanation") or "")) if CLOSED.search(t) else None,
+        "accuse": where(lambda c: ACCUSE.search(c.get("text", ""))) if ACCUSE.search(t) else None,
+        "quote": where(lambda c: QUOTE.match(c.get("text") or "") or c.get("verdict") == "確實說過"),
+        "one_side": where(lambda c: c.get("verdict") in TRUE_V and ONE_SIDE.search(c.get("explanation") or "")),
+        "wrong": where(lambda c: c.get("verdict") in WRONG_V),
+        "unverified": where(lambda c: c.get("verdict") in ("無法確認", "證據不足")),
+        "roundup": [] if ROUNDUP.search(r.get("summary") or "") else None,
+        "private": [] if PRIVATE.search(t) else None,
+    }
+    qs = [(cid, rule, q, []) for cid, rule, q in questions("always")]
+    for when in ("judicial", "closed", "accuse", "quote", "one_side", "wrong", "unverified", "roundup", "private"):
+        w = hits[when]
+        if w is None or (when in ("quote", "one_side", "wrong", "unverified") and not w):
+            continue
+        qs += [(cid, rule, q, w) for cid, rule, q in questions(when)]
+    for cid, rule, q in questions("filler"):
         if len(qs) >= 8:
             break
-        qs.append((rule, q, []))
-    return [{"id": i + 1, "rule": rule, "q": q, "where": w} for i, (rule, q, w) in enumerate(qs[:12])]
+        qs.append((cid, rule, q, []))
+    return [{"id": i + 1, "core": cid, "rule": rule, "q": q, "where": w} for i, (cid, rule, q, w) in enumerate(qs[:12])]
 
 
 def current(r: dict) -> dict | None:

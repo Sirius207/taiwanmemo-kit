@@ -783,3 +783,10 @@ def test_reports_are_written_once_and_put_back():
     packed = pack_reports(payload)
     assert len(packed["reports"]) == 1 and isinstance(packed["facts"][0]["mentions"][0]["report"], str)
     assert unpack_reports(packed) == payload
+
+
+def test_roundup_claim_pointing_at_its_item_claims_is_not_single_outlet():
+    from twmemokit.facts_lint import thin_c_only
+    roundup = {"verdict": "大致屬實", "evidence": [], "explanation": "彙整型貼文，本站抽查 3 項，各項見本報告其他主張。"}
+    assert not thin_c_only(roundup)
+    assert thin_c_only({**roundup, "explanation": "示範市長說過這句話。"})

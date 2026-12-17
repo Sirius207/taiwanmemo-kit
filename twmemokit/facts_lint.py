@@ -1027,6 +1027,7 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
 
 THIN_OK_V = {"事件屬實", "大致屬實", "確實說過"}
 GOV_SAID = re.compile(r"(?:發言人|政府|國務院|外交部|國台辦|部|委員會|局|署|辦公室)[^，。；]{0,6}(?:宣布|發布|公告|表示|聲稱)")   # the government is the speaker
+ROUNDUP_ITEMS = "見本報告其他主張"       # a roundup claim pointing at the claims that check its items
 SOURCE_SEARCHED = "來源查證"           # the search_summary note the 來源強度 rule asks for when no second source turns up
 
 
@@ -1034,6 +1035,8 @@ def thin_c_only(c: dict) -> bool:
     """No A/B source and fewer than two general-media (C) outlets (principles 來源強度: C only needs two or three
     independent outlets). Outlets are told apart by publisher, else by the site's domain."""
     ev = [e for e in c.get("evidence") or [] if isinstance(e, dict) and e.get("url") and e.get("role") != "被查核對象"]
+    if not ev and ROUNDUP_ITEMS in (c.get("explanation") or ""):
+        return False                    # a roundup claim: each checked item has its own claim and sources in the report
     tiers = [tier_for(e["url"], e.get("tier")) for e in ev]
     if {"A", "B"} & set(tiers):
         return False

@@ -33,8 +33,9 @@ ops:
   search_summary {"i", "new"}                           what was actually searched and found (not public)
   explanation    {"i", "new"}                           an explanation whose facts change (wording-only fixes go
                                                         through fix_wording.py instead)
-  drop_subject   {"i" or "sid", "name"}                 a person listed in claims[i].subjects or a statement's actors that its
-                                                        sources don't name (a correction)
+  drop_subject   {"i", "sid" or "key", "name"}          a person listed in claims[i].subjects, a statement's actors or a
+                                                        canonical fact's actors ("key") that its sources don't name, or
+                                                        that §9 keeps out (a correction)
   perspective    {"i", "new"}                           what perspectives[i] says, when it goes beyond its source (a correction)
   summary        {"old", "new"}                         the report summary (a changed label is a 改判)
   verdict        {"i", "verdict", "why", "explanation"?, "summary"?: [old, new], "text"?, "drop_evidence"?: [url],
@@ -49,6 +50,15 @@ ops:
                                                          one 說法有出入 item of a statement: written as its two columns
                                                          (貼文寫／查到的事實; numbers must stay), or removed when the fact
                                                          already lists the same difference (wording only)
+  stmt_claims    {"sid", "claims": [i, …]}             which claims a statement backs (§8.1): a statement linked to a claim
+                                                        it says nothing about is unlinked (not a correction: the fact is unchanged)
+  key_date       {"j", "set": {"date"/"event"/"source_url": …}}  one key date of the report written wrong, e.g. its
+                                                        source pointing at another post (a correction)
+                 "i"? on key_date, add_key_date and drop_key_date: claims[i].key_dates instead of the report's own
+  add_key_date   {"date", "event", "source_url", "i"?}  a key date the report left out (a correction)
+  drop_key_date  {"j", "i"?}                            a key date that is wrong or about something else (a correction)
+  drop_perspective {"i"}                                a perspective whose words are not in its source (§8.1, a correction);
+                                                        `perspective` can only reword it, not take the name off
   link_key       {"sid", "key"}                          a statement about the same matter as a canonical fact (§8.5) links to
                                                         it and shows its wording; its own text stays in the report
   event_title    {"new"}                                the report's event title, reworded neutrally (wording only;
@@ -61,7 +71,7 @@ Revisions: a new or changed post verdict, a fact whose content changes, a summar
 added or dropped are corrections (改判／更正事實／補來源／移除不相符的來源, listed on the public 更正紀錄 page) and
 withdraw a human confirmation (§8.9); `"wording": true` on a summary or fact_text edit marks it wording only.
 
-Edit cap: a report changed by 8 runs (report_edit, rejudge, fix_wording, …) is refused until a person approves more
+Edit cap: a report changed by 12 runs (report_edit, rejudge, fix_wording, …) is refused until a person approves more
 (twmemokit/tools/edit_cap.py). A run made only of record ops (edit_cap.RECORD_OPS: search_summary, trail, confidence, source_date)
 is not counted and not refused; their revisions carry "record": true. A run mixing them with other ops counts once.
 
@@ -301,8 +311,8 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
         c["explanation"] = e["new"]
         return before, e["new"], f"更正說明（{why}）", True
     if op == "drop_subject":                        # a person tied to a claim or statement its sources don't name (§8.1)
-        if "sid" in e:
-            f = next(x for x in r["statements"] if str(x.get("id")) == str(e["sid"]))
+        if "sid" in e or "key" in e:
+            f = canon[e["key"]] if "key" in e else next(x for x in r["statements"] if str(x.get("id")) == str(e["sid"]))
             before = list(f.get("actors") or [])
             f["actors"] = [a for a in before if a != e["name"]]
             after = f["actors"]
@@ -321,6 +331,13 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
             raise ValueError("no change (already applied?)")
         p["says"] = e["new"]
         return before, e["new"], f"更正說明（{why}）", True
+    if op == "drop_perspective":                    # a side's words not in its source: the name comes off with them (§8.1)
+        ps = r.get("perspectives") or []
+        i = e["i"]
+        if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(ps):
+            raise ValueError(f"no perspective {i} (the report has {len(ps)})")
+        before = ps.pop(i)
+        return before, None, f"更正說明：移除{before.get('who') or '一方'}的說法（{why}）", True
     if op == "claim_text":                         # the claim's wording changes content (privacy: counts, names) — a correction
         c = r["claims"][e["i"]]
         before = c.get("text") or ""
@@ -401,6 +418,51 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
         ds[i] = new
         s["differs"] = ds
         return before, new, f"寫法：說法有出入分成貼文寫與查到的事實（{why}，只改格式）", False
+    if op == "stmt_claims":                       # which claims a statement backs (§8.1)
+        s = next(x for x in r["statements"] if str(x.get("id")) == str(e["sid"]))
+        new = e["claims"]
+        n = len(r.get("claims") or [])
+        if not isinstance(new, list) or not new or any(not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < n for i in new):
+            raise ValueError(f"claims must be a non-empty list of claim numbers 0..{n - 1}: {new!r}")
+        before = list(s.get("claims") or [])
+        if sorted(set(new)) == sorted(before):
+            raise ValueError("no change (already applied?)")
+        s["claims"] = sorted(set(new))
+        return before, s["claims"], f"寫法：事實陳述對應的主張（{why}，只改配對）", False
+    if op in ("add_key_date", "drop_key_date"):    # a key date left out, or one that is wrong or about something else
+        owner = r["claims"][e["i"]] if "i" in e else r
+        kd = owner.setdefault("key_dates", [])
+        if op == "drop_key_date":
+            j = e["j"]
+            if not isinstance(j, int) or isinstance(j, bool) or not 0 <= j < len(kd):
+                raise ValueError(f"no key date {j} (there are {len(kd)})")
+            before = kd.pop(j)
+            return before, None, f"更正關鍵日期：移除（{why}）", True
+        new = {k: e.get(k) or "" for k in ("date", "event", "source_url")}
+        if not re.fullmatch(r"\d{4}(?:-\d{2}(?:-\d{2})?)?|日期不明", new["date"]) or not new["event"]:
+            raise ValueError(f"date must be YYYY[-MM[-DD]] or 日期不明 and event non-empty: {new!r}")
+        if new in kd:
+            raise ValueError("no change (already applied?)")
+        at = len(kd)                                 # keep the list in date order; 日期不明 goes last
+        if new["date"] != "日期不明":
+            at = next((n for n, d in enumerate(kd) if isinstance(d, dict)
+                       and (d.get("date") == "日期不明" or str(d.get("date") or "") > new["date"])), len(kd))
+        kd.insert(at, new)
+        return None, new, f"補關鍵日期（{why}）", True
+    if op == "key_date":                          # one key date written wrong (its date, wording or source)
+        kd = (r["claims"][e["i"]] if "i" in e else r).get("key_dates") or []
+        j = e["j"]
+        if not isinstance(j, int) or not 0 <= j < len(kd) or not isinstance(kd[j], dict):
+            raise ValueError(f"no key date {j} (the report has {len(kd)})")
+        if not e.get("set") or set(e["set"]) - {"date", "event", "source_url"}:
+            raise ValueError("set: date, event or source_url")
+        if "date" in e["set"] and not re.fullmatch(r"\d{4}(?:-\d{2}(?:-\d{2})?)?|日期不明", e["set"]["date"]):
+            raise ValueError(f"date must be YYYY[-MM[-DD]] or 日期不明: {e['set']['date']!r}")
+        before = {k: kd[j].get(k) for k in e["set"]}
+        if before == e["set"]:
+            raise ValueError("no change (already applied?)")
+        kd[j].update(e["set"])
+        return before, e["set"], f"更正關鍵日期（{why}）", True
     if op == "link_key":                          # the same matter as a canonical fact (§8.5): the statement shows that fact
         if e["key"] not in canon:
             raise ValueError(f"no canonical fact {e['key']!r}; write it first (stmt.canon)")
@@ -465,7 +527,7 @@ def apply(path: str) -> None:
                     print("REFUSED", rid, e["op"], err)
                     continue
                 changed = True
-                canon_changed |= e["op"] in ("fact_text", "fact_point", "fact_drop_evidence") and bool(e.get("key"))
+                canon_changed |= e["op"] in ("fact_text", "fact_point", "fact_drop_evidence", "drop_subject") and bool(e.get("key"))
                 r["revisions"] = (r.get("revisions") or []) + [record(now, note) if e["op"] in RECORD_OPS
                                                                else {"date": now, "change": note}]
                 if correction and r.get("checked_by") == "human-confirmed":     # §8.9

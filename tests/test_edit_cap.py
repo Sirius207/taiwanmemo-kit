@@ -12,17 +12,17 @@ def _runs(n: int) -> list[dict]:
     return [{"date": f"2026-10-29T00:{k:02d}:00", "change": "x"} for k in range(n)]
 
 
-def test_the_ninth_run_needs_approval(tmp_path, monkeypatch):
+def test_the_run_after_the_cap_needs_approval(tmp_path, monkeypatch):
     monkeypatch.setattr(edit_cap, "APPROVALS", tmp_path / "a.jsonl")
-    assert edit_cap.CAP == 8
-    edit_cap.check("R", {"revisions": _runs(7)})
+    assert edit_cap.CAP == 12
+    edit_cap.check("R", {"revisions": _runs(11)})
     with pytest.raises(edit_cap.CapReached):
-        edit_cap.check("R", {"revisions": _runs(8)})
+        edit_cap.check("R", {"revisions": _runs(12)})
     edit_cap.approve("R", 2)                                # approvals add up
     edit_cap.approve("R", 1)
-    edit_cap.check("R", {"revisions": _runs(10)})
+    edit_cap.check("R", {"revisions": _runs(14)})
     with pytest.raises(edit_cap.CapReached):
-        edit_cap.check("R", {"revisions": _runs(11)})
+        edit_cap.check("R", {"revisions": _runs(15)})
 
 
 def test_the_run_in_progress_is_not_counted():

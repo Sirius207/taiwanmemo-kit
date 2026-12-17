@@ -1,4 +1,4 @@
-"""Edit cap per report: an agent may change a report at most CAP (8) times (one tool run that changes it = one edit);
+"""Edit cap per report: an agent may change a report at most CAP (12) times (one tool run that changes it = one edit);
 more needs a person's approval. Stops two agents (or sessions) from editing the same report back and forth for ever.
 
     uv run python -m twmemokit.tools.edit_cap status                                # reports at or near the cap
@@ -29,7 +29,7 @@ from twmemokit import paths
 ROOT = paths.ROOT
 FC = paths.FACTCHECKS
 APPROVALS = paths.REWRITES / "edit-approvals.jsonl"
-CAP = 8
+CAP = 12                                # 8 until 2026-12-16: high-sensitivity reports go through several review rounds
 ROUND_EXTRA = 3                         # approve --round: extra runs for each report in the round
 CAP_START = "2026-10-28T10:50"          # edits before the cap was introduced are not counted
 RECORD_OPS = frozenset({"search_summary", "trail", "confidence", "searched", "source_date"})     # record-only: not counted
