@@ -934,7 +934,7 @@ def said_label_without_said_claim(r: dict) -> bool:
     return label == "確實說過" and bool(claims) and all(c.get("verdict") != "確實說過" for c in claims)
 
 
-# ---- 2026-12-17: the two rules the sample audit found wrong most often (原話 §3.1, 日期 §6.1); reminders only ----
+# ---- 2026-12-17: the rule the sample audit found wrong most often (原話 §3.1); a reminder only ----
 
 # a quote said by someone: 「某某稱「…」」「某某：「…」」. The kit keeps no full text of sources: what it has is each
 # source's headline (`title`) and the excerpt the checker copied from it (`quote`)
@@ -970,39 +970,6 @@ def quote_not_in_source(c: dict) -> list[str]:
                 continue
             if not all(x in hay for x in parts) and q not in out:
                 out.append(q)
-    return out
-
-
-FULL_DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})")
-KEY_DATE_DAYS = 3
-
-
-def _day(t) -> dt.date | None:
-    m = FULL_DATE.match(str(t or "").strip())
-    try:
-        return dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
-    except ValueError:
-        return None
-
-
-def key_date_mismatch(r: dict) -> list[tuple[str, str]]:
-    """§6.1: [(field, text)] for key dates more than KEY_DATE_DAYS days from the date of the source they cite
-    (`source_url`, looked up in the report's evidence), when both are full dates. A report written later about an
-    earlier event, or a date taken from the article's publication instead of the event, both show up: check which."""
-    dates: dict[str, dt.date] = {}
-    for c in r.get("claims") or []:
-        for e in c.get("evidence") or []:
-            if isinstance(e, dict) and e.get("url") and (d := _day(e.get("date"))):
-                dates.setdefault(e["url"].rstrip("/"), d)
-    rows = [("key_dates", i, k) for i, k in enumerate(r.get("key_dates") or [])]
-    rows += [(f"claims[{j}].key_dates", i, k) for j, c in enumerate(r.get("claims") or []) for i, k in enumerate(c.get("key_dates") or [])]
-    out = []
-    for field, i, k in rows:
-        if not isinstance(k, dict):
-            continue
-        d, s = _day(k.get("date")), dates.get((k.get("source_url") or "").rstrip("/"))
-        if d and s and abs((d - s).days) > KEY_DATE_DAYS:
-            out.append((f"{field}[{i}]", f"{k.get('date')} {k.get('event') or ''}／來源日期 {s.isoformat()}"))
     return out
 
 
@@ -1108,7 +1075,6 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
             if isinstance(t, str) and not field.endswith(".text") and scam_beside_company(t)]
     out += [(f"claims[{i}]", "寫法：引號裡的話在來源標題與摘錄都找不到（打開來源核對）", q)
             for i, c in claims for q in quote_not_in_source(c)]
-    out += [(field, f"寫法：關鍵日期和所引來源的日期相差超過 {KEY_DATE_DAYS} 天", t) for field, t in key_date_mismatch(r)]
     return out
 
 

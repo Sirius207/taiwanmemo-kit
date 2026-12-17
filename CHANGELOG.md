@@ -9,7 +9,7 @@
 ### 新增
 
 - 2026-12-17 寫入時補上三處關卡（原則 §6.4）：(a) 升級為擋下、但要看事實頁才算得出來的 4 條（正確沒有 A／B 級來源、貼文稱列空白、同一則貼文判定不一致、只有一般媒體沒寫「據〇〇報導」）在 `factcheck_cli save` 與改報告的工具寫入時也檢查，用這份報告與同一則事實下的其他報告組出事實頁（`report_io.new_page_issues`、`facts_payload(reports=…)`），只擋修改後多出的；(b) `rejudge` 與 `report_edit verdict` 拒絕改判沒有查詢紀錄（`search_summary`、`search_log`、`official_search`）的主張，除非這次附上 `search_summary`（會加進主張）；(c) 隱私提醒也看事實與陳述的 `actors`、報告 `related_candidates` 的註記，`lint_fact` 與 `lint_report` 也檢查 `actors`。`people.yaml` 依修改時間快取解析結果並用 libyaml，讓每次寫入組事實頁不到一秒。
-- 2026-12-17 `lint_text --warn` 兩條新提醒（不擋）：「引號裡的話在來源標題與摘錄都找不到」（主張或說明裡寫明是誰說的「…」，在這則主張所附來源的標題與 `quote` 摘錄裡找不到；kit 沒有快取來源全文，只比這兩欄；貼文自己的話與 6 字以下的用語不比；「…」切開的每段都要找得到）、「關鍵日期和所引來源的日期相差超過 3 天」（`key_dates` 與它 `source_url` 那筆來源的日期都是完整日期時）。
+- 2026-12-17 `lint_text --warn` 新提醒（不擋）：「引號裡的話在來源標題與摘錄都找不到」（主張或說明裡寫明是誰說的「…」，在這則主張所附來源的標題與 `quote` 摘錄裡找不到；kit 沒有快取來源全文，只比這兩欄；貼文自己的話與 6 字以下的用語不比；「…」切開的每段都要找得到）。
 - 2026-12-17 `report_edit` 新增 `stmt_claims`（事實陳述只連到它真的支持的主張，§8.1）、`key_date`（更正一個關鍵日期）、`add_key_date`／`drop_key_date`（補上或拿掉關鍵日期，`i` 指主張自己的關鍵日期）、`drop_perspective`（各方說法的話不在來源裡時拿掉）、`drop_subject` 可用 `key` 從共用事實的 actors 拿掉；以上都算更正。
 - 2026-12-17 `profiles/<profile>/core_rules.yaml`：模型先讀的「必守規則」一頁，也是獨立複核清單題目的來源；網站可經 `profile_overrides` 加自己的規則。
 - 2026-12-17 `tools/sample_audit`：依敏感度分層抽樣（固定 seed），用同一份清單作答，算出每條必守規則的錯誤率（原則 §6.4 第 8 點）；不擋任何東西。
