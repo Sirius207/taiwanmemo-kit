@@ -11,6 +11,8 @@ a:
   - twport.com.tw
   - cpc.com.tw
   - taipower.com.tw
+  # an NGO's own published scores or index, when the claim is about that score (not for its commentary)
+  - freedomhouse.org
 b:
   - cna.com.tw
   - focustaiwan.tw
@@ -38,6 +40,7 @@ b:
   - nytimes.com
   - washingtonpost.com
   - wsj.com
+  - newsweekjapan.jp   # Newsweek 日本版
   - ft.com
   - economist.com
   - theguardian.com
@@ -128,6 +131,7 @@ c:
   - now.com             # Now 新聞（香港）
   - theglobeandmail.com
   - middleeasteye.net
+  - contentplatform.info # 報新聞
 d:
   # outlets with an explicit political editorial line, or found by a regulator to have failed basic fact-checking,
   # and their sister outlets (§2.2) — on any side. Shown as 參考 (reference)
@@ -149,6 +153,8 @@ d:
   - wikipedia.org
   - wikiquote.org
   - cofacts.tw
+  - visiontimes.com      # 看中國 English edition
+  - aboluowang.com
 china_official:
   - news.cn
   - xinhuanet.com
@@ -157,6 +163,7 @@ china_official:
   - gwytb.gov.cn
   - crntt.com
   - chinadaily.com.cn
+  - huanqiu.com
   - dswxyjy.org.cn
 
 # wire stories reposted on another outlet's site: the link opens that site (and the tier follows it), so the page
