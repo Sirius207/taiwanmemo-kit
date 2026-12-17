@@ -94,7 +94,7 @@ PLACES = "|".join(_L.get("places") or ["-"])    # counties, cities, districts (p
 # a victim of a sexual or abuse case named by relation or job title can be found by people who know them (§9.1)
 VICTIM_TIE = re.compile(r"(?:性侵|猥褻|性騷|偷拍|虐童|虐待|不當對待).{0,15}(?:女?課長|女?科長|外甥|姪子|姪女|繼女|養女|下屬|部屬|同事)"
                         r"|(?:課長|科長|外甥|姪子|姪女|繼女|養女|下屬|部屬)(?:遭|被).{0,8}(?:性侵|猥褻|性騷|偷拍|虐)")
-GENERIC_KG = re.compile(rf"(?:一家|私立|公立|該|這家|某|一所|家|間|市立|非營利|立案|區|市|縣|對|的|在|起|與|和|及|於|席|另|各|件|是|全|多|名|些|為|到|向|被|由|從|取得|召開|遭|後|說|稱|要求|沒有|{PLACES})$")
+GENERIC_KG = re.compile(rf"(?:同一|一家|私立|公立|該|這家|某|一所|家|間|市立|非營利|立案|區|市|縣|對|的|在|起|與|和|及|於|席|另|各|件|是|全|多|名|些|為|到|向|被|由|從|取得|召開|遭|後|說|稱|要求|沒有|{PLACES})$")
 VERDICTS = {"正確", "大致屬實", "缺乏脈絡", "部分錯誤", "錯誤", "證據不足", "無法確認", "屬於意見", "事實釐清",
             "確實說過", "事件屬實", "政策屬實", "數據正確"}
 MUST_EXPLAIN = {"正確", "大致屬實", "缺乏脈絡", "部分錯誤", "錯誤", "確實說過", "事件屬實", "政策屬實", "數據正確"}  # say what it rests on or what is off (無法確認／證據不足 show their search trail)
@@ -238,6 +238,8 @@ def lint_report(r: dict) -> list[tuple[str, str, str]]:
         if s.get("key"):                       # a canon fact: checked in facts.json
             continue
         add(f"{s.get('id')}.text", s.get("text"))
+        for field, a in _actors(s, f"{s.get('id')}."):
+            add(field, a)
         add(f"{s.get('id')}.disputed", s.get("disputed"))
         if disputed_issue(s):
             out.append((f"{s.get('id')}.disputed", "說法不一未標示", s.get("text") or ""))
@@ -284,8 +286,14 @@ def disputed_issue(f: dict) -> bool:
     return bool(DISPUTE_TEXT.search(QUOTED.sub("", body))) and not (f.get("disputed") or "").strip()
 
 
+def _actors(f: dict, prefix: str = "") -> list[tuple[str, str]]:
+    """(field, name) of a fact's or statement's actors: shown on the page as chips, so §9 applies to them too."""
+    return [(f"{prefix}actors[{k}]", a) for k, a in enumerate(f.get("actors") or []) if isinstance(a, str)]
+
+
 def lint_fact(f: dict) -> list[tuple[str, str, str]]:
     out = [("text", rule, f.get("text") or "") for rule in lint(f.get("text") or "")]
+    out.extend((field, rule, a) for field, a in _actors(f) for rule in lint(a))
     for j, p in enumerate(f.get("points") or []):
         out.extend((f"points[{j}]{part}", rule, t) for part, t in _point_fields(p) for rule in lint(t))
     if disputed_issue(f):
@@ -350,7 +358,7 @@ def style_report(r: dict) -> list[tuple[str, str, str]]:
 
 def warn_fact(f: dict) -> list[tuple[str, str, str]]:
     out = [(field, w, t) for field, t in [("text", f.get("text"))] + [(f"points[{j}]{part}", t) for j, p in enumerate(f.get("points") or [])
-                                                                     for part, t in _point_fields(p)]
+                                                                     for part, t in _point_fields(p)] + _actors(f)
            if isinstance(t, str) for w in warnings(t)]
     if hint := timeline_hint(f):            # a story over time or several sides: write the points as a timeline (tools/points.py)
         out.append(("points", "寫法：適合寫成時間軸", hint))
@@ -1006,7 +1014,11 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
         texts += [(f"claims[{i}].{k}", c.get(k)) for k in ("text", "explanation")]
     texts += [(f"{s.get('id')}.text", s.get("text")) for s in r.get("statements") or [] if not s.get("key")]
     texts += [(f"post {pid}.note", v.get("note")) for pid, v in (r.get("post_verdicts") or {}).items()]
-    for field, t in texts:
+    # privacy only (§9): the actors of statements not in facts.json, and the internal notes on related candidates
+    private = [x for s in r.get("statements") or [] if not s.get("key") for x in _actors(s, f"{s.get('id')}.")]
+    private += [(f"related_candidates[{i}].note", x.get("note")) for i, x in enumerate(r.get("related_candidates") or [])
+                if isinstance(x, dict)]
+    for field, t in texts + private:
         if isinstance(t, str):
             out.extend((field, w, t) for w in warnings(t))
     for field, t in texts:                  # 本站's own wording (not the post's claims): a loaded word only when attributed

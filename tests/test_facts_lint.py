@@ -822,3 +822,20 @@ def test_a_key_date_far_from_its_source_date_is_a_reminder():
     assert key_date_mismatch(r) == [("key_dates[1]", "2026-02-01 提案／來源日期 2026-03-10"),
                                     ("claims[0].key_dates[0]", "2026-03-20 公布／來源日期 2026-03-10")]
     assert sum(w.startswith("寫法：關鍵日期和所引來源的日期相差超過 3 天") for _, w, _ in warn_report(r)) == 2
+
+
+# ---- privacy checks reach actors and related-candidate notes (2026-12-17) ----
+
+def test_privacy_reminders_read_actors_and_related_candidate_notes():
+    from twmemokit.facts_lint import lint_fact, warn_fact, warn_report
+    fact = {"text": "示範市一名教保員遭起訴", "actors": ["示範市政府", "王姓教保員"]}
+    assert ("actors[1]", "隱私：姓氏加職級", "王姓教保員") in warn_fact(fact)
+    assert ("actors[0]", "陸姓", "陸姓男子") in lint_fact({"text": "示範市一名男子遭起訴", "actors": ["陸姓男子"]})
+    r = {"claims": [], "statements": [{"id": "s1", "text": "示範市一名教保員遭起訴", "actors": ["李姓教保員"]},
+                                      {"id": "s2", "key": "canon-1", "actors": ["張姓教保員"]}],     # canon: checked in facts.json
+         "related_candidates": [{"event_id": "e1", "type": "前例", "note": "示範小星星幼兒園的另一案", "status": "candidate"},
+                                {"event_id": "e2", "type": "後續", "note": "同一幼兒園案的調解會", "status": "candidate"}]}
+    rows = warn_report(r)
+    assert ("s1.actors[0]", "隱私：姓氏加職級", "李姓教保員") in rows
+    assert ("related_candidates[0].note", "隱私：幼兒園名稱", "示範小星星幼兒園的另一案") in rows
+    assert not [x for x in rows if x[0].startswith(("s2.", "related_candidates[1]"))]

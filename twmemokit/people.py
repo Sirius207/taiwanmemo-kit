@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 import argparse
+import copy
 import json
 from pathlib import Path
 
@@ -19,11 +20,23 @@ INST_HINTS = ("府", "辦", "軍", "庭", "政府", "局", "處", "法院", "議
               "會", "公所", "黨", "隊", "所", "公司", "中心", "館", "聯盟", "建設", "食品", "集團")
 
 
+_PARSED: dict[tuple, list] = {}       # (path, mtime, size) -> the parsed entries: the report tools build a page per edit
+
+
+def _entries(path: Path) -> list:
+    st = Path(path).stat()
+    k = (str(Path(path).resolve()), st.st_mtime_ns, st.st_size)
+    if k not in _PARSED:
+        _PARSED.clear()
+        _PARSED[k] = yaml.load(Path(path).read_text(encoding="utf-8"), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)) or []
+    return copy.deepcopy(_PARSED[k])        # callers may change what they get
+
+
 def load_people(path: Path) -> tuple[dict[str, dict], dict[str, str]]:
     """({name: entry}, {alias or name: name}) from people.yaml; missing file → empty."""
     if not Path(path).exists():
         return {}, {}
-    entries = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or []
+    entries = _entries(path)
     people, alias = {}, {}
     for e in entries:
         name = str(e["name"])

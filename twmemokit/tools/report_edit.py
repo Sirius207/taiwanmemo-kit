@@ -39,8 +39,9 @@ ops:
   perspective    {"i", "new"}                           what perspectives[i] says, when it goes beyond its source (a correction)
   summary        {"old", "new"}                         the report summary (a changed label is a 改判)
   verdict        {"i", "verdict", "why", "explanation"?, "summary"?: [old, new], "text"?, "drop_evidence"?: [url],
-                  "numbers_dropped"?}                   a claim's verdict changed, exactly as rejudge.py does it
-                                                        (rejudge.change: §4 verdicts only, numbers kept, the summary's
+                  "numbers_dropped"?, "search_summary"?} a claim's verdict changed, exactly as rejudge.py does it
+                                                        (rejudge.change: §4 verdicts only, numbers kept, a search
+                                                        record on the claim or `search_summary` given, the summary's
                                                         label moves the overall verdict and colour; also logged to
                                                         rejudge.jsonl) — so text fixes and verdicts are one run
   sync_verdict   {}                                      the overall verdict set to the summary's label when they differ
