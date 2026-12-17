@@ -513,3 +513,26 @@ def test_a_post_judged_correct_is_coloured_as_true(tmp_path):
     m = setup(tmp_path, [r])["facts"][0]["mentions"][0]
     assert m["posts"][0]["color"] == "green"                     # not the grey 無法判定／意見 bucket
     assert m["report"]["color"] == "green" and m["report"]["claims"][0]["color"] == "green"
+
+
+def test_a_withdrawn_human_confirmation_no_longer_counts():
+    from twmemokit.facts_data import _reviews
+    human = lambda r: [x for x in _reviews(r) if x["by"] == "人工"]   # noqa: E731
+    conf = {"date": "2026-01-05T09:00:00", "change": "人工確認：整理者看過示範市新橋的事實與來源"}
+    back = {"date": "2026-02-01T09:00:00", "change": "撤回人工確認：確認後又修改內容"}
+    assert [x["date"] for x in human({"revisions": [conf]})] == ["2026-01-05"]
+    assert human({"checked_by": "ai-draft", "revisions": [conf, back]}) == []          # withdrawn, and not a check itself
+    again = {"date": "2026-03-01T09:00:00", "change": "人工確認"}
+    assert [x["date"] for x in human({"checked_by": "human-confirmed", "revisions": [conf, back, again]})] == ["2026-03-01"]
+    checks = [{"reviewer": "r-甲", "date": "2026-01-10"}, {"reviewer": "r-乙", "date": "2026-02-10"}]
+    assert [x["who"] for x in human({"revisions": [conf, back], "human_checks": checks})] == ["r-乙"]   # r-甲 checked before the change
+
+
+def test_sens_unconfirmed_lists_a_fact_whose_confirmation_was_withdrawn(tmp_path):
+    from twmemokit.facts_data import _reviews, review_summary
+    from twmemokit.tools.sens_unconfirmed import unconfirmed
+    conf = {"date": "2026-01-05T09:00:00", "change": "人工確認"}
+    back = {"date": "2026-02-01T09:00:00", "change": "撤回人工確認：確認後又修改內容"}
+    fact = lambda revs: {"key": "k", "sens": {"score": 5}, "reviews": review_summary(_reviews({"revisions": revs}))}   # noqa: E731
+    assert unconfirmed({"facts": [fact([conf])]}) == []
+    assert [f["key"] for f in unconfirmed({"facts": [fact([conf, back])]})] == ["k"]

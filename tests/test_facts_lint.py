@@ -790,3 +790,37 @@ def test_roundup_claim_pointing_at_its_item_claims_is_not_single_outlet():
     roundup = {"verdict": "大致屬實", "evidence": [], "explanation": "彙整型貼文，本站抽查 3 項，各項見本報告其他主張。"}
     assert not thin_c_only(roundup)
     assert thin_c_only({**roundup, "explanation": "示範市長說過這句話。"})
+
+
+# ---- quote_not_in_source (a reminder, 2026-12-17) ----
+
+def test_a_quote_that_no_source_headline_or_excerpt_carries_is_a_reminder():
+    from twmemokit.facts_lint import quote_not_in_source, warn_report
+    ev = [{"url": "https://news.example/a", "title": "示範市長：新橋「三年內一定完工」", "quote": "我們會把預算……全部用在橋上"}]
+    ok = {"text": "示範市長稱新橋三年完工", "verdict": "確實說過", "evidence": ev,
+          "explanation": "示範日報報導，市長說「三年內一定完工！」，又表示「我們會把預算…用在橋上」。"}
+    assert quote_not_in_source(ok) == []                         # punctuation ignored; 「…」 pieces each found
+    bad = {**ok, "explanation": "市長表示「明年就能通車並且免收過路費」。"}
+    assert quote_not_in_source(bad) == ["明年就能通車並且免收過路費"]
+    assert quote_not_in_source({**bad, "explanation": "貼文稱「明年就能通車並且免收過路費」。"}) == []   # the post's own words
+    assert quote_not_in_source({**bad, "explanation": "議員稱「中配」。"}) == []                       # a term, not a sentence
+    assert quote_not_in_source({**bad, "evidence": []}) == []                                         # nothing to compare with
+    rows = warn_report({"claims": [bad]})
+    assert ("claims[0]", "寫法：引號裡的話在來源標題與摘錄都找不到（打開來源核對）", "明年就能通車並且免收過路費") in rows
+
+
+# ---- privacy checks reach actors and related-candidate notes (2026-12-17) ----
+
+def test_privacy_reminders_read_actors_and_related_candidate_notes():
+    from twmemokit.facts_lint import lint_fact, warn_fact, warn_report
+    fact = {"text": "示範市一名教保員遭起訴", "actors": ["示範市政府", "王姓教保員"]}
+    assert ("actors[1]", "隱私：姓氏加職級", "王姓教保員") in warn_fact(fact)
+    assert ("actors[0]", "陸姓", "陸姓男子") in lint_fact({"text": "示範市一名男子遭起訴", "actors": ["陸姓男子"]})
+    r = {"claims": [], "statements": [{"id": "s1", "text": "示範市一名教保員遭起訴", "actors": ["李姓教保員"]},
+                                      {"id": "s2", "key": "canon-1", "actors": ["張姓教保員"]}],     # canon: checked in facts.json
+         "related_candidates": [{"event_id": "e1", "type": "前例", "note": "示範小星星幼兒園的另一案", "status": "candidate"},
+                                {"event_id": "e2", "type": "後續", "note": "同一幼兒園案的調解會", "status": "candidate"}]}
+    rows = warn_report(r)
+    assert ("s1.actors[0]", "隱私：姓氏加職級", "李姓教保員") in rows
+    assert ("related_candidates[0].note", "隱私：幼兒園名稱", "示範小星星幼兒園的另一案") in rows
+    assert not [x for x in rows if x[0].startswith(("s2.", "related_candidates[1]"))]

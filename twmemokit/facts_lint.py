@@ -94,7 +94,7 @@ PLACES = "|".join(_L.get("places") or ["-"])    # counties, cities, districts (p
 # a victim of a sexual or abuse case named by relation or job title can be found by people who know them (§9.1)
 VICTIM_TIE = re.compile(r"(?:性侵|猥褻|性騷|偷拍|虐童|虐待|不當對待).{0,15}(?:女?課長|女?科長|外甥|姪子|姪女|繼女|養女|下屬|部屬|同事)"
                         r"|(?:課長|科長|外甥|姪子|姪女|繼女|養女|下屬|部屬)(?:遭|被).{0,8}(?:性侵|猥褻|性騷|偷拍|虐)")
-GENERIC_KG = re.compile(rf"(?:一家|私立|公立|該|這家|某|一所|家|間|市立|非營利|立案|區|市|縣|對|的|在|起|與|和|及|於|席|另|各|件|是|全|多|名|些|為|到|向|被|由|從|取得|召開|遭|後|說|稱|要求|沒有|{PLACES})$")
+GENERIC_KG = re.compile(rf"(?:同一|一家|私立|公立|該|這家|某|一所|家|間|市立|非營利|立案|區|市|縣|對|的|在|起|與|和|及|於|席|另|各|件|是|全|多|名|些|為|到|向|被|由|從|取得|召開|遭|後|說|稱|要求|沒有|{PLACES})$")
 VERDICTS = {"正確", "大致屬實", "缺乏脈絡", "部分錯誤", "錯誤", "證據不足", "無法確認", "屬於意見", "事實釐清",
             "確實說過", "事件屬實", "政策屬實", "數據正確"}
 MUST_EXPLAIN = {"正確", "大致屬實", "缺乏脈絡", "部分錯誤", "錯誤", "確實說過", "事件屬實", "政策屬實", "數據正確"}  # say what it rests on or what is off (無法確認／證據不足 show their search trail)
@@ -238,6 +238,8 @@ def lint_report(r: dict) -> list[tuple[str, str, str]]:
         if s.get("key"):                       # a canon fact: checked in facts.json
             continue
         add(f"{s.get('id')}.text", s.get("text"))
+        for field, a in _actors(s, f"{s.get('id')}."):
+            add(field, a)
         add(f"{s.get('id')}.disputed", s.get("disputed"))
         if disputed_issue(s):
             out.append((f"{s.get('id')}.disputed", "說法不一未標示", s.get("text") or ""))
@@ -284,8 +286,14 @@ def disputed_issue(f: dict) -> bool:
     return bool(DISPUTE_TEXT.search(QUOTED.sub("", body))) and not (f.get("disputed") or "").strip()
 
 
+def _actors(f: dict, prefix: str = "") -> list[tuple[str, str]]:
+    """(field, name) of a fact's or statement's actors: shown on the page as chips, so §9 applies to them too."""
+    return [(f"{prefix}actors[{k}]", a) for k, a in enumerate(f.get("actors") or []) if isinstance(a, str)]
+
+
 def lint_fact(f: dict) -> list[tuple[str, str, str]]:
     out = [("text", rule, f.get("text") or "") for rule in lint(f.get("text") or "")]
+    out.extend((field, rule, a) for field, a in _actors(f) for rule in lint(a))
     for j, p in enumerate(f.get("points") or []):
         out.extend((f"points[{j}]{part}", rule, t) for part, t in _point_fields(p) for rule in lint(t))
     if disputed_issue(f):
@@ -350,7 +358,7 @@ def style_report(r: dict) -> list[tuple[str, str, str]]:
 
 def warn_fact(f: dict) -> list[tuple[str, str, str]]:
     out = [(field, w, t) for field, t in [("text", f.get("text"))] + [(f"points[{j}]{part}", t) for j, p in enumerate(f.get("points") or [])
-                                                                     for part, t in _point_fields(p)]
+                                                                     for part, t in _point_fields(p)] + _actors(f)
            if isinstance(t, str) for w in warnings(t)]
     if hint := timeline_hint(f):            # a story over time or several sides: write the points as a timeline (tools/points.py)
         out.append(("points", "寫法：適合寫成時間軸", hint))
@@ -926,6 +934,45 @@ def said_label_without_said_claim(r: dict) -> bool:
     return label == "確實說過" and bool(claims) and all(c.get("verdict") != "確實說過" for c in claims)
 
 
+# ---- 2026-12-17: the rule the sample audit found wrong most often (原話 §3.1); a reminder only ----
+
+# a quote said by someone: 「某某稱「…」」「某某：「…」」. The kit keeps no full text of sources: what it has is each
+# source's headline (`title`) and the excerpt the checker copied from it (`quote`)
+SAID_QUOTE = re.compile(r"(?:稱|表示|說|指出|強調|坦言|直言|回應|批評|批|質疑|宣稱|聲稱|寫道|提到|透露|說明|喊話|反駁|澄清|承認|坦承|自述|直指)"
+                        r"\s*[：:，,]?\s*「([^「」]+)」|[：:]\s*「([^「」]+)」")
+ELLIPSIS = re.compile(r"…+|⋯+|\.{3,}|（略）|\(略\)")
+POST_SPEAKER = re.compile(r"(?:貼文|發文者|原文|作者|網傳|截圖|圖卡|附圖|網友|留言)[^，。；「」]{0,6}$")   # the post's own words: checked against the post (fix_wording lines), not the sources
+QUOTE_MIN = 6          # shorter quotes are usually a term (「中配」「髮夾彎」), not someone's sentence
+
+
+def _plain(t: str) -> str:
+    return "".join(ch for ch in (t or "") if ch.isalnum()).lower()
+
+
+def quote_not_in_source(c: dict) -> list[str]:
+    """§3.1, §8.7: quotes attributed to someone (「某某稱「…」」) in a claim or its explanation that appear in none of
+    the claim's sources as far as the kit can see: their headlines and the excerpts the checker copied (`quote`). The
+    kit caches no full text, so a quote from deeper in an article is flagged too: open the source and check it. A
+    quote cut with 「…」 counts when every piece of it is there; punctuation and spaces are ignored."""
+    ev = [e for e in c.get("evidence") or [] if isinstance(e, dict)]
+    hay = " ".join(_plain(e.get("title") or "") + " " + _plain(e.get("quote") or "") for e in ev)
+    if not hay.strip():
+        return []
+    out = []
+    for t in (c.get("text") or "", c.get("explanation") or ""):
+        for m in SAID_QUOTE.finditer(t):
+            q = m.group(1) or m.group(2)
+            if POST_SPEAKER.search(t[max(0, m.start() - 12):m.end() - len(q) - 2]):
+                continue
+            parts = [_plain(x) for x in ELLIPSIS.split(q)]
+            parts = [x for x in parts if len(x) >= 4]
+            if len(_plain(q)) < QUOTE_MIN or not parts:
+                continue
+            if not all(x in hay for x in parts) and q not in out:
+                out.append(q)
+    return out
+
+
 def warn_report(r: dict) -> list[tuple[str, str, str]]:
     """(field, warning, text) — privacy patterns in a report's reader-facing text, for a person to judge."""
     out = []
@@ -934,7 +981,11 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
         texts += [(f"claims[{i}].{k}", c.get(k)) for k in ("text", "explanation")]
     texts += [(f"{s.get('id')}.text", s.get("text")) for s in r.get("statements") or [] if not s.get("key")]
     texts += [(f"post {pid}.note", v.get("note")) for pid, v in (r.get("post_verdicts") or {}).items()]
-    for field, t in texts:
+    # privacy only (§9): the actors of statements not in facts.json, and the internal notes on related candidates
+    private = [x for s in r.get("statements") or [] if not s.get("key") for x in _actors(s, f"{s.get('id')}.")]
+    private += [(f"related_candidates[{i}].note", x.get("note")) for i, x in enumerate(r.get("related_candidates") or [])
+                if isinstance(x, dict)]
+    for field, t in texts + private:
         if isinstance(t, str):
             out.extend((field, w, t) for w in warnings(t))
     for field, t in texts:                  # 本站's own wording (not the post's claims): a loaded word only when attributed
@@ -1022,6 +1073,8 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
     out += [(field, "用語：寫了內部資料名稱（政策庫）", t) for field, t in internal_data_notes(r)]
     out += [(field, "用語：詐騙手法寫在公司旁", t) for field, t in texts
             if isinstance(t, str) and not field.endswith(".text") and scam_beside_company(t)]
+    out += [(f"claims[{i}]", "寫法：引號裡的話在來源標題與摘錄都找不到（打開來源核對）", q)
+            for i, c in claims for q in quote_not_in_source(c)]
     return out
 
 

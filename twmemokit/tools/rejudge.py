@@ -1,11 +1,14 @@
 """Change a claim's verdict (principles §4, §8.9), with the explanation, claim text or summary that go with it.
 
     uv run python -m twmemokit.tools.rejudge FILE.json
-    # [{"rid", "i", "verdict", "why", "explanation"?, "text"?, "summary": [old, new]?, "drop_evidence": [url]?}, …]
+    # [{"rid", "i", "verdict", "why", "explanation"?, "text"?, "summary": [old, new]?, "drop_evidence": [url]?,
+    #   "search_summary"?}, …]
 
 Unlike a wording fix this is a correction: the report gets 「改判：舊 → 新（why）」, which the public 更正紀錄 lists, and a
 human confirmation is withdrawn (§8.9). Numbers in the old explanation must still be in the new one, unless the edit
-says why they go. Every change is logged with its before and after in timeline/rewrites/rejudge.jsonl.
+says why they go. A verdict changes only on a claim with a search record (principles §6.4: 改判有查詢紀錄): its
+`search_summary`, `search_log` or `official_search` (judicial_a searched), or a `search_summary` given with the change,
+which is added to the claim (where was searched this time and what was found). Every change is logged with its before and after in timeline/rewrites/rejudge.jsonl.
 
 report_edit.py's `verdict` op makes the same change (change() below), so a fix round of wording and verdicts can be one
 report_edit run, which counts once against the edit cap.
@@ -38,9 +41,17 @@ def _state(r: dict, c: dict) -> dict:
                                                                        "evidence": [x.get("url") for x in c.get("evidence") or []]}
 
 
+SEARCH_FIELDS = ("search_summary", "search_log", "official_search")
+
+
+def has_search_record(c: dict) -> bool:
+    """Where the claim was searched is on record: its search summary, its search log, or a judicial_a search."""
+    return any(c.get(k) for k in SEARCH_FIELDS)
+
+
 def change(r: dict, e: dict, now: str) -> tuple[dict, dict, str]:
     """Rejudge claim e["i"] of report r in place: {"i", "verdict", "why", "explanation"?, "text"?, "summary": [old, new]?,
-    "drop_evidence": [url]?, "numbers_dropped"?}. Everything is checked before anything changes (ValueError: nothing
+    "drop_evidence": [url]?, "numbers_dropped"?, "search_summary"?}. A claim with no search record needs `search_summary`. Everything is checked before anything changes (ValueError: nothing
     written). A summary whose label changes moves the overall verdict and colour with it (its own 「改判：總判定」
     revision). Returns (before, after, note) — the caller adds the note as a revision, withdraws a human confirmation
     (§8.9) and logs the change (log_line). Shared by apply() and report_edit's `verdict` op."""
@@ -54,6 +65,10 @@ def change(r: dict, e: dict, now: str) -> tuple[dict, dict, str]:
         raise ValueError(f"少了數字 {lost}（確定要拿掉時加 numbers_dropped 說明原因）")
     if e.get("summary") and e["summary"][0] not in (r.get("summary") or ""):
         raise ValueError(f"摘要裡找不到 {e['summary'][0]}")
+    searched = (e.get("search_summary") or "").strip()
+    if not searched and not has_search_record(c):
+        raise ValueError("這則主張沒有查詢紀錄（search_summary、search_log、official_search）：改判要附 search_summary，"
+                         "寫這次查了哪裡、找到什麼（原則 §6.4）")
     before = _state(r, c)
     old = c["verdict"]
     c["verdict"] = e["verdict"]
@@ -69,6 +84,8 @@ def change(r: dict, e: dict, now: str) -> tuple[dict, dict, str]:
             r["verdict_tag"] = after_label.group(1)          # the overall verdict follows the summary's label
             r["color"] = VERDICT_COLORS[after_label.group(1)]
             r["revisions"] = (r.get("revisions") or []) + [{"date": now, "change": f"改判：總判定 {before_label.group(1) if before_label else '（無）'} → {after_label.group(1)}（{e['why']}）"}]
+    if searched:
+        c["search_summary"] = f"{c['search_summary']}；{searched}" if (c.get("search_summary") or "").strip() else searched
     if e.get("drop_evidence"):
         c["evidence"] = [x for x in c.get("evidence") or [] if x.get("url") not in e["drop_evidence"]]
     return before, _state(r, c), f"改判：{old} → {e['verdict']}（{e['why']}）"

@@ -191,17 +191,20 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
                   post_text: Callable[[str], str] | None = None, facts_file: Path = FACTS_FILE,
                   people_path: Path = PEOPLE_PATH, sources_file: Path = SOURCES_FILE,
                   mode: str = "internal", hide_file: Path = HIDE_FILE, redact_file: Path = REDACT_FILE,
-                  archive_file: Path = ARCHIVE_RESULTS, reviewers: bool = False) -> dict:
+                  archive_file: Path = ARCHIVE_RESULTS, reviewers: bool = False, reports=None) -> dict:
     """post_text(post_id) -> the post's own text (from the local index; used only to link claims to
     posts, never shipped). mode "internal" names every account; "public" names only media and public
     figures (design spec §2.1a). reviewers=True (a review copy for collaborators): each public fact also lists
-    the pseudonymous ids of the people who checked it, so a signed-in reviewer can find their own."""
+    the pseudonymous ids of the people who checked it, so a signed-in reviewer can find their own. reports=[(id, report)]
+    builds the page from those reports instead of every file in fc_dir (report_io checks one report and the ones that
+    share its facts before it is written); the 統計 totals then count only them."""
     events, by_post, path_of = _events(events_dir, load_view_paths() if view_paths is None else view_paths)
     events = corrected_titles(events, Path(events_dir).parent)
     policies, canon = _load(Path(fc_dir) / "policies.json"), _load(Path(facts_file))
     people, alias = load_people(people_path)
     public, names = public_accounts(people, sources_file), figure_names(people)
-    reports = list(_reports(fc_dir))
+    given = reports is not None
+    reports = list(_reports(fc_dir)) if reports is None else [(s, r) for s, r in reports if r.get("statements") or r.get("claims")]
     # headline and publisher of each source: from the reports' claims, else timeline/source_meta.json (sources added
     # only to a canon fact, which stores bare URLs)
     meta_file = Path(fc_dir).parent / "source_meta.json"
@@ -348,7 +351,8 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
         f["reviews"] = review_summary(f.pop("review_log"))    # internal only: public_payload's whitelist drops it
     out.sort(key=lambda f: (f["last"], f["date"]), reverse=True)
     unverified.sort(key=lambda u: u["date"], reverse=True)
-    stats = {"posts": len(by_post), "events": len(events), **_report_totals(fc_dir)}   # the 統計 dialog's first row
+    stats = {"posts": len(by_post), "events": len(events),
+             **({"reports": len(reports), "from": "", "to": ""} if given else _report_totals(fc_dir))}   # the 統計 dialog's first row
     if mode == "public":
         return {**public_payload(out, public, load_hide(hide_file), load_redact(redact_file), stats, reviewers), "generated": generated()}
     hidden = load_hide_reasons(hide_file)
@@ -783,25 +787,38 @@ def _model_name(model: str | None) -> str:
     return next((v for k, v in MODELS if k in m), "Claude" if "claude" in m else (model or "AI"))
 
 
+WITHDRAWN = "撤回人工確認"       # the tools' revision when a confirmed report is changed (principles §8.9)
+
+
 def _reviews(r: dict) -> list[dict]:
     """Who checked a report and when (查核 line): the first check, Claude's later re-checks
     from the revision log, reviews by another model (`reviews`), and human checks. A human check is a
     「人工確認」 revision, an entry in `human_checks` ({"reviewer": a pseudonymous id, "date"}; one per person
-    who opened the sources and checked the fact), or `checked_by: human-confirmed`."""
+    who opened the sources and checked the fact), or `checked_by: human-confirmed`. A 「撤回人工確認」 revision
+    withdraws every human check before it (§8.9): only checks after the last withdrawal count, and the withdrawal
+    itself is none."""
     out = [{"by": _model_name(r.get("model")), "kind": "初查", "date": (r.get("checked_at") or "")[:10], "note": ""}]
-    for v in r.get("revisions") or []:
-        ch = v.get("change") or v.get("note") or ""
+    revs = [v for v in r.get("revisions") or [] if isinstance(v, dict)]
+    ch_of = lambda v: v.get("change") or v.get("note") or ""   # noqa: E731
+    last_out = max((i for i, v in enumerate(revs) if ch_of(v).startswith(WITHDRAWN)), default=-1)
+    out_date = revs[last_out].get("date") or "" if last_out >= 0 else ""
+    for i, v in enumerate(revs):
+        ch = ch_of(v)
+        if ch.startswith(WITHDRAWN):
+            continue
         if "人工確認" in ch:
-            out.append({"by": "人工", "kind": "確認", "date": (v.get("date") or "")[:10], "note": ch,
-                        "who": v.get("by") or "整理者"})
+            if i > last_out:
+                out.append({"by": "人工", "kind": "確認", "date": (v.get("date") or "")[:10], "note": ch,
+                            "who": v.get("by") or "整理者"})
         elif RECHECK.search(ch):
             out.append({"by": "Claude", "kind": "複查", "date": (v.get("date") or "")[:10], "note": ch})
     for v in r.get("reviews") or []:                 # `key`: the review covers one fact, not the whole report
         out.append({"by": v.get("by") or "其他模型", "kind": v.get("kind") or "複查", "date": (v.get("date") or "")[:10],
                     "note": v.get("summary") or "", "key": v.get("key") or ""})
-    for v in r.get("human_checks") or []:
-        out.append({"by": "人工", "kind": "確認", "date": (v.get("date") or "")[:10], "note": "",
-                    "who": v.get("reviewer") or "整理者"})
+    for v in r.get("human_checks") or []:            # a check dated on or before the withdrawal was withdrawn with it
+        if not out_date or (v.get("date") or "") > out_date:
+            out.append({"by": "人工", "kind": "確認", "date": (v.get("date") or "")[:10], "note": "",
+                        "who": v.get("reviewer") or "整理者"})
     if r.get("checked_by") == "human-confirmed" and not any(x["by"] == "人工" for x in out):
         out.append({"by": "人工", "kind": "確認", "date": "", "note": "", "who": "整理者"})
     return out

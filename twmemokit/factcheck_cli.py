@@ -130,8 +130,11 @@ def check(cfg, view: str, max_events: int, yes: bool, root: Path = fc.FACTCHECK_
 def _lint_or_stop(report: dict) -> None:
     """The same rules as lint_text and the public export, on the report about to be saved: fix the file, save again."""
     from twmemokit.facts_lint import lint_report
-    from twmemokit.report_io import LintRefused, promoted_report, refuse_duplicates
-    if bad := lint_report(report) + promoted_report(report):
+    from twmemokit.report_io import LintRefused, new_page_issues, promoted_report, refuse_duplicates
+    rid = report.get("report_id") or ""
+    old = paths.FACTCHECKS / f"{rid}.json"          # a re-check of the same posts: what is on the page already is old
+    before = json.loads(old.read_text(encoding="utf-8")) if rid and old.exists() else None
+    if bad := lint_report(report) + promoted_report(report) + new_page_issues(rid, before, report):
         raise SystemExit("not saved — fix these first (principles §6.4):\n" +
                          "\n".join(f"  [{rule}] {field}：{text[:80]}" for field, rule, text in bad))
     try:

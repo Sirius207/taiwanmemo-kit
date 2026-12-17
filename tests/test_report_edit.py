@@ -204,7 +204,7 @@ def test_source_date_fills_an_empty_date_as_a_record():
 
 def test_verdict_op_rejudges_one_claim_like_rejudge():
     r = {"summary": "正確：甲。", "verdict_tag": "正確", "color": "green", "checked_by": "ai-draft",
-         "claims": [{"text": "x", "verdict": "正確", "explanation": "共 120 人"}]}
+         "claims": [{"text": "x", "verdict": "正確", "explanation": "共 120 人", "search_log": ["示範日報 新橋"]}]}
     before, after, note, correction = one(r, {}, {"op": "verdict", "i": 0, "verdict": "部分錯誤", "explanation": "共 120 人，其中 3 人",
                                               "summary": ["正確：", "部分錯誤："], "why": "新判決"}, "2026-12-01T00:00:00")
     from twmemokit.factcheck import VERDICT_COLORS
@@ -285,12 +285,28 @@ def test_rejudge_still_works_on_its_own(tmp_path, monkeypatch):
     f = _report_files(tmp_path, monkeypatch, 0)
     monkeypatch.setattr(rejudge, "FC", f.parent)
     p = tmp_path / "rj.json"
-    p.write_text(json.dumps([{"rid": "R1", "i": 0, "verdict": "部分錯誤", "why": "測試原因", "summary": ["正確：", "部分錯誤："]}],
+    p.write_text(json.dumps([{"rid": "R1", "i": 0, "verdict": "部分錯誤", "why": "測試原因", "summary": ["正確：", "部分錯誤："],
+                              "search_summary": "查示範市議會議事錄：預算三讀版本"}],
                             ensure_ascii=False), encoding="utf-8")
     rejudge.apply(str(p))
     r = json.loads(f.read_text(encoding="utf-8"))
     assert r["claims"][0]["verdict"] == "部分錯誤" and r["verdict_tag"] == "部分錯誤" and r["checked_by"] == "ai-draft"
     assert [v["change"] for v in r["revisions"]] == ["改判：總判定 正確 → 部分錯誤（測試原因）", "改判：正確 → 部分錯誤（測試原因）", "撤回人工確認：確認後又修改內容"]
+
+
+def test_a_verdict_change_needs_a_search_record():
+    claim = {"text": "示範市去年新增 3 座公園", "verdict": "大致屬實", "explanation": "據報導新增 3 座"}
+    r = {"claims": [dict(claim)], "summary": "大致屬實：示範市新增 3 座公園"}
+    with pytest.raises(ValueError, match="沒有查詢紀錄"):
+        one(r, {}, {"op": "verdict", "i": 0, "verdict": "證據不足", "why": "查無公告"}, "t")
+    assert r["claims"][0] == claim
+    one(r, {}, {"op": "verdict", "i": 0, "verdict": "證據不足", "why": "查無公告",
+                "search_summary": "示範市政府公報 2026 年：查無公園啟用公告"}, "t")
+    assert r["claims"][0]["search_summary"] == "示範市政府公報 2026 年：查無公園啟用公告"
+    for rec in ({"search_summary": "示範日報"}, {"search_log": ["示範市 公園"]}, {"official_search": {"where": "示範地院"}}):
+        r = {"claims": [{**claim, **rec}], "summary": "大致屬實：示範市新增 3 座公園"}
+        one(r, {}, {"op": "verdict", "i": 0, "verdict": "證據不足", "why": "查無公告"}, "t")
+        assert r["claims"][0]["verdict"] == "證據不足"
 
 
 def test_a_verdict_op_to_the_same_verdict_is_refused():

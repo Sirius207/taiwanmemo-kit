@@ -2,7 +2,10 @@
 that makes it, not at the public export.
 
     gate(rid, before, after)       raise LintRefused when `after` has a facts_lint.lint_report problem, or a promoted
-                                   reminder (lint_baseline.PROMOTED), that `before` did not
+                                   reminder (lint_baseline.PROMOTED), that `before` did not; the four promoted rules
+                                   that read the built page (PAGE_RULES: 正確沒有 A／B, 貼文稱列空白, 同一則貼文判定不一致,
+                                   只有一般媒體沒寫據) are checked on a page built from this report and the reports
+                                   that share its facts (page_issues)
     remind(rid, before, after)     print the facts_lint.warn_report reminders `after` has and `before` did not
     write(path, r)                 gate against the file on disk, write, then remind
     gate_fact / remind_fact        the same for one canonical fact (lint_fact / warn_fact)
@@ -21,8 +24,9 @@ import json
 import re
 from pathlib import Path
 
-from twmemokit.facts_lint import lint_fact, lint_report, warn_fact, warn_report
-from twmemokit.lint_baseline import base, promoted
+from twmemokit import paths
+from twmemokit.facts_lint import lint_fact, lint_report, warn_fact, warn_payload, warn_report
+from twmemokit.lint_baseline import PROMOTED, base, promoted
 
 
 class LintRefused(ValueError):
@@ -48,8 +52,103 @@ def promoted_report(r: dict) -> list[tuple[str, str, str]]:
     return [x for x in warn_report(r) if promoted(x[1])]
 
 
+# promoted reminders that facts_lint.warn_payload finds on the built page, not warn_report on the report itself
+PAGE_RULES = frozenset({"判定：正確沒有 A／B 級來源", "貼文稱列空白", "同一則貼文判定不一致", "寫法：只有一般媒體，沒寫「據〇〇報導」"})
+assert PAGE_RULES <= PROMOTED
+
+POST_TEXT = None        # post id -> the post's text (for matching claims to posts, as the page does); loaded on first use
+
+
+def _post_text():
+    global POST_TEXT
+    if POST_TEXT is None:
+        try:
+            from twmemokit.config import load_config
+            from twmemokit.posts import open_store
+            store = open_store(load_config())
+
+            def POST_TEXT(pid):  # noqa: N802
+                rec = store.get(pid)
+                return " ".join(t for t in (rec.caption, rec.ocr_text) if t) if rec else ""
+        except (OSError, ValueError, SystemExit):      # no data folder (a bare kit checkout): claims match no post
+            POST_TEXT = lambda pid: ""  # noqa: E731
+    return POST_TEXT
+
+
+def _keys(rid: str, r: dict | None) -> set[str]:
+    return {s.get("key") or f"{rid}#{s.get('id')}" for s in (r or {}).get("statements") or []}
+
+
+def _sharing(rid: str, keys: set[str], skip: set[str]) -> list[tuple[str, dict]]:
+    """The other reports on disk with a statement under one of `keys` (their verdicts and sources meet this one's on
+    the same fact)."""
+    out = []
+    if not keys or not paths.FACTCHECKS.is_dir():
+        return out
+    for p in sorted(paths.FACTCHECKS.glob("*.json")):
+        if p.stem in skip or p.stem == "policies":
+            continue
+        t = p.read_text(encoding="utf-8")
+        if not any(k in t for k in keys):
+            continue
+        try:
+            r = json.loads(t)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and _keys(r.get("report_id") or p.stem, r) & keys:
+            out.append((p.stem, r))
+    return out
+
+
+def page_issues(rid: str, r: dict | None, sharing: list[tuple[str, dict]], keys: set[str],
+                unsourced: set[str] | None = None) -> list[tuple[str, str, str]]:
+    """(field, rule, text) of the PAGE_RULES reminders that concern report `rid` (None: not written yet) on a page
+    built from it and `sharing`, in report_io's terms: claims[i].verdict, post <id>, fact <key>. `unsourced` collects
+    the keys of its facts that have no source at all."""
+    from twmemokit.facts_data import facts_payload
+    from twmemokit.timeline_build import EVENTS_DIR
+    reports = ([(rid, {**r, "report_id": rid})] if r else []) + list(sharing)
+    if not reports:
+        return []
+    payload = facts_payload(paths.FACTCHECKS, EVENTS_DIR, post_text=_post_text(), mode="internal", reports=reports)
+    claims = {c.get("text"): i for i, c in enumerate((r or {}).get("claims") or [])}
+    if unsourced is not None:
+        unsourced |= {f["key"] for f in payload.get("facts") or [] if f.get("key") in keys and f.get("needs_sources") == "none"}
+    out = []
+    for where, rule, text in warn_payload(payload):
+        if rule not in PAGE_RULES:
+            continue
+        if rule == "判定：正確沒有 A／B 級來源" and where == rid:
+            out.append((f"claims[{claims.get(text, '?')}].verdict", rule, text))
+        elif rule == "貼文稱列空白" and where == rid:
+            out.append((f"post {text}", rule, text))
+        elif rule == "同一則貼文判定不一致" and f"{rid}:" in text:
+            out.append((f"post {where}", rule, text.split("：", 1)[0]))
+        elif rule.startswith("寫法：只有一般媒體") and where in keys:
+            out.append((f"fact {where}", rule, text))
+    return list(dict.fromkeys(out))
+
+
+def new_page_issues(rid: str, before: dict | None, after: dict, others=()) -> list[tuple[str, str, str]]:
+    """The PAGE_RULES problems `after` has and `before` (with `others`, the reports merged into it) did not."""
+    other_ids = {o.get("report_id") for o in others if o and o.get("report_id")}
+    keys = _keys(rid, before) | _keys(rid, after) | {k for o in others if o for k in _keys(o.get("report_id") or "", o)}
+    sharing = _sharing(rid, keys, {rid} | other_ids)
+    unsourced: set[str] = set()
+    old = page_issues(rid, before, sharing + [(o["report_id"], o) for o in others if o and o.get("report_id")], keys, unsourced)
+    # a fact that had no source and now has one general-media source is better sourced, not a new problem
+    old += [(f"fact {k}", "寫法：只有一般媒體，沒寫「據〇〇報導」", "") for k in unsourced]
+    fields = {(f, rule) for f, rule, _ in old}
+    texts = {(rule, t) for _, rule, t in old}
+    return [(f, rule, t) for f, rule, t in page_issues(rid, after, sharing, keys)
+            if (f, rule) not in fields and (rule, t) not in texts]
+
+
 def gate(rid: str, before: dict | None, after: dict, others=()) -> None:
-    _refuse(rid, new_issues(before, after, lint_report, others) + new_issues(before, after, promoted_report, others))
+    bad = new_issues(before, after, lint_report, others) + new_issues(before, after, promoted_report, others)
+    if "claims" in after:                       # a whole report (rewrite_facts gates a single statement)
+        bad += new_page_issues(rid, before, after, others)
+    _refuse(rid, bad)
 
 
 def remind(rid: str, before: dict | None, after: dict, out=print, others=()) -> list[tuple[str, str, str]]:

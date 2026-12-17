@@ -4,7 +4,7 @@
   uv run python -m twmemokit.tools.sens_unconfirmed --count    # only the number (deploy prepare prints it)
 
 A fact counts as confirmed when any of its reports carries a human check (a 「人工確認」 revision, `human_checks`,
-or `checked_by: human-confirmed`; facts_data._reviews). Facts left out of the public page (public-hide.txt) are
+or `checked_by: human-confirmed`; facts_data._reviews) that no later 「撤回人工確認」 withdrew. Facts left out of the public page (public-hide.txt) are
 not counted. Not blocking: the organizer decides whether to confirm, hide or publish them."""
 from __future__ import annotations
 

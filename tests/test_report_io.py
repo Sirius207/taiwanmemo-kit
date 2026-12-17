@@ -153,3 +153,68 @@ def test_fewer_of_the_same_problem_is_not_a_new_problem():
     before = {"missing": "甲報、乙報", "text": "甲報、乙報報導"}
     assert new_issues(before, {"missing": "乙報", "text": "甲報、乙報報導"}, rules) == []
     assert new_issues(None, {"missing": "乙報", "text": "甲報、乙報報導"}, rules)
+
+
+# ---- the page-level promoted rules (warn_payload) run on write too ----
+
+def _page_report(rid, pid, verdict="大致屬實", claim_verdict="大致屬實", tier="C", key=None, **kw):
+    claim = {"text": "示範市去年蓋了兩座橋", "verdict": claim_verdict, "explanation": "據示範日報報導，示範市去年蓋了兩座橋。",
+             "evidence": [{"url": f"https://news.example/{rid}", "title": "示範市橋梁", "publisher": "示範日報", "tier": tier,
+                           "date": "2026-01-02"}]}
+    st = {"id": "s1", "text": "據示範日報報導，示範市去年蓋了兩座橋", "evidence": [f"https://news.example/{rid}"],
+          **({"key": key} if key else {})}
+    r = {"report_id": rid, "summary": f"{verdict}：示範市蓋橋。", "verdict_tag": verdict, "post_ids": [pid],
+         "posts": [{"post_id": pid}], "post_verdicts": {}, "claims": [claim], "statements": [st]}
+    r.update(kw)
+    return r
+
+
+@pytest.fixture
+def page_dir(tmp_path, monkeypatch):
+    from twmemokit import report_io
+    monkeypatch.setattr(report_io.paths, "FACTCHECKS", tmp_path)
+    monkeypatch.setattr(report_io, "POST_TEXT", lambda pid: "示範市去年蓋了兩座橋")
+    return tmp_path
+
+
+def test_a_correct_verdict_without_an_a_or_b_source_is_refused_on_write(page_dir):
+    before = _page_report("R1", "P1")
+    after = _page_report("R1", "P1", verdict="正確", claim_verdict="正確", summary="正確：示範市蓋橋。")
+    with pytest.raises(LintRefused, match="正確沒有 A／B 級來源"):
+        gate("R1", before, after)
+    gate("R1", before, _page_report("R1", "P1", verdict="正確", claim_verdict="正確", tier="A", summary="正確：示範市蓋橋。"))
+    gate("R1", after, after)                                    # already there: an unrelated edit passes
+
+
+def test_the_same_post_judged_differently_under_the_same_fact_is_refused(page_dir):
+    other = _page_report("R2", "P1", key="bridge-2026")
+    (page_dir / "R2.json").write_text(json.dumps(other, ensure_ascii=False), encoding="utf-8")
+    before = _page_report("R1", "P1", key="bridge-2026")
+    after = _page_report("R1", "P1", verdict="部分錯誤", key="bridge-2026", summary="部分錯誤：示範市蓋橋。")
+    with pytest.raises(LintRefused, match="同一則貼文判定不一致"):
+        gate("R1", before, after)
+    gate("R1", None, before)                                    # a new report that agrees is saved
+
+
+def test_an_empty_said_line_and_a_media_only_fact_without_attribution_are_refused(page_dir):
+    before = _page_report("R1", "P1", post_ids=["P1", "P2"], posts=[{"post_id": "P1"}, {"post_id": "P2"}],
+                          post_verdicts={"P1": {"verdict_tag": "大致屬實"}, "P2": {"verdict_tag": "大致屬實", "said": "示範市蓋了橋"}})
+    after = json.loads(json.dumps(before))
+    after["post_verdicts"]["P2"].pop("said")
+    from twmemokit import report_io
+    report_io.POST_TEXT = lambda pid: "示範市去年蓋了兩座橋" if pid == "P1" else "完全無關的內容"
+    with pytest.raises(LintRefused, match="貼文稱列空白"):
+        gate("R1", before, after)
+    plain = json.loads(json.dumps(before))
+    plain["statements"][0]["text"] = "示範市去年蓋了兩座橋"
+    with pytest.raises(LintRefused, match="只有一般媒體"):
+        gate("R1", before, plain)
+    unsourced = json.loads(json.dumps(plain))
+    unsourced["statements"][0]["evidence"] = []
+    gate("R1", unsourced, plain)                                # a first source for an unsourced fact is not a new problem
+
+
+def test_the_page_rules_are_promoted_ones():
+    from twmemokit.lint_baseline import PROMOTED
+    from twmemokit.report_io import PAGE_RULES
+    assert PAGE_RULES <= PROMOTED and len(PAGE_RULES) == 4
