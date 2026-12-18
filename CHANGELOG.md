@@ -64,6 +64,7 @@
 
 ### 變更
 
+- 2026-12-18 `taiwan_politics` 的 `sources.yaml` 多 7 個網域的等級：A freedomhouse.org（只限它自己公布的分數或指數）、B newsweekjapan.jp、C contentplatform.info、D visiontimes.com、aboluowang.com、中國官媒 huanqiu.com。
 - 2026-12-17 每份報告的修改次數上限從 8 改成 12：經過幾輪複核的報告在正常修改中就會碰到 8。
 - 2026-12-10 匯出的 `data/facts.json`：每份查核報告只寫一次（頂層 `reports` 以內容雜湊為 id），各事實的 `mentions[].report` 改成那個 id，並改用緊湊 JSON；同一份報告被多則事實引用時不再重複，檔案從超過 Cloudflare Pages 單檔 25 MiB 的上限降到約一半。事實頁、更正頁與 `privacy_lint` 讀檔時會還原（`facts_export.unpack_reports`）。
 - 2026-12-09 來源等級：台視、壹電視、環境資訊中心、世界日報、星島日報、Now 新聞、The Globe and Mail、Middle East Eye 列為一般媒體（C），美國之音列為 B（與 DW、NHK 一致）；「屬實類只有一家一般媒體」不算判確實說過或「宣布／發言人表示」的主張附了該政府官方紀錄（中國官方）的，那就是一手紀錄。
