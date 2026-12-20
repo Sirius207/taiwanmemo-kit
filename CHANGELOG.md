@@ -8,6 +8,7 @@
 
 ### 新增
 
+- 2026-12-21 `tools/speaker_handles set RID "新名稱" [類型]`：人工修一份報告的發言者名稱，可一併改發言者類型（例如誤標為公眾人物的一般民眾）；新名稱不能有個人帳號，修改前後與類型都記在 `rewrites/speaker_handles.jsonl`。
 - 2026-12-21 `tools/speaker_handles`：列出 `speaker.name` 寫了個人帳號 @handle 的報告（原則 §9；people.yaml 的公眾人物與來源清單的媒體帳號不算）。發言者類型是一般民眾或匿名、名稱只有帳號的標「清除」，`--apply` 把名稱清空（只改用字，不撤回人工確認，修改紀錄不列入公開的更正紀錄，前後寫進 `rewrites/speaker_handles.jsonl`）；其他的標「人工」並附建議寫法，不自動改。
 - 2026-12-17 寫入時補上三處關卡（原則 §6.4）：(a) 升級為擋下、但要看事實頁才算得出來的 4 條（正確沒有 A／B 級來源、貼文稱列空白、同一則貼文判定不一致、只有一般媒體沒寫「據〇〇報導」）在 `factcheck_cli save` 與改報告的工具寫入時也檢查，用這份報告與同一則事實下的其他報告組出事實頁（`report_io.new_page_issues`、`facts_payload(reports=…)`），只擋修改後多出的；(b) `rejudge` 與 `report_edit verdict` 拒絕改判沒有查詢紀錄（`search_summary`、`search_log`、`official_search`）的主張，除非這次附上 `search_summary`（會加進主張）；(c) 隱私提醒也看事實與陳述的 `actors`、報告 `related_candidates` 的註記，`lint_fact` 與 `lint_report` 也檢查 `actors`。`people.yaml` 依修改時間快取解析結果並用 libyaml，讓每次寫入組事實頁不到一秒。
 - 2026-12-17 `lint_text --warn` 新提醒（不擋）：「引號裡的話在來源標題與摘錄都找不到」（主張或說明裡寫明是誰說的「…」，在這則主張所附來源的標題與 `quote` 摘錄裡找不到；kit 沒有快取來源全文，只比這兩欄；貼文自己的話與 6 字以下的用語不比；「…」切開的每段都要找得到）。

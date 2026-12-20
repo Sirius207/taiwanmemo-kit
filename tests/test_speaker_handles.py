@@ -69,3 +69,17 @@ def test_a_name_changed_since_the_scan_is_skipped(tmp_path, monkeypatch):
     rows = sh.scan(PUBLIC)
     (fc / "A.json").write_text(json.dumps({"speaker": {"type": "一般民眾", "name": "@ming0101"}}), encoding="utf-8")
     assert sh.apply(rows)["changed"] == []
+
+
+def test_set_changes_one_speaker_name_and_type(tmp_path, monkeypatch):
+    import pytest
+    fc = _setup(tmp_path, monkeypatch, {"A": {"speaker": {"type": "公眾人物", "name": "@alex.lin_99"}}})
+    with pytest.raises(ValueError):
+        sh.set_row("A", "@ming0101", None, PUBLIC)                 # still a personal handle
+    with pytest.raises(ValueError):
+        sh.set_row("A", "", "路人", PUBLIC)                         # not a speaker type
+    assert sh.apply([sh.set_row("A", "", "一般民眾", PUBLIC)], now="2026-01-02T03:04:05")["changed"] == ["A"]
+    a = json.loads((fc / "A.json").read_text(encoding="utf-8"))
+    assert a["speaker"] == {"type": "一般民眾", "name": ""}
+    log = json.loads((tmp_path / "rewrites" / "speaker_handles.jsonl").read_text(encoding="utf-8"))
+    assert (log["type_before"], log["type_after"]) == ("公眾人物", "一般民眾")
