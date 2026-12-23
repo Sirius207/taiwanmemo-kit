@@ -2,6 +2,7 @@
 
     uv run python -m twmemokit.tools.speaker_handles            # list what would change, change nothing
     uv run python -m twmemokit.tools.speaker_handles --apply    # clear the names listed as 「清除」
+    uv run python -m twmemokit.tools.speaker_handles set RID "新名稱" [類型]   # one report by hand (人工), name and type
 
 A report's `speaker.name` sometimes holds the post author's @handle. Handles of public figures (`threads` in
 people.yaml) and media (the sources file) are public and stay. For every other handle:
@@ -34,6 +35,7 @@ from twmemokit.tools.edit_cap import CapReached, check
 FC = paths.FACTCHECKS
 LOG = paths.REWRITES / "speaker_handles.jsonl"
 PRIVATE_TYPES = {"一般民眾", "匿名"}
+TYPES = {"一般民眾", "公眾人物", "機構", "媒體", "匿名"}
 SEPARATORS = re.compile(r"[\s、，,；;/／和及]+")
 WHY = "寫法：發言者不寫個人帳號（依 §9 去識別，只改用字）"
 
@@ -92,20 +94,44 @@ def apply(rows: list[dict], now: str | None = None) -> dict[str, list[str]]:
                 done["skipped"].append(f"{row['rid']}: {err}")
                 continue
             r["speaker"]["name"] = row["after"]
+            if row.get("type_after"):
+                r["speaker"]["type"] = row["type_after"]
             r["revisions"] = (r.get("revisions") or []) + [{"date": now, "change": WHY}]
             try:
                 write(str(f), r)
             except LintRefused as err:
                 done["skipped"].append(f"{row['rid']}: {err}")
                 continue
-            log.write(json.dumps({"date": now, "rid": row["rid"], "field": "speaker.name",
-                                  "before": row["before"], "after": row["after"]}, ensure_ascii=False) + "\n")
+            entry = {"date": now, "rid": row["rid"], "field": "speaker.name", "before": row["before"], "after": row["after"]}
+            if row.get("type_after"):
+                entry |= {"type_before": row.get("type") or "", "type_after": row["type_after"]}
+            log.write(json.dumps(entry, ensure_ascii=False) + "\n")
             done["changed"].append(row["rid"])
     return done
 
 
+def set_row(rid: str, name: str, kind: str | None, public: set[str]) -> dict:
+    """A row for apply() that sets one report's speaker by hand. Refuses a name with a personal handle or an
+    unknown type."""
+    if (bad := private_handles(name, public)):
+        raise ValueError(f"{rid}: 新名稱還有個人帳號 {bad}")
+    if kind and kind not in TYPES:
+        raise ValueError(f"{rid}: 類型要是 {sorted(TYPES)} 之一")
+    sp = json.loads((FC / f"{rid}.json").read_text(encoding="utf-8")).get("speaker") or {}
+    return {"rid": rid, "type": sp.get("type") or "", "before": sp.get("name") or "", "action": "清除",
+            "after": name, "type_after": kind or None}
+
+
 def main(argv: list[str]) -> int:
-    rows = scan(public_accounts(load_people(PEOPLE_PATH)[0]))
+    public = public_accounts(load_people(PEOPLE_PATH)[0])
+    if argv[:1] == ["set"]:
+        if len(argv) not in (3, 4):
+            print('用法：speaker_handles set RID "新名稱" [類型]')
+            return 2
+        done = apply([set_row(argv[1], argv[2], argv[3] if len(argv) == 4 else None, public)])
+        print(done)
+        return 0 if done["changed"] else 1
+    rows = scan(public)
     for row in rows:
         print(f"{row['action']}  {row['rid']}  [{row['type']}]  {row['before']}  →  {row['after'] or '（空白）'}")
     clear = sum(r["action"] == "清除" for r in rows)
