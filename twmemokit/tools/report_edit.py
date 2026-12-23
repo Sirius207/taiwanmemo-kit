@@ -77,7 +77,9 @@ Edit cap: a report changed by 12 runs (report_edit, rejudge, fix_wording, …) i
 is not counted and not refused; their revisions carry "record": true. A run mixing them with other ops counts once.
 
 Checks on write (twmemokit/report_io.py): an edit that adds a blocking facts_lint problem the report did not have is
-refused (that edit only; the others in the file still apply); new reminders are printed. `why` has to say something
+refused (that edit only; the others in the file still apply); new reminders are printed. A post verdict changed in
+every report that lists the post under one fact goes in one file: the page check then compares against the other
+reports' post verdicts as this run leaves them, so changing the first is not refused for disagreeing with the rest. `why` has to say something
 (not blank, one character, or 「同上」).
 """
 from __future__ import annotations
@@ -489,6 +491,27 @@ def one(r: dict, canon: dict, e: dict, now: str) -> tuple[object, object, str, b
     raise ValueError(f"unknown op {op}")
 
 
+def _planned_posts(by_rid: dict[str, list[dict]], now: str) -> dict[str, dict]:
+    """Each report in the run that changes a post verdict, as on disk with only those post verdicts changed. A post
+    shared by several reports under one fact has to change in all of them; checked one report at a time, the first
+    would be refused for disagreeing with the others still on disk (同一則貼文判定不一致). The page check reads these
+    planned states for the reports not yet written, so only a disagreement left at the end of the run is refused."""
+    out = {}
+    for rid, es in by_rid.items():
+        pv = [e for e in es if e["op"] == "post_verdict" and not e.get("_conflict")]
+        f = FC / f"{rid}.json"
+        if not pv or not f.exists():
+            continue
+        r = json.load(open(f, encoding="utf-8"))
+        for e in pv:
+            try:
+                one(r, {}, e, now)
+            except (ValueError, KeyError):
+                pass
+        out[rid] = r
+    return out
+
+
 def apply(path: str) -> None:
     edits = json.load(open(path, encoding="utf-8"))
     now = datetime.datetime.now().isoformat(timespec="seconds")
@@ -500,7 +523,17 @@ def apply(path: str) -> None:
         by_rid: dict[str, list[dict]] = {}
         for e in edits:
             by_rid.setdefault(e["rid"], []).append(e)
+        to: dict[str, set[str]] = {}                 # a post set to two different verdicts in one run: refuse them all
+        for e in edits:
+            if e["op"] == "post_verdict":
+                to.setdefault(e["pid"], set()).add(e["verdict"])
+        for e in edits:
+            if e["op"] == "post_verdict" and len(to[e["pid"]]) > 1:
+                e["_conflict"] = True
+        planned = _planned_posts(by_rid, now)        # reports later in this run, with their post verdicts already changed
+        landed: set[tuple[str, str]] = set()
         for rid, es in by_rid.items():
+            planned.pop(rid, None)                   # from here on this report's own state is the one that counts
             f = FC / f"{rid}.json"
             r = json.load(open(f, encoding="utf-8"))
             try:
@@ -515,9 +548,11 @@ def apply(path: str) -> None:
                 snap, key = copy.deepcopy(r), e.get("key")
                 fact = copy.deepcopy(canon.get(key)) if key in canon else None
                 try:
+                    if e.get("_conflict"):
+                        raise ValueError(f"post {e['pid']} is set to different verdicts in this run: {'、'.join(sorted(to[e['pid']]))}")
                     check_why(e.get("why"))
                     before, after, note, correction = one(r, canon, e, now)
-                    gate(rid, orig, r)                       # report_io: a new blocking lint problem refuses the edit
+                    gate(rid, orig, r, pending=planned)      # report_io: a new blocking lint problem refuses the edit
                     if fact is not None:
                         gate_fact(key, canon_orig.get(key), canon[key])
                 except (ValueError, KeyError, StopIteration, IndexError) as err:
@@ -528,6 +563,8 @@ def apply(path: str) -> None:
                     print("REFUSED", rid, e["op"], err)
                     continue
                 changed = True
+                if e["op"] == "post_verdict":
+                    landed.add((rid, e["pid"]))
                 canon_changed |= e["op"] in ("fact_text", "fact_point", "fact_drop_evidence", "drop_subject") and bool(e.get("key"))
                 r["revisions"] = (r.get("revisions") or []) + [record(now, note) if e["op"] in RECORD_OPS
                                                                else {"date": now, "change": note}]
@@ -545,6 +582,9 @@ def apply(path: str) -> None:
             if changed:
                 json.dump(r, open(f, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
                 remind(rid, orig, r)
+        if missed := sorted({(x["rid"], x["pid"]) for x in edits if x["op"] == "post_verdict"} - landed):
+            print("注意：這些貼文判定沒有改成，和同一次一起改的其他報告可能不一致，跑 lint_text 檢查：",
+                  "、".join(f"{a} {b}" for a, b in missed))
         if canon_changed:
             json.dump(canon, open(CANON, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
             for k, fact in canon.items():

@@ -218,3 +218,54 @@ def test_the_page_rules_are_promoted_ones():
     from twmemokit.lint_baseline import PROMOTED
     from twmemokit.report_io import PAGE_RULES
     assert PAGE_RULES <= PROMOTED and len(PAGE_RULES) == 4
+
+
+def test_a_shared_post_changed_in_every_report_of_one_run_is_not_refused(page_dir, monkeypatch, capsys):
+    from twmemokit.tools import edit_cap, report_edit
+    monkeypatch.setattr(report_edit, "FC", page_dir)
+    monkeypatch.setattr(report_edit, "CANON", page_dir / "facts.json")
+    monkeypatch.setattr(report_edit, "LOG", page_dir / "rewrites" / "report-edits.jsonl")
+    monkeypatch.setattr(edit_cap, "APPROVALS", page_dir / "rewrites" / "edit-approvals.jsonl")
+    for rid in ("R1", "R2"):
+        r = _page_report(rid, "P1", key="bridge-2026")
+        r["post_verdicts"] = {"P1": {"verdict_tag": "大致屬實", "note": "據示範日報報導，示範市去年蓋了兩座橋。"}}
+        (page_dir / f"{rid}.json").write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+    edit = {"op": "post_verdict", "pid": "P1", "verdict": "事件屬實", "note": "據示範日報報導，示範市去年蓋了兩座橋，與貼文相符。",
+            "why": "補查後貼文說的都有報導"}
+    one_file = page_dir / "one.json"
+    one_file.write_text(json.dumps([{**edit, "rid": "R1"}], ensure_ascii=False), encoding="utf-8")
+    report_edit.apply(str(one_file))                            # only one of the two: refused, they would disagree
+    assert "REFUSED R1 post_verdict" in capsys.readouterr().out
+    both = page_dir / "both.json"
+    both.write_text(json.dumps([{"rid": "R1", "op": "summary", "old": "示範市蓋橋", "new": "示範市去年蓋橋", "why": "寫出年份",
+                                 "wording": True},     # before its own post edit: R1 still disagrees with R2's plan
+                                {**edit, "rid": "R1"}, {**edit, "rid": "R2"}], ensure_ascii=False), encoding="utf-8")
+    report_edit.apply(str(both))                                # both in one run: each sees the other's end state
+    out = capsys.readouterr().out
+    assert "REFUSED" not in out and "注意" not in out
+    for rid in ("R1", "R2"):
+        assert json.loads((page_dir / f"{rid}.json").read_text(encoding="utf-8"))["post_verdicts"]["P1"]["verdict_tag"] == "事件屬實"
+
+
+def test_a_shared_post_set_two_ways_in_one_run_is_refused_and_other_edits_still_pass(page_dir, monkeypatch, capsys):
+    from twmemokit.tools import edit_cap, report_edit
+    monkeypatch.setattr(report_edit, "FC", page_dir)
+    monkeypatch.setattr(report_edit, "CANON", page_dir / "facts.json")
+    monkeypatch.setattr(report_edit, "LOG", page_dir / "rewrites" / "report-edits.jsonl")
+    monkeypatch.setattr(edit_cap, "APPROVALS", page_dir / "rewrites" / "edit-approvals.jsonl")
+    for rid in ("R1", "R2"):
+        r = _page_report(rid, "P1", key="bridge-2026")
+        r["post_verdicts"] = {"P1": {"verdict_tag": "大致屬實", "note": "據示範日報報導，示範市去年蓋了兩座橋。"}}
+        (page_dir / f"{rid}.json").write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+    note = "據示範日報報導，示範市去年蓋了兩座橋，與貼文相符。"
+    p = page_dir / "run.json"
+    p.write_text(json.dumps([
+        {"rid": "R1", "op": "summary", "old": "示範市蓋橋", "new": "示範市去年蓋橋", "why": "寫出年份", "wording": True},
+        {"rid": "R1", "op": "post_verdict", "pid": "P1", "verdict": "事件屬實", "note": note, "why": "補查後貼文說的都有報導"},
+        {"rid": "R2", "op": "post_verdict", "pid": "P1", "verdict": "部分錯誤", "note": note, "why": "另一種看法"},
+    ], ensure_ascii=False), encoding="utf-8")
+    report_edit.apply(str(p))
+    out = capsys.readouterr().out
+    assert "REFUSED R1 post_verdict" in out and "REFUSED R2 post_verdict" in out
+    r1 = json.loads((page_dir / "R1.json").read_text(encoding="utf-8"))
+    assert r1["summary"].endswith("示範市去年蓋橋。") and r1["post_verdicts"]["P1"]["verdict_tag"] == "大致屬實"
