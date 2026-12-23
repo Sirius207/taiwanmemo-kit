@@ -129,8 +129,13 @@ def page_issues(rid: str, r: dict | None, sharing: list[tuple[str, dict]], keys:
     return list(dict.fromkeys(out))
 
 
-def new_page_issues(rid: str, before: dict | None, after: dict, others=()) -> list[tuple[str, str, str]]:
-    """The PAGE_RULES problems `after` has and `before` (with `others`, the reports merged into it) did not."""
+def new_page_issues(rid: str, before: dict | None, after: dict, others=(), pending=None) -> list[tuple[str, str, str]]:
+    """The PAGE_RULES problems `after` has and `before` (with `others`, the reports merged into it) did not.
+
+    `pending` ({report id: report}) are other reports as they will be once the same run has edited them too (report_edit:
+    a post's verdict changed in every report that lists it under the same fact). `after` is checked against them instead
+    of their copies on disk, so the check sees the end of the run, not a half-way state; `before` is still checked
+    against the disk."""
     other_ids = {o.get("report_id") for o in others if o and o.get("report_id")}
     keys = _keys(rid, before) | _keys(rid, after) | {k for o in others if o for k in _keys(o.get("report_id") or "", o)}
     sharing = _sharing(rid, keys, {rid} | other_ids)
@@ -140,14 +145,26 @@ def new_page_issues(rid: str, before: dict | None, after: dict, others=()) -> li
     old += [(f"fact {k}", "寫法：只有一般媒體，沒寫「據〇〇報導」", "") for k in unsourced]
     fields = {(f, rule) for f, rule, _ in old}
     texts = {(rule, t) for _, rule, t in old}
-    return [(f, rule, t) for f, rule, t in page_issues(rid, after, sharing, keys)
+    ahead = sharing
+    if pending:
+        on_disk = {k for k, _ in sharing}
+        ahead = [(k, pending.get(k, x)) for k, x in sharing] + [
+            (k, x) for k, x in pending.items()
+            if k not in on_disk and k != rid and k not in other_ids and _keys(k, x) & keys]
+        # half-way through the run this report may not have reached its own post-verdict edit yet: a disagreement
+        # with the planned reports that `before` already has is not this edit's doing
+        for f, rule, t in page_issues(rid, before, ahead, keys):
+            if rule == "同一則貼文判定不一致":
+                fields.add((f, rule))
+                texts.add((rule, t))
+    return [(f, rule, t) for f, rule, t in page_issues(rid, after, ahead, keys)
             if (f, rule) not in fields and (rule, t) not in texts]
 
 
-def gate(rid: str, before: dict | None, after: dict, others=()) -> None:
+def gate(rid: str, before: dict | None, after: dict, others=(), pending=None) -> None:
     bad = new_issues(before, after, lint_report, others) + new_issues(before, after, promoted_report, others)
     if "claims" in after:                       # a whole report (rewrite_facts gates a single statement)
-        bad += new_page_issues(rid, before, after, others)
+        bad += new_page_issues(rid, before, after, others, pending)
     _refuse(rid, bad)
 
 
