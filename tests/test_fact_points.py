@@ -438,3 +438,32 @@ def test_a_new_source_needs_a_headline(ledger):
     assert run([e])[:2] == (0, 1)
     assert run([{**e, "titles": {"https://news.example/8": "示範市第三座橋預算通過"}}])[:2] == (1, 0)
     assert json.loads((tmp / "source_meta.json").read_text(encoding="utf-8")) == {"https://news.example/8": "示範市第三座橋預算通過"}
+
+
+def test_report_dialog_groups_claims_by_finding():
+    src = (paths_static() / "facts.js").read_text(encoding="utf-8")
+    cut = src[src.index("const CLAIM_GROUPS"):src.index("// how a 無法確認／證據不足 claim was checked")]
+    verdicts = ["缺乏脈絡", "正確", "無法確認", "屬於意見", "大致屬實", "新判定"]
+    out = json.loads(_node(cut + f"""
+const cs = {json.dumps(verdicts)}.map((verdict) => ({{ verdict }}));
+const li = (c) => `<li>${{c.verdict}}</li>`;
+console.log(JSON.stringify([byFinding(cs).map(([l, g]) => [l, g.map((c) => c.verdict)]), claimGroups(cs, [0], li)]));"""))
+    assert out[0] == [["有依據", ["正確", "大致屬實"]], ["需要更正或補充", ["缺乏脈絡"]], ["查不到或證據不足", ["無法確認"]],
+                      ["評論或推測", ["屬於意見"]], ["其他", ["新判定"]]]
+    own, rest = out[1].split("這則貼文的其他主張")
+    assert "缺乏脈絡" in own and "正確" not in own and all(rest.count(f"<li>{v}</li>") == 1 for v in verdicts[1:])
+    assert 'start="1"' in own and 'start="2"' in rest                      # one numbering through the report
+
+
+def test_every_verdict_has_a_report_group():
+    from twmemokit.factcheck import VERDICT_COLORS
+    src = (paths_static() / "facts.js").read_text(encoding="utf-8")
+    groups = src[src.index("const CLAIM_GROUPS"):src.index("function byFinding")]
+    assert [v for v in VERDICT_COLORS if f'"{v}"' not in groups] == []
+
+
+def paths_static():
+    from pathlib import Path
+
+    import twmemokit
+    return Path(twmemokit.__file__).parent / "static" / "facts"

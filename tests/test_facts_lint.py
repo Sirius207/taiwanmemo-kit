@@ -824,3 +824,17 @@ def test_privacy_reminders_read_actors_and_related_candidate_notes():
     assert ("s1.actors[0]", "隱私：姓氏加職級", "李姓教保員") in rows
     assert ("related_candidates[0].note", "隱私：幼兒園名稱", "示範小星星幼兒園的另一案") in rows
     assert not [x for x in rows if x[0].startswith(("s2.", "related_candidates[1]"))]
+
+
+def test_a_long_correction_that_opens_with_background_and_a_long_summary_are_style_reminders():
+    from twmemokit.facts_lint import style_report
+    notes = lambda **r: {n for _, n, _ in style_report({"summary": "", "claims": [], **r})}
+    background = "據示範通訊社報導，某市圖書館改建閉館。" + "館方公布了工期。" * 20
+    claim = lambda v, t: {"claims": [{"verdict": v, "text": "圖書館四年沒買新書", "explanation": t}]}
+    buried, long = "寫法：第一句沒寫出哪裡不符", "寫法：摘要太長"
+    assert buried in notes(**claim("缺乏脈絡", background + "貼文沒有提到已恢復採購。"))
+    assert buried not in notes(**claim("缺乏脈絡", "貼文沒有提到已恢復採購。" + background))
+    assert buried not in notes(**claim("大致屬實", background))            # nothing to correct
+    assert buried not in notes(**claim("錯誤", "據示範通訊社報導，橋已通車。"))   # short: read whole anyway
+    assert long in notes(summary="字" * 61) and long not in notes(summary="字" * 60)
+    assert long not in notes(summary="彙整，抽查 3 項：" + "字" * 80)

@@ -663,30 +663,97 @@ function openReport(key, i) {
   // 存檔 sits right after the outlet's name, as on the fact card's 來源 row
   const ev = (x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a> <span class="muted">${esc(x.publisher)}</span>${x.archive_url ? " " + archLink(x) : ""}` +
     `<span class="muted">${x.tier ? " · " + esc(x.tier) : ""}${x.date ? " · " + esc(x.date) : ""}${x.role ? " · " + esc(x.role) : ""}</span></li>`;
-  $("#rep-body").innerHTML = `<h2>查核報告</h2>` +
-    `<div class="rhead">${r.sample ? `<span class="pill none">抽查 ${r.sample.checked}${r.sample.total ? `／${r.sample.total}` : ""} 項，不下總判定</span>` : vpill(r.verdict, r.color)}${r.tags.map((t) => `<span class="stance">${esc(t)}</span>`).join("")}</div>` +
-    `<p>${esc(r.summary)}</p>` +
-    `<div class="rmeta">貼文：${m.posts.map((p) => p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.who)} ${esc(p.date)}</a>` : esc(p.who)).join("、")}` +
-    `${r.checked_at ? ` · 查核於 ${esc(String(r.checked_at).slice(0, 16).replace("T", " "))}` : ""}` +
-    `${r.updated_at && r.updated_at.slice(0, 10) > String(r.checked_at || "").slice(0, 10) ? ` · 更新於 ${esc(r.updated_at.slice(0, 10))}` : ""}${r.checked_by !== "human-confirmed" ? " · 尚未經人工查核" : ""}</div>` +
-    changesHtml(r.changes) +
-    reportLink(key, f.text, { f: key, r: i }) +
+  const article = `<p>${esc(r.summary)}</p>` +
     claimGroups(r.claims, m.fact_claims, (c) => `<li>${vpill(c.verdict, c.color)} ` +
       (c.post_url ? `<a class="ctitle" href="${esc(c.post_url)}" target="_blank" rel="noopener" title="在 Threads 開啟${esc(c.post_author)}的貼文">${esc(c.text)}</a>` : esc(c.text)) +
       (c.explanation ? `<div class="expl">${esc(c.explanation)}</div>` : "") + trail(c) +
       (c.evidence.length ? `<ul class="rev">${c.evidence.map(ev).join("")}</ul>` : "") +
       (dOnly(c) ? `<div class="weak">這項判定只有 D 級參考來源，D 級來源不作為判定依據，待補其他來源</div>` : "") + `</li>`);
+  $("#rep-body").innerHTML = `<h2>查核報告</h2>` +
+    `<div class="rhead">${r.sample ? `<span class="pill none">抽查 ${r.sample.checked}${r.sample.total ? `／${r.sample.total}` : ""} 項，不下總判定</span>` : vpill(r.verdict, r.color)}${r.tags.map((t) => `<span class="stance">${esc(t)}</span>`).join("")}</div>` +
+    `<div class="rmeta">貼文：${m.posts.map((p) => p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.who)} ${esc(p.date)}</a>` : esc(p.who)).join("、")}` +
+    `${r.checked_at ? ` · 查核於 ${esc(String(r.checked_at).slice(0, 16).replace("T", " "))}` : ""}` +
+    `${r.updated_at && r.updated_at.slice(0, 10) > String(r.checked_at || "").slice(0, 10) ? ` · 更新於 ${esc(r.updated_at.slice(0, 10))}` : ""}${r.checked_by !== "human-confirmed" ? " · 尚未經人工查核" : ""}</div>` +
+    changesHtml(r.changes) +
+    reportLink(key, f.text, { f: key, r: i }) +
+    (r.brief ? reportTabs(briefHtml(r.brief), article) : article);
+  if (r.brief) wireTabs($("#rep-body"));
   $("#rep").showModal();
 }
 
+// 重點: the check as short bullets, what holds apart from what doesn't; the full text is the other tab
+const BRIEF = [["ok", "✅", "有依據的部分"], ["fix", "⚠️", "需要更正或補充的部分"], ["missing", "❓", "查不到或沒查的部分"], ["view", "💬", "評論或推測"]];
+function briefHtml(b) {
+  const head = (icon, label) => `<h3><span aria-hidden="true">${icon}</span> ${label}</h3>`;
+  return head("📝", "小結") + `<p class="bend">${esc(b.end)}</p>` + BRIEF.filter(([k]) => (b[k] || []).length).map(([k, icon, label]) =>
+    head(icon, label) + `<ul class="brief">${b[k].map((p) => `<li>${briefPoint(p)}</li>`).join("")}</ul>`).join("");
+}
+// each cited outlet in the text's （…） becomes a link, in order
+function briefPoint(p) {
+  let out = "", rest = p.text;
+  for (const c of p.cites || []) {
+    const at = ["（", "、"].flatMap((a) => ["、", "）"].map((z) => rest.indexOf(a + c.name + z))).filter((n) => n >= 0);
+    if (!at.length) continue;
+    const n = Math.min(...at) + 1;
+    out += esc(rest.slice(0, n)) + `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>`;
+    rest = rest.slice(n + c.name.length);
+  }
+  return out + esc(rest);
+}
+function reportTabs(brief, article) {
+  const tab = (id, label, on) => `<button type="button" role="tab" id="rt-${id}" aria-controls="rp-${id}" aria-selected="${on}" tabindex="${on ? 0 : -1}">${label}</button>`;
+  return `<div class="rtabs" role="tablist" aria-label="報告的寫法">${tab("brief", "重點", true)}${tab("article", "文章版", false)}</div>` +
+    `<div role="tabpanel" id="rp-brief" aria-labelledby="rt-brief">${brief}</div>` +
+    `<div role="tabpanel" id="rp-article" aria-labelledby="rt-article" hidden>${article}</div>`;
+}
+function wireTabs(root) {
+  const tabs = [...root.querySelectorAll('[role="tab"]')];
+  const show = (t) => tabs.forEach((x) => {
+    const on = x === t;
+    x.setAttribute("aria-selected", on);
+    x.tabIndex = on ? 0 : -1;
+    root.querySelector("#" + x.getAttribute("aria-controls")).hidden = !on;
+  });
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => show(t));
+    t.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const to = tabs[(i + 1) % tabs.length];      // two tabs: either arrow goes to the other one
+      show(to);
+      to.focus();
+    });
+  });
+}
+
+// claims under a heading for what the check found, so a reader sees what holds and what doesn't before the details.
+// 查不到 has its own group: not found is not the same as wrong (principles §0 point 4).
+const CLAIM_GROUPS = [
+  ["有依據", ["正確", "事件屬實", "確實說過", "政策屬實", "數據正確", "大致屬實"]],
+  ["需要更正或補充", ["錯誤", "部分錯誤", "缺乏脈絡"]],
+  ["查不到或證據不足", ["無法確認", "證據不足"]],
+  ["背景整理", ["事實釐清"]],
+  ["評論或推測", ["屬於意見"]],
+];
+function byFinding(claims) {
+  const known = CLAIM_GROUPS.flatMap(([, v]) => v);
+  return [...CLAIM_GROUPS.map(([label, v]) => [label, claims.filter((c) => v.includes(c.verdict))]),
+    ["其他", claims.filter((c) => !known.includes(c.verdict))]].filter(([, cs]) => cs.length);
+}
+
 // a report checks every claim in the post; the ones this fact came from go first, the rest (and their
-// sources, which are not this fact's sources) under their own heading
+// sources, which are not this fact's sources) under their own heading; each part is grouped by finding
 function claimGroups(claims, mine, li) {
   const own = new Set(mine || []);
-  if (!own.size || own.size >= claims.length) return `<h3>主張</h3><ol class="rclaims">${claims.map(li).join("")}</ol>`;
-  const pick = (want) => claims.filter((_, i) => own.has(i) === want).map(li).join("");
-  return `<h3>與這則事實相關的主張</h3><ol class="rclaims">${pick(true)}</ol>` +
-    `<h3>這則貼文的其他主張</h3><p class="muted rnote">以下主張和來源屬於同一則貼文的其他內容，不是上方事實的來源。</p><ol class="rclaims">${pick(false)}</ol>`;
+  let n = 1;      // one numbering through the whole report
+  const list = (cs) => byFinding(cs).map(([label, g]) => {
+    const start = n;
+    n += g.length;
+    return `<h4 class="rgroup">${label}<span class="n">${g.length} 項</span></h4><ol class="rclaims" start="${start}">${g.map(li).join("")}</ol>`;
+  }).join("");
+  if (!own.size || own.size >= claims.length) return `<h3>主張</h3>${list(claims)}`;
+  const pick = (want) => list(claims.filter((_, i) => own.has(i) === want));
+  return `<h3>與這則事實相關的主張</h3>${pick(true)}` +
+    `<h3>這則貼文的其他主張</h3><p class="muted rnote">以下主張和來源屬於同一則貼文的其他內容，不是上方事實的來源。</p>${pick(false)}`;
 }
 
 // how a 無法確認／證據不足 claim was checked: sources looked at, the closest finding, what is missing
