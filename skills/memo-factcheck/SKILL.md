@@ -26,6 +26,7 @@ description: Fact-check timeline events in this Claude Code session (own web sea
 5. 存檔後跑 `twmemo lint_text <報告 id>`，要零。
 
 ## 護欄
+- 報告存好後可以再寫「重點」（列點版，寫法見原則 §6.3）：`twmemo tools.brief apply <檔案>`。
 - 不直接改已存的報告 JSON；要改用 kit 的修改工具（`twmemo <工具>`：`report_edit`、`rejudge`、`fix_wording`…）。
 - 每個「找不到」都要有查詢紀錄；不可以把沒查的標成查無。
 - 司法案件（起訴、判決…）：確定的判定要附判決書或檢察署新聞稿；只有媒體報導判「證據不足」（原則 §3.5）。

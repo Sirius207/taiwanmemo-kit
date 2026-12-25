@@ -17,7 +17,7 @@ import datetime as dt
 import re
 from urllib.parse import urlparse
 
-from twmemokit import profile
+from twmemokit import brief, profile
 from twmemokit.evidence_tiers import tier_for
 from twmemokit.fact_points import hidden_public_hints, point_parts, points_text, timeline_hint
 from twmemokit.terminology import BANNED
@@ -193,6 +193,13 @@ def placeholder(note: str) -> bool:
     return bool(n) and (bool(PLACEHOLDER.fullmatch(n)) or n.rstrip("。") in EMPTY_NOTES or "其他貼文" in lint(n))
 
 
+def _brief_fields(r: dict) -> list[tuple[str, str]]:
+    """(field, text) of the report's 重點 bullets (twmemokit/brief.py)."""
+    b = r.get("brief") or {}
+    return [("brief.end", b.get("end") or "")] * bool(b) + [(f"brief.{k}[{i}]", p.get("text") or "") for k in brief.SECTIONS
+                                                          for i, p in enumerate(b.get(k) or [])]
+
+
 def lint_report(r: dict) -> list[tuple[str, str, str]]:
     """(field, rule, text) for the reader-facing fields of one report."""
     out = []
@@ -234,6 +241,8 @@ def lint_report(r: dict) -> list[tuple[str, str, str]]:
                 if isinstance(e, dict) and e.get("url") and not (e.get("title") or "").strip()]   # the page would show the bare URL
         if c.get("verdict") in FIRM and d_only(c.get("evidence") or [], c.get("text")):
             out.append((f"claims[{i}].evidence", "D級當判定依據", c.get("text") or ""))
+    for field, t in _brief_fields(r):
+        add(field, t)
     for s in r.get("statements") or []:
         if s.get("key"):                       # a canon fact: checked in facts.json
             continue
@@ -1006,7 +1015,7 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
     private = [x for s in r.get("statements") or [] if not s.get("key") for x in _actors(s, f"{s.get('id')}.")]
     private += [(f"related_candidates[{i}].note", x.get("note")) for i, x in enumerate(r.get("related_candidates") or [])
                 if isinstance(x, dict)]
-    for field, t in texts + private:
+    for field, t in texts + private + _brief_fields(r):
         if isinstance(t, str):
             out.extend((field, w, t) for w in warnings(t))
     for field, t in texts:                  # 本站's own wording (not the post's claims): a loaded word only when attributed
@@ -1016,6 +1025,8 @@ def warn_report(r: dict) -> list[tuple[str, str, str]]:
         u = LEGAL_NAME.sub("", QUOTED.sub("", t)) if isinstance(t, str) else ""   # 「貪污治罪條例」 names a law, not a crime
         if u and not field.endswith(".text") and CRIME.search(u) and not STAGE.search(u) and not CRIME_SAID.search(u):
             out.append((field, "用語：罪名沒寫案件階段", t))
+    if r.get("brief") and not brief.current(r):
+        out.append(("brief", "寫法：主張改過，重點要重寫（頁面先只顯示文章版）", r["brief"].get("end") or ""))
     out += [(f"{s.get('id')}.points", "寫法：適合寫成時間軸", h) for s in r.get("statements") or []
             if not s.get("key") and (h := timeline_hint(s))]
     out += [(f"{s.get('id')}.text", f"寫法：指控沒寫被指控方的回應（{w}）", s.get("text") or "") for s in r.get("statements") or []

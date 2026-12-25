@@ -663,20 +663,66 @@ function openReport(key, i) {
   // 存檔 sits right after the outlet's name, as on the fact card's 來源 row
   const ev = (x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a> <span class="muted">${esc(x.publisher)}</span>${x.archive_url ? " " + archLink(x) : ""}` +
     `<span class="muted">${x.tier ? " · " + esc(x.tier) : ""}${x.date ? " · " + esc(x.date) : ""}${x.role ? " · " + esc(x.role) : ""}</span></li>`;
-  $("#rep-body").innerHTML = `<h2>查核報告</h2>` +
-    `<div class="rhead">${r.sample ? `<span class="pill none">抽查 ${r.sample.checked}${r.sample.total ? `／${r.sample.total}` : ""} 項，不下總判定</span>` : vpill(r.verdict, r.color)}${r.tags.map((t) => `<span class="stance">${esc(t)}</span>`).join("")}</div>` +
-    `<p>${esc(r.summary)}</p>` +
-    `<div class="rmeta">貼文：${m.posts.map((p) => p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.who)} ${esc(p.date)}</a>` : esc(p.who)).join("、")}` +
-    `${r.checked_at ? ` · 查核於 ${esc(String(r.checked_at).slice(0, 16).replace("T", " "))}` : ""}` +
-    `${r.updated_at && r.updated_at.slice(0, 10) > String(r.checked_at || "").slice(0, 10) ? ` · 更新於 ${esc(r.updated_at.slice(0, 10))}` : ""}${r.checked_by !== "human-confirmed" ? " · 尚未經人工查核" : ""}</div>` +
-    changesHtml(r.changes) +
-    reportLink(key, f.text, { f: key, r: i }) +
+  const article = `<p>${esc(r.summary)}</p>` +
     claimGroups(r.claims, m.fact_claims, (c) => `<li>${vpill(c.verdict, c.color)} ` +
       (c.post_url ? `<a class="ctitle" href="${esc(c.post_url)}" target="_blank" rel="noopener" title="在 Threads 開啟${esc(c.post_author)}的貼文">${esc(c.text)}</a>` : esc(c.text)) +
       (c.explanation ? `<div class="expl">${esc(c.explanation)}</div>` : "") + trail(c) +
       (c.evidence.length ? `<ul class="rev">${c.evidence.map(ev).join("")}</ul>` : "") +
       (dOnly(c) ? `<div class="weak">這項判定只有 D 級參考來源，D 級來源不作為判定依據，待補其他來源</div>` : "") + `</li>`);
+  $("#rep-body").innerHTML = `<h2>查核報告</h2>` +
+    `<div class="rhead">${r.sample ? `<span class="pill none">抽查 ${r.sample.checked}${r.sample.total ? `／${r.sample.total}` : ""} 項，不下總判定</span>` : vpill(r.verdict, r.color)}${r.tags.map((t) => `<span class="stance">${esc(t)}</span>`).join("")}</div>` +
+    `<div class="rmeta">貼文：${m.posts.map((p) => p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.who)} ${esc(p.date)}</a>` : esc(p.who)).join("、")}` +
+    `${r.checked_at ? ` · 查核於 ${esc(String(r.checked_at).slice(0, 16).replace("T", " "))}` : ""}` +
+    `${r.updated_at && r.updated_at.slice(0, 10) > String(r.checked_at || "").slice(0, 10) ? ` · 更新於 ${esc(r.updated_at.slice(0, 10))}` : ""}${r.checked_by !== "human-confirmed" ? " · 尚未經人工查核" : ""}</div>` +
+    changesHtml(r.changes) +
+    reportLink(key, f.text, { f: key, r: i }) +
+    (r.brief ? reportTabs(briefHtml(r.brief), article) : article);
+  if (r.brief) wireTabs($("#rep-body"));
   $("#rep").showModal();
+}
+
+// 重點: the check as short bullets, what holds apart from what doesn't; the full text is the other tab
+const BRIEF = [["ok", "✅", "有依據的部分"], ["fix", "⚠️", "需要更正或補充的部分"], ["missing", "❓", "查不到或沒查的部分"], ["view", "💬", "評論或推測"]];
+function briefHtml(b) {
+  const head = (icon, label) => `<h3><span aria-hidden="true">${icon}</span> ${label}</h3>`;
+  return head("📝", "小結") + `<p class="bend">${esc(b.end)}</p>` + BRIEF.filter(([k]) => (b[k] || []).length).map(([k, icon, label]) =>
+    head(icon, label) + `<ul class="brief">${b[k].map((p) => `<li>${briefPoint(p)}</li>`).join("")}</ul>`).join("");
+}
+// each cited outlet in the text's （…） becomes a link, in order
+function briefPoint(p) {
+  let out = "", rest = p.text;
+  for (const c of p.cites || []) {
+    const at = ["（", "、"].flatMap((a) => ["、", "）"].map((z) => rest.indexOf(a + c.name + z))).filter((n) => n >= 0);
+    if (!at.length) continue;
+    const n = Math.min(...at) + 1;
+    out += esc(rest.slice(0, n)) + `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>`;
+    rest = rest.slice(n + c.name.length);
+  }
+  return out + esc(rest);
+}
+function reportTabs(brief, article) {
+  const tab = (id, label, on) => `<button type="button" role="tab" id="rt-${id}" aria-controls="rp-${id}" aria-selected="${on}" tabindex="${on ? 0 : -1}">${label}</button>`;
+  return `<div class="rtabs" role="tablist" aria-label="報告的寫法">${tab("brief", "重點", true)}${tab("article", "文章版", false)}</div>` +
+    `<div role="tabpanel" id="rp-brief" aria-labelledby="rt-brief">${brief}</div>` +
+    `<div role="tabpanel" id="rp-article" aria-labelledby="rt-article" hidden>${article}</div>`;
+}
+function wireTabs(root) {
+  const tabs = [...root.querySelectorAll('[role="tab"]')];
+  const show = (t) => tabs.forEach((x) => {
+    const on = x === t;
+    x.setAttribute("aria-selected", on);
+    x.tabIndex = on ? 0 : -1;
+    root.querySelector("#" + x.getAttribute("aria-controls")).hidden = !on;
+  });
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => show(t));
+    t.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const to = tabs[(i + 1) % tabs.length];      // two tabs: either arrow goes to the other one
+      show(to);
+      to.focus();
+    });
+  });
 }
 
 // claims under a heading for what the check found, so a reader sees what holds and what doesn't before the details.

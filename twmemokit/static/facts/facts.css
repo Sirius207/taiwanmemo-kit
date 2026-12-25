@@ -251,6 +251,11 @@ details.persp p{font-size:14px;line-height:1.7;color:var(--fg2);margin:8px 0}
 .rep::backdrop{background:rgba(0,0,0,.35)}
 .rep h2{margin:0 0 8px;font-size:17px}.rep h3{font-size:14px;margin:14px 0 4px}
 .rhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.rtabs{display:flex;gap:4px;margin:14px 0 0;border-bottom:1px solid var(--line2)}
+.rtabs button{min-height:40px;padding:0 14px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--muted);font:inherit;font-size:14px;cursor:pointer}
+.rtabs button[aria-selected=true]{color:var(--fg);font-weight:600;border-bottom-color:var(--accent)}
+.bend{margin:4px 0 0;padding:8px 12px;border-radius:8px;background:var(--sunk);line-height:1.6}
+.brief{margin:4px 0 0;padding-left:20px;line-height:1.6}.brief li{margin:5px 0}
 .rgroup{font-size:13px;font-weight:600;color:var(--fg2);margin:12px 0 0;padding-bottom:3px;border-bottom:1px solid var(--line)}
 .rgroup .n{margin-left:6px;font-weight:400;font-size:12px;color:var(--muted)}
 .rclaims{padding-left:20px;margin:6px 0 0}.rclaims li{margin:8px 0;line-height:1.55}

@@ -14,7 +14,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 from typing import Callable
 
-from twmemokit import paths, settings, taxonomy
+from twmemokit import brief, paths, settings, taxonomy
 from twmemokit.people import PEOPLE_PATH, load_people, party_at
 from twmemokit.timeline_data import _events, load_view_paths
 from twmemokit.timeline_corrections import load_corrections
@@ -662,6 +662,10 @@ def public_payload(facts: list[dict], public: set[str], hide: set[str] = frozens
     def report(rp: dict) -> dict:
         out = _pick(rp, ("verdict", "color", "sample", "summary", "tags", "checked_at", "checked_by", "updated_at"), clean)
         out["changes"] = [{"date": x["date"], "note": clean(x["note"])} for x in rp.get("changes") or []]
+        if b := rp.get("brief"):                 # a source left out of the public page is left out here too: no link
+            out["brief"] = {"end": clean(b["end"]),
+                            **{k: [{"text": clean(p["text"]), "cites": [_pick(c, ("name", "url")) for c in p["cites"] if citable(c)]}
+                                   for p in b[k]] for k in brief.SECTIONS if b.get(k)}}
         out["claims"] = [{**_pick(c, ("text", "verdict", "color", "explanation"), clean), **_pick(c, TRAIL_FIELDS, trail),
                           **({"attack_checked": True} if c.get("attack_checked") else {}),
                           "evidence": [source(e) for e in c.get("evidence") or [] if citable(e)]} for c in rp.get("claims") or []]
@@ -850,6 +854,12 @@ TRAIL_VERDICTS = ("無法確認", "證據不足")
 SOUND_VERDICTS = ("正確", "數據正確", "事件屬實", "確實說過", "政策屬實", "大致屬實", "事實釐清")
 
 
+def _brief(b: dict, public: set[str]) -> dict:
+    """The 重點 bullets as the page shows them: names scrubbed like the rest of the report."""
+    return {"end": scrub(b["end"], public),
+            **{k: [{"text": scrub(p["text"], public), "cites": p.get("cites") or []} for p in b[k]] for k in brief.SECTIONS if b.get(k)}}
+
+
 def _report(r: dict, claims: list, posts: list[dict], sample: dict | None = None, public: set[str] = frozenset()) -> dict:
     def link(c):
         p = claim_post(c.get("text", ""), posts)
@@ -860,6 +870,7 @@ def _report(r: dict, claims: list, posts: list[dict], sample: dict | None = None
             # last revision (corrections, added sources, second-model fixes): shown as 更新於 beside 查核於
             "updated_at": max((str(v.get("date") or "") for v in r.get("revisions") or []), default=""),
             "changes": _changes(r.get("revisions")),
+            **({"brief": _brief(b, public)} if (b := brief.current(r)) else {}),
             "claims": [{"text": scrub(c.get("text", ""), public), "verdict": c.get("verdict", ""), **link(c),
                         "color": VERDICT_COLORS.get(c.get("verdict"), "light"), "explanation": scrub(c.get("explanation", ""), public),
                         **{k: scrub(c.get(k) or "", public) for k in TRAIL_FIELDS},
