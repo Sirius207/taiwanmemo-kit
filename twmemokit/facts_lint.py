@@ -348,12 +348,33 @@ def style_notes(text: str) -> list[str]:
     return out
 
 
+# the first sentence of a long explanation should say what the post got wrong or left out (principles §6.0)
+CORRECTED = ("部分錯誤", "缺乏脈絡", "錯誤")
+LONG_EXPLANATION = 150
+CORRECTION_CUE = re.compile(r"貼文|圖卡|主張|原文|不符|不是|並非|而非|不正確|不等於|有誤|誤[把將寫植]|沒有|沒提|未提|實際|尚未|仍在|還沒")
+SUMMARY_MAX, ROUNDUP_MAX = 60, 100                    # §6.3: a roundup that spot-checked some items may run to 100
+
+
+def buried_correction(c: dict) -> bool:
+    text = c.get("explanation") or ""
+    return c.get("verdict") in CORRECTED and len(text) > LONG_EXPLANATION \
+        and not CORRECTION_CUE.search(PAREN.sub("", text.split("。")[0]))
+
+
+def long_summary(r: dict) -> bool:
+    text = r.get("summary") or ""
+    return len(text) > (ROUNDUP_MAX if "彙整" in text or "抽查" in text else SUMMARY_MAX)
+
+
 def style_report(r: dict) -> list[tuple[str, str, str]]:
     """(field, note, text) — style reminders for a report's summary, claim explanations and post notes."""
     texts = [("summary", r.get("summary"))]
     texts += [(f"claims[{i}].explanation", c.get("explanation")) for i, c in enumerate(r.get("claims") or [])]
     texts += [(f"post {pid}.note", v.get("note")) for pid, v in (r.get("post_verdicts") or {}).items()]
-    return [(f, n, t) for f, t in texts if isinstance(t, str) for n in style_notes(t)]
+    out = [(f, n, t) for f, t in texts if isinstance(t, str) for n in style_notes(t)]
+    out += [(f"claims[{i}].explanation", "寫法：第一句沒寫出哪裡不符", c["explanation"])
+            for i, c in enumerate(r.get("claims") or []) if buried_correction(c)]
+    return out + ([("summary", "寫法：摘要太長", r["summary"])] if long_summary(r) else [])
 
 
 def warn_fact(f: dict) -> list[tuple[str, str, str]]:

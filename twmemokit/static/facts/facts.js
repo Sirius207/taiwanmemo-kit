@@ -679,14 +679,35 @@ function openReport(key, i) {
   $("#rep").showModal();
 }
 
+// claims under a heading for what the check found, so a reader sees what holds and what doesn't before the details.
+// 查不到 has its own group: not found is not the same as wrong (principles §0 point 4).
+const CLAIM_GROUPS = [
+  ["有依據", ["正確", "事件屬實", "確實說過", "政策屬實", "數據正確", "大致屬實"]],
+  ["需要更正或補充", ["錯誤", "部分錯誤", "缺乏脈絡"]],
+  ["查不到或證據不足", ["無法確認", "證據不足"]],
+  ["背景整理", ["事實釐清"]],
+  ["評論或推測", ["屬於意見"]],
+];
+function byFinding(claims) {
+  const known = CLAIM_GROUPS.flatMap(([, v]) => v);
+  return [...CLAIM_GROUPS.map(([label, v]) => [label, claims.filter((c) => v.includes(c.verdict))]),
+    ["其他", claims.filter((c) => !known.includes(c.verdict))]].filter(([, cs]) => cs.length);
+}
+
 // a report checks every claim in the post; the ones this fact came from go first, the rest (and their
-// sources, which are not this fact's sources) under their own heading
+// sources, which are not this fact's sources) under their own heading; each part is grouped by finding
 function claimGroups(claims, mine, li) {
   const own = new Set(mine || []);
-  if (!own.size || own.size >= claims.length) return `<h3>主張</h3><ol class="rclaims">${claims.map(li).join("")}</ol>`;
-  const pick = (want) => claims.filter((_, i) => own.has(i) === want).map(li).join("");
-  return `<h3>與這則事實相關的主張</h3><ol class="rclaims">${pick(true)}</ol>` +
-    `<h3>這則貼文的其他主張</h3><p class="muted rnote">以下主張和來源屬於同一則貼文的其他內容，不是上方事實的來源。</p><ol class="rclaims">${pick(false)}</ol>`;
+  let n = 1;      // one numbering through the whole report
+  const list = (cs) => byFinding(cs).map(([label, g]) => {
+    const start = n;
+    n += g.length;
+    return `<h4 class="rgroup">${label}<span class="n">${g.length} 項</span></h4><ol class="rclaims" start="${start}">${g.map(li).join("")}</ol>`;
+  }).join("");
+  if (!own.size || own.size >= claims.length) return `<h3>主張</h3>${list(claims)}`;
+  const pick = (want) => list(claims.filter((_, i) => own.has(i) === want));
+  return `<h3>與這則事實相關的主張</h3>${pick(true)}` +
+    `<h3>這則貼文的其他主張</h3><p class="muted rnote">以下主張和來源屬於同一則貼文的其他內容，不是上方事實的來源。</p>${pick(false)}`;
 }
 
 // how a 無法確認／證據不足 claim was checked: sources looked at, the closest finding, what is missing

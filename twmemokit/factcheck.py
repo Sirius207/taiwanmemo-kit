@@ -91,7 +91,7 @@ OUTPUT_SPEC = """只回傳一個 JSON 物件(不要圍欄、不要其他文字),
  "claims": [{
    "text": "主張原文", "kind": "言論|政策|事件|數據|圖片影片",
    "verdict": "正確|大致屬實|部分錯誤|缺乏脈絡|錯誤|證據不足|無法確認|事實釐清",
-   "confidence": "高|中|低", "explanation": "說明",
+   "confidence": "高|中|低", "explanation": "說明;判部分錯誤、缺乏脈絡、錯誤時,第一句就寫出哪裡不符或少了什麼,再寫背景",
    "key_dates": [{"date": "", "event": "", "source_url": ""}],
    "evidence": [{"title": "", "publisher": "", "source_type": "政府網站|媒體|查核組織|本人發言|學術/NGO|其他",
                  "url": "", "tier": "A|B|C|D|中國官方", "role": "支持|反駁|背景", "date": "", "quote": ""}],
