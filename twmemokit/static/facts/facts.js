@@ -39,7 +39,7 @@ const REGIONS = ["中央", "全國", "台北", "新北", "桃園", "台中", "�
 const ABROAD = ["兩岸", "中國", "國際"];     // listed apart from 台灣; sub-topics per region group: twmemokit/topics.py
 
 const F = { type: new Set(), party: new Set(), region: new Set(), topic: new Set() };
-const P = { miscite: false, diff: false, tl: false };      // 貼文 filters (extensions add their own keys); tl: has a timeline
+const P = { miscite: false, diff: false, tl: false, voice: false };      // 貼文 filters (extensions add their own keys); tl: has a timeline; voice: no 各方說法 yet
 const LABEL = { type: "類型", party: "政黨", region: "地區", topic: "子分類" };
 const isU = (f) => f.kind === "unverified";
 const posts = (f) => isU(f) ? [] : f.mentions.flatMap((m) => m.posts);
@@ -61,7 +61,22 @@ for (const x of EXT) for (const [k, fc] of Object.entries(x.facets || {})) { F[k
 const extHtml = (hook, ...a) => EXT.map((x) => x[hook] ? x[hook](...a, API) : "").join("");
 const facetOk = (f, skip) => Object.keys(F).every((k) => k === skip || !F[k].size || GET[k](f).some((v) => F[k].has(v)));
 const hasTimeline = (f) => !isU(f) && (f.points || []).some((p) => typeof p !== "string");   // structured points: shown as a timeline
-const postsOk = (f) => (!P.miscite || wrong(mix(f)) > 0) && (!P.diff || diffs(f).length > 0) && (!P.tl || hasTimeline(f)) && EXT.every((x) => !x.passes || x.passes(f, API));
+// 各方說法 that belong to this fact (facts_data marks them `own`), each once however many reports carry it
+const voices = (f) => {
+  if (isU(f)) return [];
+  const seen = new Set();
+  return f.mentions.flatMap((m) => m.perspectives || []).filter((p) => {
+    const k = `${p.who}\u0000${p.says}`;
+    return p.own && p.says && !seen.has(k) && seen.add(k);
+  });
+};
+// a fact about a party or its people with nobody's account beside it: no 各方說法, no timeline with both sides.
+// Statutes, votes and records state what is on paper, so they are not asked for one.
+const NO_VOICE_NEEDED = new Set(["法規", "表決", "紀錄"]);
+const bothSides = (f) => ["支持方", "質疑方"].every((s) => (f.points || []).some((p) => p.side === s));      // its timeline gives both
+const lacksVoices = (f) => !isU(f) && (f.parties || []).length > 0 && !NO_VOICE_NEEDED.has(f.type) && !voices(f).length && !bothSides(f);
+const ownPage = () => DATA.mode !== "public" && !REVIEW;       // the organizer's own page, never a shared one
+const postsOk = (f) => (!P.voice || lacksVoices(f)) && (!P.miscite || wrong(mix(f)) > 0) && (!P.diff || diffs(f).length > 0) && (!P.tl || hasTimeline(f)) && EXT.every((x) => !x.passes || x.passes(f, API));
 const ITEMS = () => U ? DATA.facts.concat(DATA.unverified || []) : DATA.facts;
 const monthOf = (f) => { const m = String(f.date || f.last || "").match(/^(\d{4})(-\d{2})?/); return m ? m[1] + (m[2] || "") : "日期不明"; };
 const mmdd = (d) => /^\d{4}-\d{2}-\d{2}/.test(d) ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : /^\d{4}-\d{2}$/.test(d) ? `${+d.slice(5, 7)} 月` : d || "";
@@ -205,7 +220,7 @@ function onClick(e) {
   const tip = e.target.closest(".ptag[data-tip]");      // touch: a tap shows the tag's title (hover and focus do it in CSS)
   document.querySelectorAll(".ptag.on").forEach((t) => { if (t !== tip) t.classList.remove("on"); });
   if (tip) return tip.classList.toggle("on");
-  if (e.target.closest(".aclear,#clear")) { Object.values(F).forEach((s) => s.clear()); P.miscite = P.diff = P.tl = false; $("#q").value = ""; return render(); }
+  if (e.target.closest(".aclear,#clear")) { Object.values(F).forEach((s) => s.clear()); P.miscite = P.diff = P.tl = P.voice = false; $("#q").value = ""; return render(); }
   // one dropdown open at a time: a click outside closes all, opening one closes the others
   const own = e.target.closest(".dd,.hmenu");
   document.querySelectorAll(".dd[open],.hmenu[open]").forEach((d) => { if (d !== own) d.open = false; });
@@ -268,12 +283,13 @@ function renderFilters(matchQ) {
     `<label class="chk"><input type="checkbox" data-p="miscite"${P.miscite ? " checked" : ""}><span>只看有貼文誤引的事實<small>至少一則引用這則事實的貼文被判為錯誤或部分錯誤</small></span></label>` +
     `<label class="chk"><input type="checkbox" data-p="diff"${P.diff ? " checked" : ""}><span>只看貼文說法有出入的事實<small>貼文的寫法和查到的事實不同</small></span></label>` +
     `<label class="chk"><input type="checkbox" data-p="tl"${P.tl ? " checked" : ""}><span>只看有時間軸的事實<small>要點依日期與發言方排成時間軸</small></span></label>` +
+    (ownPage() ? `<label class="chk"><input type="checkbox" data-p="voice"${P.voice ? " checked" : ""}><span>只看還沒有各方說法的事實（${DATA.facts.filter(lacksVoices).length}）<small>提到政黨或政黨人物，還沒列出任何一方的說法；法規、表決、紀錄不算</small></span></label>` : "") +
     extHtml("postsFilters");
   EXT.forEach((x) => x.renderFilters && x.renderFilters(API, { opts, pop, counts }));
   for (const dd of document.querySelectorAll(".dd")) {
     const k = dd.dataset.f;
     const own = EXT.map((x) => x.selected && x.selected(k, API)).find(Boolean);       // an extension's dropdown
-    const on = k === "posts" ? [P.miscite && "有誤引", P.diff && "說法有出入", P.tl && "有時間軸", ...EXT.flatMap((x) => x.postsSelected ? x.postsSelected(API) : [])].filter(Boolean)
+    const on = k === "posts" ? [P.miscite && "有誤引", P.diff && "說法有出入", P.tl && "有時間軸", P.voice && "還沒有各方說法", ...EXT.flatMap((x) => x.postsSelected ? x.postsSelected(API) : [])].filter(Boolean)
       : k === "region" ? [...F.region, ...F.topic] : own || [...F[k]];
     dd.classList.toggle("has", on.length > 0);
     dd.querySelector("summary").textContent = on.length ? `${k === "posts" ? "貼文" : LABEL[k]}：${on.join("、")}` : (k === "posts" ? "貼文" : LABEL[k]);
@@ -282,6 +298,7 @@ function renderFilters(matchQ) {
     .concat(P.miscite ? [`<button type="button" class="achip" data-p="miscite">有貼文誤引</button>`] : [])
     .concat(P.diff ? [`<button type="button" class="achip" data-p="diff">說法有出入</button>`] : [])
     .concat(P.tl ? [`<button type="button" class="achip" data-p="tl">有時間軸</button>`] : [])
+    .concat(P.voice ? [`<button type="button" class="achip" data-p="voice">還沒有各方說法</button>`] : [])
     .concat(EXT.flatMap((x) => x.pills ? x.pills(API) : []));
   $("#active").innerHTML = pills.length ? pills.join("") + `<button type="button" class="aclear">清除全部</button>` : "";
 }
@@ -527,11 +544,51 @@ function pointsHtml(f) {
   return legend + `<ol class="ptl">${rows}</ol>`;
 }
 
+// who reported it, for counting: a wire story reposted elsewhere (「中央社（自由時報轉載）」, 「華視（中央社稿）」) is the
+// wire's, and 公視新聞網 is 公視
+const outletOf = (s) => {
+  const n = s.publisher || srcName(s.url), re = /^(.+?)（.+轉載）$/.exec(n), by = /^.+?（([^、]+?)(?:供稿|稿)）$/.exec(n);
+  return ((re && re[1]) || (by && by[1]) || n).replace(/(?<=..)(新聞網|新聞)$/, "").trim();
+};
+const TIER_WORD = { A: "原始資料", B: "查證嚴謹", C: "一般媒體", D: "只當參考", "中國官方": "中國官方" };
+const TIERS = ["A", "B", "C", "中國官方", "D"];
+const tierMark = (t) => `<span class="tier ${t === "中國官方" ? "cn" : esc(t || "")}" title="${esc(TIER_TIP[t] || "")}">${esc(TIER_MARK[t] || t || "·")}</span>`;
+// how many separate outlets the attached sources come from, by tier (an outlet counts once, at its best tier).
+// It says 「附」, never 「N 家報導」: checking stops when the sources suffice, so this is not how widely it was reported.
+function sourceCount(sources) {
+  const best = new Map(), rank = (t) => { const i = TIERS.indexOf(t); return i < 0 ? 9 : i; };
+  for (const s of sources) { const k = outletOf(s); if (!best.has(k) || rank(s.tier) < rank(best.get(k))) best.set(k, s.tier); }
+  const by = {};
+  for (const t of best.values()) by[t] = (by[t] || 0) + 1;
+  return { n: best.size, by };
+}
+const OPEN_SOURCES = 3;                    // a short list stays open; a longer one opens on a click
+function sourcesHtml(f) {
+  if (!f.sources.length) return `<div class="meta"><span class="lbl">來源</span>${f.policy ? "" : `<span>法規條文</span>`}</div>`;
+  const c = sourceCount(f.sources);
+  const links = f.sources.map((s) => `<span class="srcw"><a class="src" href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title)}">` +
+    `${tierMark(s.tier)}${esc(s.publisher || srcName(s.url))}</a>${archLink(s)}</span>`).join("");
+  return `<details class="srcs"${f.sources.length <= OPEN_SOURCES ? " open" : ""}><summary title="同一家只算一次，轉載算原本的媒體。這是查核時附上的來源數，不是有多少家報導過">` +
+    `<b>附 ${c.n} 家來源</b>${TIERS.filter((t) => c.by[t]).map((t) => `<span class="tc">${tierMark(t)}${TIER_WORD[t]} ${c.by[t]}</span>`).join("")}</summary>` +
+    `<div class="meta">${links}</div></details>`;
+}
+
+// 各方說法 side by side, one column per role. Greyscale: a side is never a verdict.
+const STANCES = ["當事人", "官方", "支持", "反對", "專家", "其他"], PER_SIDE = 2;
+const sourceLink = (p) => p.source ? `<a href="${esc(p.source.url)}" target="_blank" rel="noopener" class="muted">${esc(p.source.publisher || "來源")}</a>` : "";
+function voicesHtml(f) {
+  const vs = bothSides(f) ? [] : voices(f), by = {};       // the timeline above already shows who says what
+  if (!vs.length) return "";
+  for (const p of vs) (by[STANCES.includes(p.stance) ? p.stance : "其他"] ||= []).push(p);
+  const one = (p) => `<div class="voice"><b>${hl(p.who)}</b><p>${hl(p.says)}</p>${sourceLink(p)}</div>`;
+  return `<section class="voices"><h2>各方說法</h2><div class="vgrid">` + STANCES.filter((s) => by[s]).map((s) =>
+    `<div class="vside"><h3>${s}</h3>${by[s].slice(0, PER_SIDE).map(one).join("")}` +
+    (by[s].length > PER_SIDE ? `<details><summary class="more">再看 ${by[s].length - PER_SIDE} 則</summary>${by[s].slice(PER_SIDE).map(one).join("")}</details>` : "") + `</div>`).join("") + `</div></section>`;
+}
+
 // the verified fact: statement, points, sources, people
 function factHtml(f) {
   const party = F.party;
-  const src = f.sources.map((s) => `<span class="srcw"><a class="src" href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title)}">` +
-    `<span class="tier ${s.tier === "中國官方" ? "cn" : esc(s.tier || "")}" title="${esc(TIER_TIP[s.tier] || "")}">${esc(TIER_MARK[s.tier] || s.tier || "·")}</span>${esc(s.publisher || srcName(s.url))}</a>${archLink(s)}</span>`).join("");
   const p = f.policy;
   const pol = p ? `<details class="pol"><summary>法案進度：${esc(p.name)}（${p.history.length} 個階段）</summary>` +
     `<div class="muted">${p.proposer ? `提案：${esc(p.proposer)} · ` : ""}狀態：${esc(p.status)}${p.status_as_of ? `（截至 ${esc(p.status_as_of)}）` : ""}</div><ol class="phist">` +
@@ -549,9 +606,10 @@ function factHtml(f) {
     pointsHtml(f) +
     (f.unverified ? `<div class="unv">未證實：${esc(f.unverified)}</div>` : "") +
     (f.disputed ? `<div class="disp-note"><span class="disp">說法不一</span>${esc(f.disputed)}</div>` : "") +
-    `<div class="meta"><span class="lbl">來源</span>${src || (p ? "" : `<span>法規條文</span>`)}</div>${pol}` +
+    sourcesHtml(f) + pol +
     changesHtml(f.changes) +
     (f.needs_sources ? `<div class="weak" title="查核原則：一般媒體（C）需要至少一個 A／B 級來源交叉比對；D 級來源只當參考，不當證據">${WEAK[f.needs_sources] || ""}</div>` : "") +
+    voicesHtml(f) +
     (DATA.mode === "public" ? checksHtml(f) : reviewsHtml(f)) +
     (people ? `<div class="meta"><span class="lbl">相關人物</span>${people}</div>` : "") +
     (tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : "") +
@@ -644,9 +702,10 @@ function mentionHtml(f, m, i) {
     (p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener" title="在 Threads 開啟">原貼文</a>` : "") +
     ` <button type="button" class="openrep" data-key="${esc(f.key)}" data-m="${i}" title="查看查核報告">查核報告 ›</button></span></span></summary></details>`;
   const ps = [...m.posts].sort(byVerdict), PREVIEW = 3;
-  const persp = m.perspectives.length ? `<details class="persp"><summary>各方說法（${m.perspectives.length}）</summary>` +
-    m.perspectives.map((p) => `<p><span class="stance">${esc(p.stance)}</span><b>${hl(p.who)}</b>：${hl(p.says)}` +
-      (p.source ? ` <a href="${esc(p.source.url)}" target="_blank" rel="noopener" class="muted">${esc(p.source.publisher || "來源")}</a>` : "") + `</p>`).join("") + `</details>` : "";
+  // the ones about this fact are on its card (unless its timeline gives both sides); the rest of the event's stay here
+  const rest = m.perspectives.filter((p) => (!p.own || bothSides(f)) && p.says);
+  const persp = rest.length ? `<details class="persp"><summary>同一事件的其他說法（${rest.length}）</summary>` +
+    rest.map((p) => `<p><span class="stance">${esc(p.stance)}</span><b>${hl(p.who)}</b>：${hl(p.says)} ${sourceLink(p)}</p>`).join("") + `</details>` : "";
   return `<div class="ev">${hl(m.event_title)}${tl}<span class="muted">${esc(mmdd(m.date))} · ${m.posts.length} 則</span></div>` +
     ps.slice(0, PREVIEW).map(postHtml).join("") +
     (ps.length > PREVIEW ? `<details class="morep"><summary class="more">再看 ${ps.length - PREVIEW} 則貼文</summary>${ps.slice(PREVIEW).map(postHtml).join("")}</details>` : "") + persp;

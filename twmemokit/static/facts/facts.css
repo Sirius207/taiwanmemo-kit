@@ -178,6 +178,26 @@ mark{background:#ffe066;color:#1a1a1a;border-radius:2px;padding:0 1px}
 .src{display:inline-flex;align-items:center;gap:5px;text-decoration:none;color:var(--fg2);border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:1px 9px 1px 4px}
 .src:hover{border-color:var(--accent);color:var(--accent)}
 .tier{flex-shrink:0;width:16px;height:16px;border-radius:50%;background:var(--sunk);font-size:10px;font-weight:700;text-align:center;line-height:16px;color:var(--muted)}
+/* 來源摘要: outlets by tier on one line, the links under it */
+.srcs{margin-top:12px;font-size:13px;color:var(--fg2)}
+.srcs>summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;cursor:pointer;list-style:none}
+.srcs>summary::-webkit-details-marker{display:none}
+.srcs>summary::after{content:"展開清單";color:var(--accent);font-size:12px}
+.srcs[open]>summary::after{content:"收合"}
+.srcs .tc{display:inline-flex;align-items:center;gap:5px;color:var(--muted)}
+.srcs .meta{margin-top:8px}
+/* 各方說法: one column per role, as many as fit */
+.voices{margin-top:16px;border-top:1px solid var(--line2);padding-top:12px}
+.voices h2{font-size:13px;font-weight:700;margin:0 0 8px;color:var(--fg2)}
+.vgrid{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
+.vside{min-width:0;background:var(--surface);border-radius:8px;padding:9px 12px 10px}
+.vside h3{font-size:12px;font-weight:600;margin:0;color:var(--muted)}
+.voice{margin-top:6px;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.voice+.voice,.vside details .voice{border-top:1px solid var(--line);padding-top:6px}
+.voice p{margin:0;color:var(--fg2)}
+.voice a{font-size:12px;text-decoration:none}
+.voice a:hover{text-decoration:underline}
+.vside .more{list-style:none;padding:6px 0 0}
 .tier.A,.tier.B{background:var(--fact-bg);color:var(--v-true)}
 .person{display:inline-flex;align-items:center;gap:6px;color:var(--fg2)}
 .person.hit{color:var(--accent);font-weight:600}

@@ -187,6 +187,25 @@ def corrected_titles(events: dict[str, dict], timeline_dir: Path) -> dict[str, d
     return out
 
 
+def _own(persp: list[dict], n_statements: int, cites: dict[str, int], actors: list[str], persons: set[str],
+         leads: dict[str, set[str]]) -> list[dict]:
+    """A report's 各方說法 belong to its event, not to one fact. `own` marks those about this fact, which the page
+    puts on its card: the report has only this fact, or the words come from a source this fact cites (`cites`: url ->
+    how many facts cite it). A roundup article several facts cite would put everyone's words on every one of them, so
+    from such a source only the fact's own actors count (「國民黨立委何雅婷」 for 何雅婷): an accused's denial stays. When the report
+    has a fact citing that source with the speaker as its first-named person (`leads`: url -> those names), the words go
+    there and not on the facts that name the speaker second."""
+    lead = next((a for a in actors if a in persons), None)
+
+    def about(p: dict) -> bool:
+        url = (p["source"] or {}).get("url") or ""
+        n = cites.get(url, 0)
+        who = re.sub(r"（.*?）", "", p.get("who") or "").strip()
+        return n == 1 or n > 1 and any(
+            (a == who or a in persons and a in who) and (a == lead or a not in leads.get(url, ())) for a in actors)
+    return [{**p, "own": n_statements == 1 or about(p)} for p in persp]
+
+
 def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | None = None,
                   post_text: Callable[[str], str] | None = None, facts_file: Path = FACTS_FILE,
                   people_path: Path = PEOPLE_PATH, sources_file: Path = SOURCES_FILE,
@@ -224,6 +243,7 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
         if not (e.get("publisher") or "").strip() and site_name(u):
             ev_all[u] = {**e, "publisher": site_name(u)}
     facts: dict[str, dict] = {}
+    n_statements: dict[str, int] = {}              # facts written from each report
     unverified: list[dict] = []                     # 未證實說法: 無法確認／證據不足 claims with their search trail
     for stem, r in reports:
         rid = r.get("report_id") or stem
@@ -281,6 +301,7 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
                     # personal accounts are never linked (design spec 2.1a (1c)); internal builds keep the link
                     "post": {"who": cp["who"], "date": cp["date"], "url": cp["url"] if (mode == "internal" or cp["public"]) else ""} if cp else None,
                 })
+        n_statements[rid] = len(r.get("statements") or [])
         for s in r.get("statements") or []:
             key = s.get("key") or f"{rid}#{s.get('id')}"
             c = canon.get(key, {})
@@ -316,9 +337,22 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
         f["review_log"] += [{"by": "人工", "kind": "確認", "date": (c.get("date") or "")[:10], "note": "", "who": c.get("reviewer") or "整理者"}
                             for c in checks.get(f["key"], []) if not c.get("text_sha") or c["text_sha"] == text_sha(f["text"])]
     archived = _archive_map(Path(archive_file))
+    persons = {n for n, e in people.items() if e.get("kind") == "人物"}
+    cited = Counter(x["url"] for f in out for x in f["sources"])      # each fact lists a source once
+    leads: dict[str, dict[str, set[str]]] = {}                          # report -> url -> first-named person of each fact citing it
     for f in out:
+        f["_actors"] = [alias.get(a, a) for a in f["actors"]]
+        if lead := next((a for a in f["_actors"] if a in persons), None):
+            for m in f["mentions"]:
+                for x in f["sources"]:
+                    leads.setdefault(m["report_id"], {}).setdefault(x["url"], set()).add(lead)
+    for f in out:
+        actors = f.pop("_actors")
         for x in f["sources"]:
             x["archive_url"] = x["archive_url"] or archived.get(x["url"], "")
+        for m in f["mentions"]:                     # once every report has added its sources
+            m["perspectives"] = _own(m["perspectives"], n_statements[m["report_id"]], {x["url"]: cited[x["url"]] for x in f["sources"]},
+                                     actors, persons, leads.get(m["report_id"], {}))
         f["mentions"].sort(key=lambda m: m["date"], reverse=True)
         f["last"] = f["mentions"][0]["date"] if f["mentions"] else ""
         when = f["date"] or f["last"]
@@ -678,7 +712,7 @@ def public_payload(facts: list[dict], public: set[str], hide: set[str] = frozens
                             for d in m.get("differs") or []],
                 "posts": [{**_pick(p, ("who", "public", "date", "sample", "verdict", "color", "note"), clean),
                            "claims": [clean(c) for c in p.get("claims") or []]} for p in m.get("posts") or []],
-                "perspectives": [{**_pick(p, ("stance", "who", "says"), clean),
+                "perspectives": [{**_pick(p, ("stance", "who", "says"), clean), "own": bool(p.get("own")),
                                   "source": source(p["source"]) if p.get("source") else None} for p in m.get("perspectives") or []],
                 "report": report(m.get("report") or {})}
 
