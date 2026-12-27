@@ -540,7 +540,7 @@ def test_sens_unconfirmed_lists_a_fact_whose_confirmation_was_withdrawn(tmp_path
 
 def test_perspectives_marked_own_only_when_they_are_about_the_fact(tmp_path):
     """各方說法 are written per report: a report with several facts puts one on a card only when that fact alone cites
-    its source."""
+    its source, or when the speaker is one of the fact's people."""
     def st(sid, url):
         return {"id": sid, "text": f"事實 {sid}", "claims": [0], "evidence": [url]}
     other = "https://www.cna.com.tw/other"
