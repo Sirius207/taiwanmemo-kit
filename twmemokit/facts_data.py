@@ -187,15 +187,22 @@ def corrected_titles(events: dict[str, dict], timeline_dir: Path) -> dict[str, d
     return out
 
 
-def _own(persp: list[dict], n_statements: int, cites: dict[str, int], actors: list[str], persons: set[str]) -> list[dict]:
+def _own(persp: list[dict], n_statements: int, cites: dict[str, int], actors: list[str], persons: set[str],
+         leads: dict[str, set[str]]) -> list[dict]:
     """A report's 各方說法 belong to its event, not to one fact. `own` marks those about this fact, which the page
     puts on its card: the report has only this fact, or the words come from a source this fact cites (`cites`: url ->
     how many facts cite it). A roundup article several facts cite would put everyone's words on every one of them, so
-    from such a source only the fact's own actors count (「國民黨立委何雅婷」 for 何雅婷): an accused's denial stays."""
+    from such a source only the fact's own actors count (「國民黨立委何雅婷」 for 何雅婷): an accused's denial stays. When the report
+    has a fact citing that source with the speaker as its first-named person (`leads`: url -> those names), the words go
+    there and not on the facts that name the speaker second."""
+    lead = next((a for a in actors if a in persons), None)
+
     def about(p: dict) -> bool:
-        n = cites.get((p["source"] or {}).get("url") or "", 0)
+        url = (p["source"] or {}).get("url") or ""
+        n = cites.get(url, 0)
         who = re.sub(r"（.*?）", "", p.get("who") or "").strip()
-        return n == 1 or n > 1 and any(a == who or a in persons and a in who for a in actors)
+        return n == 1 or n > 1 and any(
+            (a == who or a in persons and a in who) and (a == lead or a not in leads.get(url, ())) for a in actors)
     return [{**p, "own": n_statements == 1 or about(p)} for p in persp]
 
 
@@ -332,12 +339,20 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
     archived = _archive_map(Path(archive_file))
     persons = {n for n, e in people.items() if e.get("kind") == "人物"}
     cited = Counter(x["url"] for f in out for x in f["sources"])      # each fact lists a source once
+    leads: dict[str, dict[str, set[str]]] = {}                          # report -> url -> first-named person of each fact citing it
     for f in out:
+        f["_actors"] = [alias.get(a, a) for a in f["actors"]]
+        if lead := next((a for a in f["_actors"] if a in persons), None):
+            for m in f["mentions"]:
+                for x in f["sources"]:
+                    leads.setdefault(m["report_id"], {}).setdefault(x["url"], set()).add(lead)
+    for f in out:
+        actors = f.pop("_actors")
         for x in f["sources"]:
             x["archive_url"] = x["archive_url"] or archived.get(x["url"], "")
         for m in f["mentions"]:                     # once every report has added its sources
             m["perspectives"] = _own(m["perspectives"], n_statements[m["report_id"]], {x["url"]: cited[x["url"]] for x in f["sources"]},
-                                     [alias.get(a, a) for a in f["actors"]], persons)
+                                     actors, persons, leads.get(m["report_id"], {}))
         f["mentions"].sort(key=lambda m: m["date"], reverse=True)
         f["last"] = f["mentions"][0]["date"] if f["mentions"] else ""
         when = f["date"] or f["last"]

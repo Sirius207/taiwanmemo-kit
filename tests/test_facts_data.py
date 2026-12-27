@@ -32,7 +32,7 @@ def setup(tmp_path, reports, canon=None, archived=None):
         {"id": "法案-0002", "date": "2026-09-01", "title": "六改四", "post_ids": ["P2"]}]}, ensure_ascii=False), encoding="utf-8")
     (tmp_path / "facts.json").write_text(json.dumps(canon or {}, ensure_ascii=False), encoding="utf-8")
     (tmp_path / "people.yaml").write_text(
-        '- name: "何雅婷"\n  kind: 人物\n  affiliations:\n    - {party: "國民黨", role: "立委", from: "2024-02-01", to: null}\n',
+        '- name: "何雅婷"\n  kind: 人物\n  affiliations:\n    - {party: "國民黨", role: "立委", from: "2024-02-01", to: null}\n- {name: 林志明, kind: 人物}\n',
         encoding="utf-8")
     return facts_payload(fc, ev, view_paths={"法案": "台灣/中央/立法院/法案"}, post_text=lambda pid: f"{pid} 的內文",
                          facts_file=tmp_path / "facts.json", people_path=tmp_path / "people.yaml",
@@ -558,3 +558,9 @@ def test_perspectives_marked_own_only_when_they_are_about_the_fact(tmp_path):
     r = report("R1", "P1", "法案-0001", [mine, theirs])
     r["perspectives"] = [{"who": "國民黨立委何雅婷（當事人）", "stance": "當事人", "says": "否認", "source": URL}, *r["perspectives"]]
     assert own("d", [r]) == {"R1#s1": [True, False], "R1#s2": [False, False]}
+    # and goes with the fact that names the speaker first, not with one that names the speaker second
+    second = {**st("s2", URL), "actors": ["林志明", "何雅婷"]}
+    r["statements"] = [mine, second]
+    assert own("e", [r]) == {"R1#s1": [True, False], "R1#s2": [False, False]}
+    r["statements"] = [st("s1", URL), second]                    # no fact names the speaker first: the second one keeps it
+    assert own("f", [r]) == {"R1#s1": [False, False], "R1#s2": [True, False]}
