@@ -539,9 +539,17 @@ def test_sens_unconfirmed_lists_a_fact_whose_confirmation_was_withdrawn(tmp_path
 
 
 def test_perspectives_marked_own_only_when_they_are_about_the_fact(tmp_path):
-    """各方說法 are written per report: a report with several facts puts one on a card only when it shares a source."""
-    s1 = {"id": "s1", "text": "同一來源的事實", "claims": [0], "evidence": [URL]}
-    s2 = {"id": "s2", "text": "別的來源的事實", "claims": [0], "evidence": ["https://www.cna.com.tw/other"]}
-    out = setup(tmp_path, [report("R1", "P1", "法案-0001", [s1, s2]), report("R2", "P2", "法案-0002", [dict(s2, id="s3")])])
-    own = {f["key"]: [p["own"] for m in f["mentions"] for p in m["perspectives"]] for f in out["facts"]}
-    assert own == {"R1#s1": [True], "R1#s2": [False], "R2#s3": [True]}       # R2 has one fact: its voices are about it
+    """各方說法 are written per report: a report with several facts puts one on a card only when that fact alone cites
+    its source."""
+    def st(sid, url):
+        return {"id": sid, "text": f"事實 {sid}", "claims": [0], "evidence": [url]}
+    other = "https://www.cna.com.tw/other"
+
+    def own(sub, reports):
+        (tmp_path / sub).mkdir()
+        out = setup(tmp_path / sub, reports)
+        return {f["key"]: [p["own"] for m in f["mentions"] for p in m["perspectives"]] for f in out["facts"]}
+    assert own("a", [report("R1", "P1", "法案-0001", [st("s1", URL), st("s2", other)])]) == {"R1#s1": [True], "R1#s2": [False]}
+    # one roundup article behind both facts: nobody can tell whose words these are
+    assert own("b", [report("R1", "P1", "法案-0001", [st("s1", URL), st("s2", URL)])]) == {"R1#s1": [False], "R1#s2": [False]}
+    assert own("c", [report("R2", "P2", "法案-0002", [st("s1", other)])]) == {"R2#s1": [True]}      # the report's only fact

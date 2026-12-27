@@ -187,11 +187,11 @@ def corrected_titles(events: dict[str, dict], timeline_dir: Path) -> dict[str, d
     return out
 
 
-def _own(persp: list[dict], n_statements: int, sources: list[dict]) -> list[dict]:
+def _own(persp: list[dict], n_statements: int, sources: set[str]) -> list[dict]:
     """A report's 各方說法 belong to its event, not to one fact. `own` marks those about this fact, which the page
-    puts on its card: the report has only this fact, or the words come from a source the fact itself cites."""
-    urls = {x["url"] for x in sources}
-    return [{**p, "own": n_statements == 1 or bool(p["source"] and p["source"]["url"] in urls)} for p in persp]
+    puts on its card: the report has only this fact, or the words come from a source this fact alone cites (`sources`;
+    a roundup article cited by several facts would put everyone's words on every one of them)."""
+    return [{**p, "own": n_statements == 1 or bool(p["source"] and p["source"]["url"] in sources)} for p in persp]
 
 
 def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | None = None,
@@ -325,11 +325,12 @@ def facts_payload(fc_dir: Path, events_dir: Path, view_paths: dict[str, str] | N
         f["review_log"] += [{"by": "人工", "kind": "確認", "date": (c.get("date") or "")[:10], "note": "", "who": c.get("reviewer") or "整理者"}
                             for c in checks.get(f["key"], []) if not c.get("text_sha") or c["text_sha"] == text_sha(f["text"])]
     archived = _archive_map(Path(archive_file))
+    cited = Counter(x["url"] for f in out for x in f["sources"])      # each fact lists a source once
     for f in out:
         for x in f["sources"]:
             x["archive_url"] = x["archive_url"] or archived.get(x["url"], "")
         for m in f["mentions"]:                     # once every report has added its sources
-            m["perspectives"] = _own(m["perspectives"], n_statements[m["report_id"]], f["sources"])
+            m["perspectives"] = _own(m["perspectives"], n_statements[m["report_id"]], {x["url"] for x in f["sources"] if cited[x["url"]] == 1})
         f["mentions"].sort(key=lambda m: m["date"], reverse=True)
         f["last"] = f["mentions"][0]["date"] if f["mentions"] else ""
         when = f["date"] or f["last"]
