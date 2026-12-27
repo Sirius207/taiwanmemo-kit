@@ -73,8 +73,8 @@ const voices = (f) => {
 // a fact about a party or its people with nobody's account beside it: no 各方說法, no timeline with both sides.
 // Statutes, votes and records state what is on paper, so they are not asked for one.
 const NO_VOICE_NEEDED = new Set(["法規", "表決", "紀錄"]);
-const lacksVoices = (f) => !isU(f) && (f.parties || []).length > 0 && !NO_VOICE_NEEDED.has(f.type) && !voices(f).length &&
-  new Set((f.points || []).map((p) => p.side).filter(Boolean)).size < 2;
+const bothSides = (f) => ["支持方", "質疑方"].every((s) => (f.points || []).some((p) => p.side === s));      // its timeline gives both
+const lacksVoices = (f) => !isU(f) && (f.parties || []).length > 0 && !NO_VOICE_NEEDED.has(f.type) && !voices(f).length && !bothSides(f);
 const ownPage = () => DATA.mode !== "public" && !REVIEW;       // the organizer's own page, never a shared one
 const postsOk = (f) => (!P.voice || lacksVoices(f)) && (!P.miscite || wrong(mix(f)) > 0) && (!P.diff || diffs(f).length > 0) && (!P.tl || hasTimeline(f)) && EXT.every((x) => !x.passes || x.passes(f, API));
 const ITEMS = () => U ? DATA.facts.concat(DATA.unverified || []) : DATA.facts;
@@ -577,7 +577,7 @@ function sourcesHtml(f) {
 const STANCES = ["當事人", "官方", "支持", "反對", "專家", "其他"], PER_SIDE = 2;
 const sourceLink = (p) => p.source ? `<a href="${esc(p.source.url)}" target="_blank" rel="noopener" class="muted">${esc(p.source.publisher || "來源")}</a>` : "";
 function voicesHtml(f) {
-  const vs = voices(f), by = {};
+  const vs = bothSides(f) ? [] : voices(f), by = {};       // the timeline above already shows who says what
   if (!vs.length) return "";
   for (const p of vs) (by[STANCES.includes(p.stance) ? p.stance : "其他"] ||= []).push(p);
   const one = (p) => `<div class="voice"><b>${hl(p.who)}</b><p>${hl(p.says)}</p>${sourceLink(p)}</div>`;
@@ -702,8 +702,8 @@ function mentionHtml(f, m, i) {
     (p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener" title="在 Threads 開啟">原貼文</a>` : "") +
     ` <button type="button" class="openrep" data-key="${esc(f.key)}" data-m="${i}" title="查看查核報告">查核報告 ›</button></span></span></summary></details>`;
   const ps = [...m.posts].sort(byVerdict), PREVIEW = 3;
-  // the ones about this fact are on its card; the rest of the event's stay here
-  const rest = m.perspectives.filter((p) => !p.own && p.says);
+  // the ones about this fact are on its card (unless its timeline gives both sides); the rest of the event's stay here
+  const rest = m.perspectives.filter((p) => (!p.own || bothSides(f)) && p.says);
   const persp = rest.length ? `<details class="persp"><summary>同一事件的其他說法（${rest.length}）</summary>` +
     rest.map((p) => `<p><span class="stance">${esc(p.stance)}</span><b>${hl(p.who)}</b>：${hl(p.says)} ${sourceLink(p)}</p>`).join("") + `</details>` : "";
   return `<div class="ev">${hl(m.event_title)}${tl}<span class="muted">${esc(mmdd(m.date))} · ${m.posts.length} 則</span></div>` +

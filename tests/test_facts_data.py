@@ -553,3 +553,8 @@ def test_perspectives_marked_own_only_when_they_are_about_the_fact(tmp_path):
     # one roundup article behind both facts: nobody can tell whose words these are
     assert own("b", [report("R1", "P1", "法案-0001", [st("s1", URL), st("s2", URL)])]) == {"R1#s1": [False], "R1#s2": [False]}
     assert own("c", [report("R2", "P2", "法案-0002", [st("s1", other)])]) == {"R2#s1": [True]}      # the report's only fact
+    # behind a shared article, the fact's own actor still speaks on its card
+    mine, theirs = {**st("s1", URL), "actors": ["何雅婷"]}, st("s2", URL)
+    r = report("R1", "P1", "法案-0001", [mine, theirs])
+    r["perspectives"] = [{"who": "國民黨立委何雅婷（當事人）", "stance": "當事人", "says": "否認", "source": URL}, *r["perspectives"]]
+    assert own("d", [r]) == {"R1#s1": [True, False], "R1#s2": [False, False]}
