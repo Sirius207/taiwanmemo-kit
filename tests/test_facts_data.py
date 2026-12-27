@@ -536,3 +536,12 @@ def test_sens_unconfirmed_lists_a_fact_whose_confirmation_was_withdrawn(tmp_path
     fact = lambda revs: {"key": "k", "sens": {"score": 5}, "reviews": review_summary(_reviews({"revisions": revs}))}   # noqa: E731
     assert unconfirmed({"facts": [fact([conf])]}) == []
     assert [f["key"] for f in unconfirmed({"facts": [fact([conf, back])]})] == ["k"]
+
+
+def test_perspectives_marked_own_only_when_they_are_about_the_fact(tmp_path):
+    """各方說法 are written per report: a report with several facts puts one on a card only when it shares a source."""
+    s1 = {"id": "s1", "text": "同一來源的事實", "claims": [0], "evidence": [URL]}
+    s2 = {"id": "s2", "text": "別的來源的事實", "claims": [0], "evidence": ["https://www.cna.com.tw/other"]}
+    out = setup(tmp_path, [report("R1", "P1", "法案-0001", [s1, s2]), report("R2", "P2", "法案-0002", [dict(s2, id="s3")])])
+    own = {f["key"]: [p["own"] for m in f["mentions"] for p in m["perspectives"]] for f in out["facts"]}
+    assert own == {"R1#s1": [True], "R1#s2": [False], "R2#s3": [True]}       # R2 has one fact: its voices are about it
