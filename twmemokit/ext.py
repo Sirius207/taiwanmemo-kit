@@ -7,6 +7,8 @@ adds functions to named hooks:
         reg.add("post_store", lambda cfg: MyStore(cfg))            # where post text comes from
         reg.add("web", lambda app, ctx: app.register_blueprint(bp))  # extra pages and APIs on the local server
         reg.add("timeline_tags", lambda cfg, cities: (order, tags))  # extra lanes on city timelines
+        reg.add("before_save", fetch_newest)                       # around every save of reports (twmemokit/locks.py)
+        reg.add("after_save", pass_on)
 
 The registry is built once per extension list, so a process (or test) that changes settings gets the right one.
 """
