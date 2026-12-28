@@ -124,7 +124,7 @@ flowchart LR
         site_pages[site_pages]
         profile[profile]
         ext[ext]
-        hooks{{hooks:<br/>post_store、inputs、views、<br/>timeline_tags、web}}
+        hooks{{hooks:<br/>post_store、inputs、views、<br/>timeline_tags、web、<br/>before_save、after_save}}
     end
     cfg --> settings
     inc --> settings
