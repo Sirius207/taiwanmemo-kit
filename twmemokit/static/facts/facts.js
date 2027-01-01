@@ -709,7 +709,7 @@ function mentionHtml(f, m, i) {
     if (p.sample) return `<span class="pill none" title="彙整貼文只抽查部分項目，不下總判定">${sampleTxt(p.sample)}</span>`;
     if (!p.verdict) return `<span class="pill none" title="這份報告只有整體判定，這則貼文沒有個別判定">未個別判定</span>`;
     const b = bucket(p);
-    return `<span class="pill${b === "mostly" || b === "na" ? " light" : ""}" style="background:var(--v-${b})">${esc(p.verdict)}</span>`;
+    return `<span class="pill${b === "true" || b === "false" ? "" : " light"}" style="background:var(--v-${b})">${esc(p.verdict)}</span>`;
   };
   // our own one-line summary of the post (never the post's text); personal accounts are not named
   // verdict in the top-left; to its right, stacked: 貼文稱 (what the post claimed), the check's summary, meta
@@ -736,7 +736,7 @@ function openReport(key, i) {
   const r = m.report;
   hit("report", m.rkey, key);
   history.replaceState(null, "", "#" + new URLSearchParams({ f: key, r: i }).toString());
-  const vpill = (v, color) => { const b = bucket({ verdict: v, color }); return `<span class="pill${b === "mostly" || b === "na" ? " light" : ""}" style="background:var(--v-${b})">${esc(v)}</span>`; };
+  const vpill = (v, color) => { const b = bucket({ verdict: v, color }); return `<span class="pill${b === "true" || b === "false" ? "" : " light"}" style="background:var(--v-${b})">${esc(v)}</span>`; };
   // 存檔 sits right after the outlet's name, as on the fact card's 來源 row
   const ev = (x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a> <span class="muted">${esc(x.publisher)}</span>${x.archive_url ? " " + archLink(x) : ""}` +
     `<span class="muted">${x.tier ? " · " + esc(x.tier) : ""}${x.date ? " · " + esc(x.date) : ""}${x.role ? " · " + esc(x.role) : ""}</span></li>`;
