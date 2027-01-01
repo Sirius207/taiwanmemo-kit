@@ -5,16 +5,16 @@
 <title>{{title}}</title>
 <meta name="description" content="{{title}}：依時間排列、附上來源的公共事務備忘錄。">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121317" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17181a" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="facts.css">
 <script>/* same saved theme as the timeline and board */
-let t = "light"; try { t = localStorage.getItem("tl-theme") || "light"; } catch {} document.documentElement.dataset.theme = t; for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = t === "dark" ? "#121317" : "#f6f5f2";</script>
+let t = "light"; try { t = localStorage.getItem("tl-theme") || "light"; } catch {} document.documentElement.dataset.theme = t; for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = t === "dark" ? "#17181a" : "#ffffff";</script>
 <body>
 <!--personal--><div class="modebar" role="note">個人使用・含貼文作者帳號・請勿公開</div><!--/personal-->
 <header class="top">
-  <div class="brand"><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M11 8h6M11 12h6M11 16h4"/></svg><b>{{title}}</b><span class="ai" id="ai" title="事實由 AI 對照來源撰寫，可能有錯誤或遺漏。">AI 初稿</span></div>
-  <label class="search"><span class="muted" aria-hidden="true">⌕</span><input id="q" type="search" placeholder="搜尋人名、機關、關鍵字" aria-label="搜尋"></label>
+  <div class="brand"><b>{{title}}</b><span class="ai" id="ai" title="事實由 AI 對照來源撰寫，可能有錯誤或遺漏。">AI 初稿</span></div>
+  <label class="search"><svg class="muted" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="q" type="search" placeholder="搜尋人名、機關、關鍵字" aria-label="搜尋"></label>
   <div class="filters">
   <details class="dd" data-f="type"><summary>類型</summary><div class="pop"></div></details>
   <details class="dd" data-f="party"><summary>政黨</summary><div class="pop"></div></details>
@@ -34,9 +34,9 @@ let t = "light"; try { t = localStorage.getItem("tl-theme") || "light"; } catch 
 </header>
 <div class="active" id="active"></div>
 <div class="grid">
-  <nav class="col time" id="time" aria-label="依月份跳轉"><div class="sk-time" aria-hidden="true"><i class="yr-sk"></i><i></i><i></i><i></i><i></i><i class="yr-sk"></i><i></i><i></i><i></i></div></nav>
+  <div class="tbar"><nav class="col time" id="time" aria-label="依月份跳轉"><div class="sk-time" aria-hidden="true"><i class="yr-sk"></i><i></i><i></i><i></i><i></i><i class="yr-sk"></i><i></i><i></i><i></i></div></nav>
+    <button type="button" id="tall" aria-expanded="false" aria-controls="time"><span>所有月份</span><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5l4 4 4-4"/></svg></button></div>
   <section class="col list" aria-label="事實清單">
-    <p class="about">誰說了什麼、做了什麼、發生了什麼：個人整理的公共事務備忘錄，由 AI 對照來源撰寫。</p>
     <div class="lhead"><span class="count" id="count"></span>
       <label class="sort">排序：<select id="sort" aria-label="排序">
         <option value="time">依時間（新→舊）</option><option value="worst">有誤的貼文優先</option></select></label></div>

@@ -1,4 +1,4 @@
-// Facts page (prototype): month timeline | compact list | detail (data/facts.json, twmemokit/facts_data.py).
+// Facts page (prototype): a strip of months, then compact list | detail (data/facts.json, twmemokit/facts_data.py).
 // The statement on each card is a verified fact. Verdicts belong to the posts that cited it, so the
 // list stays greyscale and colour appears only in the detail's 「貼文如何引用這則事實」 section.
 const $ = (s) => document.querySelector(s);
@@ -7,7 +7,18 @@ const store = { set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } 
 const LCOL = document.querySelector(".col.list");          // the list's scrolling column (desktop)
 // narrow screens (facts.css @760px): the list doesn't scroll on its own, the page does, under the sticky month bar
 const NARROW = matchMedia("(max-width: 760px)");
-const stickyTop = () => (NARROW.matches ? $("#time").offsetHeight : 0);
+const TBAR = document.querySelector(".tbar");
+// 所有月份: the strip opens over the list (nothing below moves) and closes on a pick, Esc or a click outside
+function allMonths(open) {
+  TBAR.classList.toggle("all", open);
+  const b = $("#tall");
+  b.setAttribute("aria-expanded", open); b.firstChild.textContent = open ? "收合" : "所有月份";
+  if (!open) spy();
+}
+$("#tall").addEventListener("click", () => allMonths(!TBAR.classList.contains("all")));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && TBAR.classList.contains("all")) { allMonths(false); $("#tall").focus(); } });
+document.addEventListener("click", (e) => { if (TBAR.classList.contains("all") && (!e.target.closest(".tbar") || e.target.closest(".mo"))) allMonths(false); });
+const stickyTop = () => (NARROW.matches ? TBAR.offsetHeight : 0);
 // site settings (config.yaml `site:`, twmemokit/settings.py) arrive as data/site.js
 const SITE = window.FACTS_SITE || {};
 const REPORT_FORM = SITE.report_form_url || "";        // 錯誤回報 form (hidden fields id, text, url, ver); empty = no link
@@ -100,7 +111,6 @@ const WEAK = { single: "只有一家一般媒體（C）報導，待補 A／B 級
 const FIRM = new Set(["正確", "大致屬實", "缺乏脈絡", "部分錯誤", "錯誤", "確實說過", "事件屬實", "政策屬實", "數據正確"]);
 const dOnly = (c) => FIRM.has(c.verdict) && c.evidence.length > 0 && c.evidence.every((e) => e.tier === "D");
 const keyFromHash = () => new URLSearchParams(location.hash.slice(1)).get("f") || "";
-const BUBBLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>';
 
 // search highlight: escape, then wrap every occurrence of the query in <mark>
 const hl = (s) => {
@@ -324,11 +334,11 @@ function renderList() {
     if (isU(f)) { html += uItem(f); continue; }
     const n = posts(f).length, w = wrong(mix(f));
     html += `<button type="button" class="item${f.key === SEL ? " sel" : ""}" data-key="${esc(f.key)}">` +
-      `<div class="eyebrow">${verified(f)}<span class="t">${esc(f.type)}</span>${partyHtml(f)}<span>${esc(f.regions[0] || "")}</span>` +
+      `<div class="eyebrow">${f.status === "已證實" ? "" : verified(f)}<span class="t">${esc(f.type)}</span>${partyHtml(f)}<span>${esc(f.regions[0] || "")}</span>` +
       `${f.disputed ? `<span class="disp" title="${esc(f.disputed)}">說法不一</span>` : ""}` +
       `${extHtml("itemBadges", f)}<span class="d">${esc(mmdd(f.date || f.last))}</span></div>` +
-      `<div class="headline">${hl(f.text)}</div>` +
-      `<div class="foot">${BUBBLE}<span>${n} 則貼文引用${w ? ` · 其中 ${w} 則有誤` : ""}</span></div></button>`;
+      `<div class="headline"><span>${hl(f.text)}</span></div>` +
+      (n > 1 || w ? `<div class="foot"><span>${n} 則貼文引用${w ? `，${w} 則有誤` : ""}</span></div>` : "") + `</button>`;
   }
   $("#list").innerHTML = html || `<div class="empty">沒有符合的事實<br><button type="button" class="more" id="clear">清除所有篩選</button></div>`;
   $("#list").removeAttribute("aria-busy");
@@ -350,11 +360,13 @@ function renderTime() {
   let t = "", yr = "";
   for (const m of Object.keys(months).sort().reverse()) {
     const y = /^\d{4}/.test(m) ? m.slice(0, 4) : m;
-    if (y !== yr) { yr = y; t += `<div class="yr">${esc(y)}</div>`; }
-    const label = /^\d{4}-\d{2}$/.test(m) ? `${+m.slice(5)} 月` : /^\d{4}$/.test(m) ? "全年" : m;
-    t += `<button type="button" class="mo" data-m="${esc(m)}" title="${months[m]} 則"><span>${esc(label)}</span><span class="bar"><i style="width:${months[m] / max * 100}%"></i></span></button>`;
+    if (y !== yr) { t += `${yr ? "</div>" : ""}<div class="yg"><div class="yr">${esc(y)}</div>`; yr = y; }
+    const label = /^\d{4}-\d{2}$/.test(m) ? `${+m.slice(5)}` : /^\d{4}$/.test(m) ? "全年" : m;
+    t += `<button type="button" class="mo" data-m="${esc(m)}" title="${months[m]} 則" aria-label="${esc(m.replace("-", " 年 "))}${m.includes("-") ? " 月" : " 年"}，${months[m]} 則"><span>${esc(label)}</span><span class="bar"><i style="--h:${months[m] / max * 100}%"></i></span></button>`;
   }
+  if (yr) t += "</div>";
   const xs = EXT.map((x) => (x.sorts || {})[$("#sort").value]).find(Boolean);
+  $("#tall").hidden = $("#sort").value === "worst" || Boolean(xs);      // nothing to open when the list is not in months
   $("#time").innerHTML = $("#sort").value === "worst" ? `<div class="yr">依貼文誤引排序中</div>` : xs ? `<div class="yr">${esc(xs.timeNote)}</div>` : t;
   spy();
 }
@@ -368,6 +380,12 @@ function spy() {
   }
   cur = cur || (document.querySelector(".mh") || { id: "m-" }).id.slice(2);
   document.querySelectorAll(".mo").forEach((b) => b.classList.toggle("on", b.dataset.m === cur));
+  // one-row strip: keep the month being read in view
+  const on = document.querySelector(".mo.on"), T = $("#time");
+  if (on && !TBAR.classList.contains("all")) {
+    const a = on.getBoundingClientRect(), b = T.getBoundingClientRect();
+    if (a.left < b.left + 60 || a.right > b.right - 20) T.scrollLeft += a.left - b.left - 76;
+  }
 }
 
 function closeDetail() {
@@ -674,7 +692,7 @@ function postsZone(f) {
   const c = mix(f), n = posts(f).length, d = diffs(f);
   const segs = ORDER.filter((b) => c[b]).map((b) => `<i style="flex:${c[b]};background:var(--v-${b})" title="${BLABEL[b]} ${c[b]}"></i>`).join("");
   const label = ORDER.filter((b) => c[b]).map((b) => `${BLABEL[b]} ${c[b]}`).join("、");
-  return `<section class="pzone"><h3>${BUBBLE}貼文如何引用這則事實<span class="n">${n} 則</span></h3>` +
+  return `<section class="pzone"><h3>貼文如何引用這則事實<span class="n">${n} 則</span></h3>` +
     `<p class="pnote">以下判定針對貼文，不是上方的事實。</p>` +
     `<div class="sub">這些貼文的查核結果</div><div class="mix" role="img" aria-label="${esc(label)}">${segs}</div>` +
     `<div class="legend">${ORDER.filter((b) => c[b]).map((b) => `<span><i style="background:var(--v-${b})"></i>${BLABEL[b]} ${c[b]}</span>`).join("")}</div>` +
@@ -827,6 +845,6 @@ function toggleTheme() {
   const root = document.documentElement;
   const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
   root.dataset.theme = dark ? "light" : "dark";
-  for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = dark ? "#f6f5f2" : "#121317";   // browser bar follows
+  for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = dark ? "#ffffff" : "#17181a";   // browser bar follows
   store.set("tl-theme", root.dataset.theme);
 }

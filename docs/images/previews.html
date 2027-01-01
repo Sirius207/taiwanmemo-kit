@@ -121,38 +121,63 @@ body{background:#fff;color:var(--fg2);font:15px/1.75 -apple-system,"PingFang TC"
 .kcards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .kcard{border:1px solid var(--line2);border-radius:7px;padding:5px 7px;background:var(--surface)}
 .ktoc{padding:12px 10px;font-size:9.5px;color:var(--muted)}.ktoc b{display:block;font-size:9px;letter-spacing:.06em;margin-bottom:4px}
+/* #facts: the facts page (tokens of twmemokit/static/facts/facts.css) */
+#facts{--bg:#fff;--sunk:#f1f2f3;--fg:#111;--fg2:#3f4348;--muted:#686d74;--line:#dfe2e5;--line2:#c3c8cd;--hl:#ffe94d;--other:#8a8d94}
+#facts .win{border-radius:6px;box-shadow:none}
+.pv-win{border:1px solid var(--line2);border-radius:6px;overflow:hidden;background:var(--bg);font-size:10.5px;line-height:1.5;color:var(--fg)}
+.pv-mbar{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:2px solid var(--fg);white-space:nowrap}
+.pv-mbar b{font-size:13px;font-weight:800;background:linear-gradient(transparent 58%,var(--hl) 58% 92%,transparent 92%)}
+.pv-mbar .pv-search{flex:1;max-width:190px;border-radius:3px;background:var(--sunk);padding:2px 8px;color:var(--muted);overflow:hidden}
+.pv-mbar .pv-menu{margin-left:auto;flex:none;width:14px;height:10px;border-top:1.5px solid var(--fg);border-bottom:1.5px solid var(--fg);position:relative}
+.pv-mbar .pv-menu::after{content:"";position:absolute;left:0;right:0;top:2.5px;border-top:1.5px solid var(--fg)}
+.pv-months{display:flex;align-items:center;height:26px;padding:0 14px;border-bottom:1px solid var(--line2);overflow:hidden;white-space:nowrap}
+.pv-months b{margin-right:6px}.pv-months b:not(:first-child){margin-left:14px}
+.pv-months span{flex:none;display:grid;place-items:center;width:21px;height:20px;margin-right:1px;background:linear-gradient(var(--line),var(--line)) bottom/100% var(--h) no-repeat}
+.pv-months i{font-style:normal;padding:0 2px;line-height:13px}.pv-months .pv-on{font-weight:700}.pv-months .pv-on i{background:var(--hl)}
+.pv-mbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);height:400px;position:relative}
+.pv-mbody::after{content:"";position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(transparent,var(--bg));pointer-events:none}
+.pv-mlist{border-right:1px solid var(--line);overflow:hidden}
+.pv-mh{font-size:13px;font-weight:800;padding:12px 14px 6px}
+.pv-item{display:grid;grid-template-columns:34px minmax(0,1fr);border-top:1px solid var(--line);padding:9px 14px}
+.pv-item>b{line-height:13px}.pv-item.pv-sel{background:var(--sunk)}.pv-item.pv-sel .pv-sk{background:var(--hl);height:9px;margin-top:0}
+.pv-eb{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:9.5px;color:var(--muted);white-space:nowrap}
+.pv-dot{width:6px;height:6px;border-radius:50%;background:var(--pc,var(--muted));flex:none}
+.pv-sk{display:block;height:7px;background:var(--line2);margin:3px 0 5px}
+.pv-sk.pv-s{height:5px;background:var(--line);margin:5px 0}
+.pv-mdetail{padding:14px 16px;overflow:hidden}
+.pv-sk.pv-t{height:11px;background:var(--fg2);opacity:.6;margin:0 0 7px}
+.pv-row{display:grid;grid-template-columns:42px minmax(0,1fr);border-top:1px solid var(--line);padding:7px 0}.pv-row:first-of-type{margin-top:10px}
+.pv-pz{margin-top:12px;border-top:2px solid var(--fg);padding-top:9px}
+.pv-pz h3{font-size:12px;font-weight:700;margin:0;color:var(--fg)}.pv-pz h3 span{font-weight:400;color:var(--muted);font-size:10px;margin-left:5px}
+.pv-pz .pv-note{color:var(--muted);margin:2px 0 8px;font-size:9.5px}
+.pv-mix{display:flex;height:8px;gap:1px}.pv-mix i{flex:var(--f);background:var(--c)}
+.pv-legend{display:flex;flex-wrap:wrap;gap:3px 10px;margin:5px 0 10px;font-size:9.5px}
+.pv-legend span{display:inline-flex;align-items:center;gap:4px}
+.pv-legend span::before{content:"";width:7px;height:7px;background:var(--c)}
+.pv-prow{display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px;border-top:1px solid var(--line);padding:7px 0}
+.pv-v{align-self:start;font-size:9px;font-weight:600;color:#fff;border-radius:2px;padding:1px 0;text-align:center}
+.pv-v.pv-light{color:#1c1d20}
+.pv-cap{font-size:12.5px;color:var(--muted);margin:8px 0 0;text-align:center}
+@media (max-width:760px){.pv-mbody{grid-template-columns:minmax(0,1fr);height:340px}.pv-mdetail,.pv-mbar .pv-search{display:none}.pv-mlist{border-right:0}}
 </style>
 <body>
 
 <figure class="preview" id="facts">
-<div class="win" aria-hidden="true">
-  <div class="chrome"><i></i><i></i><i></i><span class="url">localhost:5001/facts/</span></div>
-  <div class="mbar"><svg class="mlogo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M11 8h6M11 12h6M11 16h4"/></svg><b>我的備忘錄</b><span class="tag">個人整理・AI 初稿・未經審核</span><span class="search">⌕ 搜尋人名、機關、關鍵字</span><span class="pill">類型 ▾</span><span class="pill">政黨 ▾</span><span class="pill">地區 ▾</span><span class="pill">貼文 ▾</span><span class="menu"></span></div>
-  <div class="mbody">
-    <div class="months"><b>2026</b><span class="on" style="--w:80%">10 月</span><span class="" style="--w:60%">9 月</span><span class="" style="--w:85%">8 月</span><span class="" style="--w:45%">7 月</span><span class="" style="--w:65%">6 月</span><span class="" style="--w:35%">5 月</span><span class="" style="--w:55%">4 月</span><span class="" style="--w:50%">3 月</span><span class="" style="--w:40%">2 月</span><span class="" style="--w:30%">1 月</span><b>2025</b><span style="--w:40%">12 月</span><span style="--w:55%">11 月</span></div>
-    <div class="mlist"><div class="lhead"><span class="sk s i" style="width:70px"></span><span>排序：依時間（新→舊）</span></div><div class="mh">2026 年 10 月</div><div class="item"><div class="eb">有來源 · <b>事件</b><span class="dot" style="--pc:var(--kmt)"></span><span class="sk s i" style="width:30px"></span><span class="d">10/23</span></div><span class="sk" style="width:96%"></span><span class="sk" style="width:70%"></span><div class="foot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>3 則貼文引用</div></div><div class="item sel"><div class="eb">有來源 · <b>言論</b><span class="dot" style="--pc:var(--dpp)"></span><span class="sk s i" style="width:30px"></span><span class="d">10/23</span></div><span class="sk" style="width:92%"></span><span class="sk" style="width:64%"></span><div class="foot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>8 則貼文引用 · 其中 1 則有誤</div></div><div class="item"><div class="eb">有來源 · <b>提案</b><span class="dot" style="--pc:var(--tpp)"></span><span class="sk s i" style="width:30px"></span><span class="d">10/22</span></div><span class="sk" style="width:98%"></span><span class="sk" style="width:52%"></span><div class="foot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>2 則貼文引用</div></div><div class="mh">2026 年 9 月</div><div class="item"><div class="eb">有來源 · <b>事件</b><span class="dot" style="--pc:var(--other)"></span><span class="sk s i" style="width:30px"></span><span class="d">9/30</span></div><span class="sk" style="width:90%"></span><span class="sk" style="width:76%"></span><div class="foot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>1 則貼文引用</div></div><div class="item"><div class="eb">有來源 · <b>行政作為</b><span class="dot" style="--pc:var(--kmt)"></span><span class="sk s i" style="width:30px"></span><span class="d">9/29</span></div><span class="sk" style="width:94%"></span><span class="sk" style="width:58%"></span><div class="foot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>4 則貼文引用</div></div></div>
-    <div class="mdetail">
-      <div class="fcard">
-        <div class="eb">有來源支持（AI 查核） · <b>言論</b> · 2026-10-23</div>
-        <span class="sk t" style="width:96%"></span><span class="sk t" style="width:88%"></span><span class="sk t" style="width:52%"></span>
-        <div class="meta"><span class="lbl">來源</span><span class="src"><i>A</i><span class="sk s i" style="width:24px"></span></span><span class="src"><i>B</i><span class="sk s i" style="width:20px"></span></span><span class="src"><i>C</i><span class="sk s i" style="width:22px"></span></span></div>
-        <div class="meta"><span class="lbl">相關人物</span><span class="ppl"><i style="--pc:var(--dpp)"></i><span class="sk s i" style="width:28px"></span></span><span class="ppl"><i style="--pc:var(--kmt)"></i><span class="sk s i" style="width:24px"></span></span></div>
-      </div>
-      <div class="pz">
-        <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>貼文如何引用這則事實<span class="n">8 則</span></h3>
-        <p class="note">以下判定針對貼文，不是上方的事實。</p>
-        <div class="sub">這些貼文的查核結果</div>
-        <div class="mix"><i style="--f:1;background:var(--v-true)"></i><i style="--f:1;background:var(--v-mostly)"></i><i style="--f:1;background:var(--v-part)"></i><i style="--f:5;background:var(--v-sample)"></i></div>
-        <div class="legend"><span style="--c:var(--v-true)">屬實 1</span><span style="--c:var(--v-mostly)">大致屬實 1</span><span style="--c:var(--v-part)">部分錯誤 1</span><span style="--c:var(--v-sample)">彙整抽查（無總判定） 5</span></div>
-        <div class="sub">說法有出入 · 1 處</div>
-        <div class="diff"><b class="pw">貼文寫</b><span class="pw"><span class="sk s" style="width:85%"></span></span><b class="fw">查到的事實</b><span class="fw"><span class="sk s" style="width:95%"></span><span class="sk s" style="width:60%"></span></span></div>
-        <div class="sub">提到這則事實的貼文</div>
-        <div class="prow"><span class="v " style="background:var(--v-true)">屬實</span><div><span class="sk" style="width:90%"></span><span class="sk s" style="width:70%"></span><span class="sk s" style="width:30%"></span></div></div><div class="prow"><span class="v light" style="background:var(--v-mostly)">大致屬實</span><div><span class="sk" style="width:82%"></span><span class="sk s" style="width:62%"></span><span class="sk s" style="width:30%"></span></div></div><div class="prow"><span class="v " style="background:var(--v-part)">部分錯誤</span><div><span class="sk" style="width:88%"></span><span class="sk s" style="width:68%"></span><span class="sk s" style="width:30%"></span></div></div><div class="prow"><span class="v dash" style="">抽查 3 項</span><div><span class="sk" style="width:76%"></span><span class="sk s" style="width:56%"></span><span class="sk s" style="width:30%"></span></div></div>
-      </div>
+<div class="win pv-win" aria-hidden="true">
+  <div class="pv-mbar"><b>我的備忘錄</b><span class="pv-search">搜尋人名、機關、關鍵字</span><span>類型</span><span>政黨</span><span>地區</span><span>貼文</span><span class="pv-menu"></span></div>
+  <div class="pv-months"><b>2026</b><span class="pv-on" style="--h:80%"><i>10</i></span><span style="--h:60%"><i>9</i></span><span style="--h:85%"><i>8</i></span><span style="--h:45%"><i>7</i></span><span style="--h:65%"><i>6</i></span><span style="--h:35%"><i>5</i></span><span style="--h:55%"><i>4</i></span><span style="--h:50%"><i>3</i></span><span style="--h:40%"><i>2</i></span><span style="--h:30%"><i>1</i></span><b>2025</b><span style="--h:40%"><i>12</i></span><span style="--h:55%"><i>11</i></span><span style="--h:35%"><i>10</i></span><span style="--h:45%"><i>9</i></span><span style="--h:30%"><i>8</i></span><span style="--h:25%"><i>7</i></span><span style="--h:40%"><i>6</i></span><span style="--h:20%"><i>5</i></span><span style="--h:30%"><i>4</i></span><span style="--h:25%"><i>3</i></span><span style="--h:15%"><i>2</i></span><span style="--h:20%"><i>1</i></span></div>
+  <div class="pv-mbody">
+    <div class="pv-mlist"><div class="pv-mh">2026 年 10 月</div><div class="pv-item"><b>10/23</b><div><span class="pv-sk" style="width:96%"></span><span class="pv-sk" style="width:70%"></span><div class="pv-eb"><span>事件</span><span class="pv-dot" style="--pc:var(--kmt)"></span><span>3 則貼文引用</span></div></div></div><div class="pv-item pv-sel"><b>10/23</b><div><span class="pv-sk" style="width:92%"></span><span class="pv-sk" style="width:64%"></span><div class="pv-eb"><span>言論</span><span class="pv-dot" style="--pc:var(--dpp)"></span><span>8 則貼文引用，1 則有誤</span></div></div></div><div class="pv-item"><b>10/22</b><div><span class="pv-sk" style="width:98%"></span><span class="pv-sk" style="width:52%"></span><div class="pv-eb"><span>提案</span><span class="pv-dot" style="--pc:var(--tpp)"></span></div></div></div><div class="pv-mh">2026 年 9 月</div><div class="pv-item"><b>9/30</b><div><span class="pv-sk" style="width:90%"></span><span class="pv-sk" style="width:76%"></span><div class="pv-eb"><span>事件</span><span class="pv-dot" style="--pc:var(--other)"></span></div></div></div><div class="pv-item"><b>9/29</b><div><span class="pv-sk" style="width:94%"></span><span class="pv-sk" style="width:58%"></span><div class="pv-eb"><span>行政作為</span><span class="pv-dot" style="--pc:var(--kmt)"></span><span>4 則貼文引用</span></div></div></div></div>
+    <div class="pv-mdetail"><span class="pv-sk pv-t" style="width:96%"></span><span class="pv-sk pv-t" style="width:88%"></span><span class="pv-sk pv-t" style="width:52%"></span>
+      <div class="pv-eb"><span>有來源支持（AI 查核）</span><span>言論</span><span>2026-10-23</span></div>
+      <div class="pv-row"><b>10/20</b><div><span class="pv-sk pv-s" style="width:92%"></span><span class="pv-sk pv-s" style="width:60%"></span></div></div><div class="pv-row"><b>10/22</b><div><span class="pv-sk pv-s" style="width:86%"></span><span class="pv-sk pv-s" style="width:40%"></span></div></div><div class="pv-row"><b>10/23</b><div><span class="pv-sk pv-s" style="width:95%"></span><span class="pv-sk pv-s" style="width:72%"></span></div></div>
+      <div class="pv-pz"><h3>貼文如何引用這則事實<span>8 則</span></h3><p class="pv-note">以下判定針對貼文，不是上方的事實。</p>
+        <div class="pv-mix"><i style="--f:4;--c:var(--v-true)"></i><i style="--f:3;--c:var(--v-mostly)"></i><i style="--f:1;--c:var(--v-part)"></i></div>
+        <div class="pv-legend"><span style="--c:var(--v-true)">屬實 4</span><span style="--c:var(--v-mostly)">大致屬實 3</span><span style="--c:var(--v-part)">部分錯誤 1</span></div>
+        <div class="pv-prow"><span class="pv-v" style="background:var(--v-true)">屬實</span><div><span class="pv-sk" style="width:90%"></span><span class="pv-sk pv-s" style="width:70%"></span></div></div><div class="pv-prow"><span class="pv-v pv-light" style="background:var(--v-mostly)">大致屬實</span><div><span class="pv-sk" style="width:82%"></span><span class="pv-sk pv-s" style="width:62%"></span></div></div><div class="pv-prow"><span class="pv-v" style="background:var(--v-part)">部分錯誤</span><div><span class="pv-sk" style="width:88%"></span><span class="pv-sk pv-s" style="width:68%"></span></div></div></div>
     </div>
   </div>
 </div>
-
 </figure>
 <figure class="preview" id="timeline"><div class="win" aria-hidden="true">
   <div class="chrome"><i></i><i></i><i></i><span class="url">localhost:5001/timeline/</span></div>
