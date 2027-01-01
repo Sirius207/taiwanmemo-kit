@@ -70,6 +70,7 @@
 
 ### 變更
 
+- 2027-01-01 事實頁改版：米黃底與卡片改成白底黑字、細線分隔；月份欄從左側移到上方一列（灰底高低是當月事實數），「所有月份」可展開總覽；清單的日期自成一欄、事實在前、標籤在後，幾乎每則都一樣的標示（有來源、1 則貼文引用）不再顯示；選取的事實與目前月份用螢光黃（`--hl`）標示。用 `site.static_overrides` 覆蓋 `index.html` 的網站要把 `#time` 包進 `<div class="tbar">` 並加上 `#tall` 按鈕（照 kit 的 `index.html`），否則頁面不會載入。
 - 2026-12-18 `taiwan_politics` 的 `sources.yaml` 多 7 個網域的等級：A freedomhouse.org（只限它自己公布的分數或指數）、B newsweekjapan.jp、C contentplatform.info、D visiontimes.com、aboluowang.com、中國官媒 huanqiu.com。
 - 2026-12-17 每份報告的修改次數上限從 8 改成 12：經過幾輪複核的報告在正常修改中就會碰到 8。
 - 2026-12-10 匯出的 `data/facts.json`：每份查核報告只寫一次（頂層 `reports` 以內容雜湊為 id），各事實的 `mentions[].report` 改成那個 id，並改用緊湊 JSON；同一份報告被多則事實引用時不再重複，檔案從超過 Cloudflare Pages 單檔 25 MiB 的上限降到約一半。事實頁、更正頁與 `privacy_lint` 讀檔時會還原（`facts_export.unpack_reports`）。
