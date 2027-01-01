@@ -3,9 +3,9 @@
    The list stays greyscale; verdict colours appear only in the detail's 貼文 section, because the
    verdicts belong to the posts that cited a fact, never to the (verified) fact itself. */
 :root{
-  --bg:#fff;--surface:#fff;--sunk:#f1f2f3;--fg:#111;--fg2:#3f4348;--muted:#686d74;--line:#dfe2e5;--line2:#c3c8cd;
+  --bg:#fff;--surface:#fff;--sunk:#f1f2f3;--fg:#111;--fg2:#3f4348;--muted:#5c6168;--line:#dfe2e5;--line2:#c3c8cd;
   --accent:#111;--accent-bg:#f1f2f3;--hl:#ffe94d;   /* --hl: highlighter yellow, only on the fact being read and the current month */
-  --v-true:#2f855a;--v-mostly:#7cc49a;--v-ctx:#e0a106;--v-part:#e06a1b;--v-false:#c53030;--v-na:#b3b6bc;--v-sample:#d5d9dd;
+  --v-true:#2f855a;--v-mostly:#7cc49a;--v-ctx:#e0a106;--v-part:#e06a1b;--v-false:#c53030;--v-na:#b3b6bc;--v-sample:#d5d9dd;--pill-ink:#fff;
   --kmt:#2350b8;--dpp:#1a9550;--tpp:#14a5a5;--other:#8a8d94;
   --warn:#6a5200;--sens:#b4232a;--ok:#2f855a;--ok-bg:#e8f5ec;
   --post-bg:#f1f2f3;--fact-bg:#f1f2f3;
@@ -13,13 +13,13 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#17181a;--surface:#17181a;--sunk:#232528;--fg:#eee;--fg2:#b4b7be;--muted:#9a9ea5;--line:#303337;--line2:#4a4e54;
   --accent:#eee;--accent-bg:#232528;--hl:#5a4f00;
-  --v-true:#48a878;--v-mostly:#5f9f7b;--v-ctx:#d6a224;--v-part:#e07a3a;--v-false:#e05252;--v-na:#5d616a;--v-sample:#3a3e46;
+  --v-true:#48a878;--v-mostly:#5f9f7b;--v-ctx:#d6a224;--v-part:#e07a3a;--v-false:#e05252;--v-na:#8b8f98;--v-sample:#3a3e46;--pill-ink:#111;
   --kmt:#7d9cf0;--dpp:#4cc283;--tpp:#3cc9c9;--warn:#e3c98a;--sens:#f06a6a;--ok:#5ccf8b;--ok-bg:#1d3326;
   --post-bg:#232528;--fact-bg:#232528;color-scheme:dark;}}
 :root[data-theme="dark"]{
   --bg:#17181a;--surface:#17181a;--sunk:#232528;--fg:#eee;--fg2:#b4b7be;--muted:#9a9ea5;--line:#303337;--line2:#4a4e54;
   --accent:#eee;--accent-bg:#232528;--hl:#5a4f00;
-  --v-true:#48a878;--v-mostly:#5f9f7b;--v-ctx:#d6a224;--v-part:#e07a3a;--v-false:#e05252;--v-na:#5d616a;--v-sample:#3a3e46;
+  --v-true:#48a878;--v-mostly:#5f9f7b;--v-ctx:#d6a224;--v-part:#e07a3a;--v-false:#e05252;--v-na:#8b8f98;--v-sample:#3a3e46;--pill-ink:#111;
   --kmt:#7d9cf0;--dpp:#4cc283;--tpp:#3cc9c9;--warn:#e3c98a;--sens:#f06a6a;--ok:#5ccf8b;--ok-bg:#1d3326;
   --post-bg:#232528;--fact-bg:#232528;color-scheme:dark;}
 *{box-sizing:border-box}
@@ -121,7 +121,7 @@ mark{color:#1a1a1a;border-radius:2px;padding:0 1px;background:#ffc400}
 .vf{color:var(--fg2);font-weight:600}                /* 有來源支持（AI 查核）: neutral, not a verified tick */
 .vf.partial{color:var(--warn)}
 /* 說法不一: sources or parties give different figures — neutral grey like 待補來源, never a verdict colour */
-.disp{font-size:11.5px;color:var(--fg2);border:1px solid var(--line);border-radius:4px;padding:0 5px;white-space:nowrap}
+.disp{font-size:12.5px;color:var(--fg2);border:1px solid var(--line);border-radius:4px;padding:0 5px;white-space:nowrap}
 .disp-note{margin-top:10px;font-size:13.5px;color:var(--fg2)}.disp-note .disp{margin-right:6px}
 .uv{color:var(--muted);font-weight:600}             /* 未證實說法: greyscale, no verdict colour */
 .lhead .count{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;min-width:0}.lhead .count>span{white-space:nowrap}
@@ -172,9 +172,9 @@ mark{color:#1a1a1a;border-radius:2px;padding:0 1px;background:#ffc400}
 .ptl li.civ .pc .prole{padding:0 6px;border-radius:2px;box-shadow:inset 0 0 0 1px var(--fg2);color:var(--fg2)}
 .ptl .pdot{display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--pc);vertical-align:1px}
 .ptl .pwho.priv{text-decoration:underline dashed var(--warn);text-underline-offset:3px}
-.ptl .ptitle{margin-left:6px;color:var(--muted);font-size:12px}
+.ptl .ptitle{margin-left:6px;color:var(--muted);font-size:13px}
 .ptl .pt{font-size:15px;line-height:1.75;color:var(--fg);overflow-wrap:anywhere}
-.ptl .psrc{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:12px}
+.ptl .psrc{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:13px}
 .ptl .psrc a:not(.arch){color:var(--fg2);text-decoration:none}
 .ptl .psrc a:not(.arch):hover{text-decoration:underline}
 .ptl .psrc .srcw:has(a.arch){margin-right:0}
@@ -185,15 +185,14 @@ mark{color:#1a1a1a;border-radius:2px;padding:0 1px;background:#ffc400}
 }
 .unv{margin-top:10px;font-size:13.5px;color:var(--warn)}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:12px;font-size:13px;color:var(--muted)}
-.meta .lbl{font-size:12px}
 .src{display:inline-flex;align-items:center;gap:5px;color:var(--fg2);text-decoration:underline;text-underline-offset:3px}
 .src:hover{border-color:var(--accent);color:var(--accent)}
-.tier{flex-shrink:0;width:16px;height:16px;font-size:10px;font-weight:700;text-align:center;line-height:16px;border-radius:2px;background:var(--sunk);color:var(--fg2)}
+.tier{flex-shrink:0;width:18px;height:18px;font-size:12px;font-weight:700;text-align:center;line-height:18px;border-radius:2px;background:var(--sunk);color:var(--fg2)}
 /* 來源摘要: outlets by tier on one line, the links under it */
 .srcs{margin-top:12px;font-size:13px;color:var(--fg2)}
 .srcs>summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;cursor:pointer;list-style:none}
 .srcs>summary::-webkit-details-marker{display:none}
-.srcs>summary::after{content:"展開清單";color:var(--accent);font-size:12px}
+.srcs>summary::after{content:"展開清單";color:var(--accent);font-size:13px}
 .srcs[open]>summary::after{content:"收合"}
 .srcs .tc{display:inline-flex;align-items:center;gap:5px;color:var(--muted)}
 .srcs .meta{margin-top:8px}
@@ -202,11 +201,11 @@ mark{color:#1a1a1a;border-radius:2px;padding:0 1px;background:#ffc400}
 .voices h2{font-size:13px;font-weight:700;margin:0 0 8px;color:var(--fg2)}
 .vgrid{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
 .vside{min-width:0}
-.vside h3{font-size:12px;font-weight:600;margin:0;color:var(--muted)}
+.vside h3{font-size:13px;font-weight:600;margin:0;color:var(--muted)}
 .voice{margin-top:6px;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
 .voice+.voice,.vside details .voice{border-top:1px solid var(--line);padding-top:6px}
 .voice p{margin:0;color:var(--fg2)}
-.voice a{font-size:12px;text-decoration:none}
+.voice a{font-size:13px;text-decoration:none}
 .voice a:hover{text-decoration:underline}
 .vside .more{list-style:none;padding:6px 0 0}
 .person{display:inline-flex;align-items:center;gap:6px;color:var(--fg2)}
@@ -215,7 +214,7 @@ mark{color:#1a1a1a;border-radius:2px;padding:0 1px;background:#ffc400}
 .pol{font-size:13px;color:var(--fg2);margin-top:10px}
 .pol summary{cursor:pointer;color:var(--muted)}
 .phist{margin:6px 0 0;padding-left:20px}.phist li{margin:2px 0}
-.nolink{color:var(--warn);font-size:12px}
+.nolink{color:var(--warn);font-size:13px}
 .tags{display:flex;flex-wrap:wrap;margin-top:10px;gap:12px}
 .tag{font-size:13px;color:var(--muted)}
 /* 貼文 zone: the only place with verdict colours */
@@ -231,7 +230,7 @@ mark{color:#1a1a1a;border-radius:2px;padding:0 1px;background:#ffc400}
 .legend i{width:8px;height:8px;border-radius:2px}
 .diff{display:grid;grid-template-columns:auto 1fr;overflow:hidden;border:solid var(--line);border-width:1px 0;margin:8px 0;font-size:14.5px;line-height:1.65}
 .diff>div{padding:8px 12px}
-.diff .k{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;padding-top:10px}
+.diff .k{font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap;padding-top:10px}
 .diff .p,.diff .p+.v{background:var(--post-bg)}
 .diff .p+.v{color:var(--fg2)}
 .diff .f,.diff .f+.v{background:var(--fact-bg)}
@@ -245,24 +244,25 @@ mark{color:#1a1a1a;border-radius:2px;padding:0 1px;background:#ffc400}
 .post>summary .pv>.pill{margin:2px 0 0;max-width:84px;white-space:normal;text-align:center;line-height:1.4}
 .pbody{display:flex;flex-direction:column;gap:3px;min-width:0}
 .post>summary::-webkit-details-marker{display:none}
-.pill{font-size:12px;font-weight:600;padding:1px 8px;white-space:nowrap;color:#fff;border-radius:2px}
-.pill.light{color:#1a2a1f}
+/* ink on a verdict colour is at least 4.5:1: .light = the pale and mid colours (all but 屬實 and 錯誤) */
+.pill{font-size:13px;font-weight:600;padding:1px 8px;white-space:nowrap;color:var(--pill-ink);border-radius:2px}
+.pill.light{color:#111}
 .pill.none{background:none;color:var(--muted);border:1px dashed var(--line2);font-weight:400}
 .said{font-size:14.5px;line-height:1.6;color:var(--fg);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .post[open] .said{-webkit-line-clamp:unset}
-.ptxt{font-size:13.5px;line-height:1.6;color:var(--fg2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ptxt{font-size:14px;line-height:1.6;color:var(--fg2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .post[open] .ptxt{-webkit-line-clamp:unset}
-.pby{font-size:12px;color:var(--muted)}
+.pby{font-size:13px;color:var(--muted)}
 .pby a{color:var(--accent)}
 /* actions in a meta line are text links at the meta size */
-.openrep{border:0;background:none;padding:0;margin-left:2px;color:var(--accent);font-size:12px;cursor:pointer;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+.openrep{border:0;background:none;padding:0;margin-left:2px;color:var(--accent);font-size:13px;cursor:pointer;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 .pby a{text-decoration:underline;text-underline-offset:3px}
 .note{margin:8px 0 0;padding:8px 12px;background:var(--sunk);font-size:13.5px;line-height:1.65;color:var(--fg2)}
 .more{border:0;background:none;color:var(--accent);font-size:13px;cursor:pointer;padding:8px 0;text-decoration:underline;text-underline-offset:3px}
 details.morep>summary{list-style:none}
 details.persp>summary{cursor:pointer;font-size:13px;color:var(--muted);margin-top:10px}
 details.persp p{font-size:14px;line-height:1.7;color:var(--fg2);margin:8px 0}
-.stance{font-size:11.5px;border:1px solid var(--line2);border-radius:4px;padding:0 5px;margin-right:6px;color:var(--muted)}
+.stance{font-size:12.5px;border:1px solid var(--line2);border-radius:4px;padding:0 5px;margin-right:6px;color:var(--muted)}
 .empty{padding:60px 24px;text-align:center;color:var(--muted)}
 .sk{height:64px;margin:10px;border-radius:12px;background:var(--sunk);animation:skpulse 1.4s ease-in-out infinite}
 /* placeholders shown until facts.js fills the columns (the data file is large), so nothing pops in from blank */
@@ -293,7 +293,7 @@ details.persp p{font-size:14px;line-height:1.7;color:var(--fg2);margin:8px 0}
 .rev{margin:4px 0 0;padding-left:16px;font-size:12.5px}
 .ctitle{color:var(--fg);text-decoration:none;border-bottom:1px dotted var(--muted)}
 .ctitle:hover{color:var(--accent);border-bottom-color:var(--accent)}
-.rmeta{font-size:12px;color:var(--muted)}.rmeta a{color:var(--muted)}
+.rmeta{font-size:13px;color:var(--muted)}.rmeta a{color:var(--muted)}
 
 @media (max-width:1100px){
   .grid{grid-template-rows:auto minmax(0,1fr)}
@@ -315,7 +315,7 @@ details.persp p{font-size:14px;line-height:1.7;color:var(--fg2);margin:8px 0}
   .tbar.all .yg{width:100%;padding-left:46px}      /* the year hangs left of its months when they wrap */
   .tbar.all .yr{margin-left:-46px;width:46px}
   .list{border-right:0;overflow:visible}
-  .lhead{position:static;padding-left:16px;padding-right:16px;flex-wrap:nowrap;justify-content:space-between}
+  .lhead{position:static;padding:0 16px;flex-wrap:nowrap;justify-content:space-between}
   .lhead .count{flex-basis:auto}
   .lhead .sort{margin-left:auto;font-size:0}
   .mh{top:45px;padding:16px 16px 8px}      /* stays under the month row */
@@ -324,9 +324,18 @@ details.persp p{font-size:14px;line-height:1.7;color:var(--fg2);margin:8px 0}
   .item .eyebrow .d{left:16px;top:13px}
   .detail{display:none}
   body.show .detail{display:block;position:fixed;inset:0;z-index:20;overflow-y:auto;padding:16px 16px 60px}
-  .back{display:inline-block;position:sticky;top:0;z-index:2;border:0;background:var(--sunk);padding:6px 12px;margin-bottom:12px;cursor:pointer}
+  /* a full-width bar, so the text scrolling under it is never half covered */
+  .back{display:block;position:sticky;top:-16px;z-index:2;width:calc(100% + 32px);margin:-16px -16px 14px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--surface);min-height:48px;padding:6px 16px;text-align:left;cursor:pointer}
   .stmt{font-size:21px}
-  .openrep,.pby a{display:inline-block;padding:6px 2px}
+  /* fingers: the links keep their place, the padding reaches into the space around them */
+  .openrep,.pby a,.srcw a{display:inline-block;padding:11px 4px;margin:-11px -4px}
+  .pby .openrep{margin-left:4px}
+  .meta .src{padding:11px 4px;margin:-11px -4px}
+  .ptl .psrc,.srcs .meta{gap:14px 16px;margin:8px 0 4px}
+  .srcw{gap:10px}
+  .srcs>summary,.persp>summary,.more{min-height:44px;align-content:center}
+  .lhead select{min-height:44px}
+  a.report{padding:12px 0;margin-top:4px}
 }
 /* 查核原則 popup */
 .rules{max-width:720px}
@@ -382,7 +391,7 @@ body.docpage{overflow:auto;height:auto;display:block}
 .hpop a,.hpop button{display:block;text-align:left;font:inherit;font-size:13.5px;color:var(--fg2);text-decoration:none;background:none;border:0;border-radius:4px;padding:7px 10px;cursor:pointer}
 .hpop a:hover,.hpop button:hover{background:var(--sunk);color:var(--fg)}
 /* site footer: fixed to the bottom-right corner (the foot of the detail column on desktop) */
-.sfoot{position:fixed;right:0;bottom:0;z-index:4;padding:5px 16px;font-size:11.5px;color:var(--muted);background:var(--surface);border-top:1px solid var(--line);border-left:1px solid var(--line);border-top-left-radius:0}
+.sfoot{position:fixed;right:0;bottom:0;z-index:4;padding:5px 16px;font-size:12px;color:var(--muted);background:var(--surface);border-top:1px solid var(--line);border-left:1px solid var(--line);border-top-left-radius:0}
 .sfoot a{color:var(--muted);text-decoration:none}.sfoot a:hover{color:var(--accent)}
 @media (max-width:760px){.hpop a,.hpop button{padding:12px 10px}.sfoot{display:none}}
 /* header items never wrap inside themselves */
@@ -415,7 +424,7 @@ body.docpage{overflow:auto;height:auto;display:block}
 .hmenu>summary.icon:hover,.hmenu[open]>summary.icon{background:var(--sunk);color:var(--fg)}
 .hpop hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
 .hpop{min-width:170px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
-@media (max-width:760px){.top .spacer{display:none}.hmenu{margin-left:auto}}
+@media (max-width:760px){.top .spacer{display:none}.hmenu{margin-left:auto}.hmenu>summary.icon{width:44px;height:44px;margin:-5px -10px -5px 0}}
 /* crawler-readable list written by the export; replaced by the interactive list when the script runs */
 .prerender{list-style:none;margin:0;padding:8px 22px;font-size:14px;color:var(--fg2)}
 .prerender li{padding:10px 0;border-bottom:1px solid var(--line)}.prerender p{margin:2px 0}
@@ -428,10 +437,10 @@ body.docpage{overflow:auto;height:auto;display:block}
 /* source + its Internet Archive copy */
 .srcw{display:inline-flex;align-items:center;gap:3px}
 .srcw:has(a.arch){margin-right:8px}         /* keep 存檔 visibly attached to its own source */
-a.arch{font-size:12px;color:var(--muted);text-decoration:none}
+a.arch{font-size:13px;color:var(--muted);text-decoration:none}
 a.arch:hover{color:var(--accent);text-decoration:underline}
 /* 回報這則事實的錯誤: small, quiet, on its own line at the end of a card or report header */
-a.report{display:block;width:max-content;margin:12px 0 0 auto;font-size:12px;color:var(--muted);text-decoration:none}
+a.report{display:block;width:max-content;margin:12px 0 0 auto;font-size:13px;color:var(--muted);text-decoration:none}
 a.report:hover{color:var(--accent);text-decoration:underline}
 .rep a.report{margin:6px 0 4px auto}
 /* 協作覆核 (review export only): 「✓ 內容無誤」 to the left of the 回報 link, same row */
